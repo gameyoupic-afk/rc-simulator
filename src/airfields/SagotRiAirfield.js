@@ -1,45 +1,76 @@
 import * as THREE from 'three';
 
-// Verified survey values for the Sagot-ri RC airfield.
-// Local frame: X=east, Y=up, Z=south. Runway axis is 047°/227°.
+// Surveyed runway geometry. Coordinate convention: Three.js X=east, Y=up, Z=south.
+// The local +Z runway axis is rotated to the surveyed 047-degree heading.
 export const SAGOT_AIRFIELD = Object.freeze({
-  id: "sagot-ri-rc-airfield",
-  name: "Sagot-ri RC Airfield",
+  id: 'sagot-ri-rc-airfield',
+  name: 'Sagot-ri RC Airfield',
   origin: { latitude: 37.151573, longitude: 126.742989 },
-  runway: { lengthM: 341.5, widthM: 14, headingDeg: 47, surface: "asphalt" }
+  runway: { lengthM: 341.5, asphaltWidthM: 14, shoulderWidthM: 3, headingDeg: 47, surface: 'asphalt' },
+  site: { radiusM: 800, approximateElevationM: 3 }
 });
 
+const asphaltMaterial = new THREE.MeshStandardMaterial({ color: 0x35393a, roughness: 0.94 });
+const shoulderMaterial = new THREE.MeshStandardMaterial({ color: 0x77766b, roughness: 1 });
+const yellowMaterial = new THREE.MeshStandardMaterial({ color: 0xe0bd36, roughness: 0.82 });
+const whiteMaterial = new THREE.MeshStandardMaterial({ color: 0xe7e6dc, roughness: 0.82 });
+
 export function createRunway(scene) {
-  const { lengthM, widthM, headingDeg } = SAGOT_AIRFIELD.runway;
+  const { lengthM, asphaltWidthM, shoulderWidthM, headingDeg } = SAGOT_AIRFIELD.runway;
   const group = new THREE.Group();
-  group.name = "Sagot-ri surveyed runway";
+  group.name = 'Sagot-ri surveyed runway and shoulders';
   group.rotation.y = THREE.MathUtils.degToRad(180 - headingDeg);
 
-  const asphalt = new THREE.Mesh(
-    new THREE.BoxGeometry(widthM, 0.12, lengthM),
-    new THREE.MeshStandardMaterial({ color: 0x34383a, roughness: 0.94 })
+  // Asphalt is exactly 14m wide; the approximately 3m shoulders on either side
+  // bring the visible raised road formation to roughly 20m overall.
+  const formationWidth = asphaltWidthM + shoulderWidthM * 2;
+  const shoulders = new THREE.Mesh(
+    new THREE.BoxGeometry(formationWidth, 0.16, lengthM + 42),
+    shoulderMaterial
   );
-  asphalt.position.y = 0.02;
+  shoulders.position.set(0, -0.015, -21);
+  shoulders.receiveShadow = true;
+  group.add(shoulders);
+
+  const asphalt = new THREE.Mesh(
+    new THREE.BoxGeometry(asphaltWidthM, 0.12, lengthM),
+    asphaltMaterial
+  );
+  asphalt.position.y = 0.075;
   asphalt.receiveShadow = true;
   group.add(asphalt);
 
-  const centerPaint = new THREE.MeshStandardMaterial({ color: 0xe2bd35, roughness: 0.8 });
+  // Double yellow center marking visible in the supplied field photographs.
   for (const x of [-0.13, 0.13]) {
-    const centerLine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.015, lengthM - 18), centerPaint);
-    centerLine.position.set(x, 0.09, 0);
-    group.add(centerLine);
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, lengthM - 2), yellowMaterial);
+    line.position.set(x, 0.145, 0);
+    group.add(line);
   }
 
-  const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0xe8e8df, roughness: 0.8 });
-  for (const x of [-widthM / 2 + 0.45, widthM / 2 - 0.45]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.015, lengthM - 2), edgeMaterial);
-    edge.position.set(x, 0.095, 0);
-    group.add(edge);
+  // White outer edge markings.
+  for (const x of [-asphaltWidthM / 2 + 0.18, asphaltWidthM / 2 - 0.18]) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, lengthM - 1), whiteMaterial);
+    line.position.set(x, 0.145, 0);
+    group.add(line);
   }
 
-  // Other threshold / taxi markings are intentionally omitted until exact site references are digitized.
+  // The south-west approach road crosses the runway near its end.
+  const crossRoad = new THREE.Mesh(
+    new THREE.BoxGeometry(92, 0.13, 9),
+    asphaltMaterial
+  );
+  crossRoad.position.set(0, 0.08, -(lengthM / 2 + 21));
+  crossRoad.rotation.y = THREE.MathUtils.degToRad(88.2);
+  crossRoad.receiveShadow = true;
+  group.add(crossRoad);
 
-  group.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+  // A simple transverse stop bar at the south-west threshold; no unverified
+  // taxiway or runway-number markings are added.
+  const stopBar = new THREE.Mesh(new THREE.BoxGeometry(asphaltWidthM, 0.018, 0.22), whiteMaterial);
+  stopBar.position.set(0, 0.15, -lengthM / 2 + 1.5);
+  group.add(stopBar);
+
+  group.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
   scene.add(group);
   return group;
 }
