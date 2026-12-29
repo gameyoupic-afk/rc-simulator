@@ -1,0 +1,44 @@
+id,label,approx_x_m,approx_z_m,approx_latitude,approx_longitude,DSM_EGM2008_m,DSM_vs_runway_m
+origin,"Runway reference",0.0,0.0,37.151573,126.742989,2.9,0.0
+1,"Exposed soil / dry plot",-57.8,-1.5,37.151587,126.742339,2.9,0.0
+2,"Rough grass with winding dirt track",-20.3,-41.2,37.151945,126.742761,2.8,-0.1
+3,"Grass field",20.3,-87.8,37.152364,126.743217,2.7,-0.2
+4,"Narrow shrub strip",-96.8,24.8,37.151350,126.741900,2.8,-0.1
+5,"Water basin with sluice",-43.5,80.3,37.150850,126.742499,2.8,-0.1
+6,"Wetland / pond parallel to runway",30.0,21.7,37.151377,126.743327,2.3,-0.6
+7,"Long grass and reed strip",51.0,57.7,37.151053,126.743563,2.7,-0.2
+8,"Wetland with two sandbars",123.7,-82.5,37.152316,126.744382,2.4,-0.5
+9,"Pond with central island",228.8,-173.3,37.153134,126.745564,2.2,-0.7
+10,"Road-side riverbank vegetation",138.0,36.7,37.151242,126.744542,2.7,-0.2
+11,"River north-east of Namyang Bridge",180.8,104.2,37.150634,126.745024,0.9,-2.0
+12,"River south-west of Namyang Bridge",-53.2,270.8,37.149133,126.742390,1.3,-1.6
+13,"Road-side riverbank vegetation",-78.8,237.0,37.149437,126.742103,2.0,-0.9
+14,"Far-bank riverbank vegetation",315.8,24.0,37.151357,126.746543,0.6,-2.3
+15,"Paddy fields, 3–4 plots",-111.0,-56.2,37.152080,126.741739,2.8,-0.1
+16,"Bare soil field",-122.2,-102.7,37.152499,126.741613,3.0,0.1
+17,"Wooded hill",-235.5,-207.0,37.153438,126.740338,13.6,10.7
+18,"Residential cluster",-239.3,-6.7,37.151634,126.740296,3.3,0.4
+19,"Sparse village",-375.8,48.0,37.151140,126.738759,5.3,2.4
+20,"Flooded paddy or pond",-234.0,36.8,37.151242,126.740355,2.9,-0.0
+21,"Kitchen gardens and greenhouses",-292.5,73.5,37.150911,126.739696,2.7,-0.2
+22,"Dense grass field",-187.5,69.0,37.150951,126.740878,2.8,-0.1
+23,"Reclaimed land plot",-219.0,156.8,37.150161,126.740524,2.8,-0.1
+24,"Reclaimed land plot",-120.7,198.0,37.149789,126.741630,2.4,-0.5
+25,"Reclaimed land plot",-296.3,246.0,37.149356,126.739654,2.4,-0.5
+26,"Large rough reclaimed fill area",54.0,-180.8,37.153202,126.743597,2.8,-0.1
+27,"Drainage ditch and grass edge",-5.2,-170.2,37.153107,126.742930,2.9,-0.0
+28,"Grass and shrub field",128.3,-321.7,37.154472,126.744433,2.4,-0.5
+29,"Factory-side construction area",249.0,-302.2,37.154296,126.745792,2.9,0.0
+30,"Bare soil open lot",316.5,-235.5,37.153695,126.746552,1.6,-1.3
+31,"Houses, field and pond",-73.5,-138.0,37.152816,126.742162,2.9,-0.0
+32,"Terraced fields and small ponds",-73.5,-264.8,37.153959,126.742162,4.8,1.9
+33,"Caravan campground",-32.3,-402.8,37.155202,126.742626,3.1,0.2
+34,"Divided reclaimed farmland",337.5,234.0,37.149465,126.746788,0.0,-2.9
+35,"Triangular grass field",153.8,338.3,37.148525,126.744720,0.0,-2.9
+36,"Aquaculture tanks",382.5,48.0,37.151140,126.747295,0.0,-2.9
+37,"Factory and equipment yard",202.5,-230.3,37.153648,126.745269,2.5,-0.4
+deck-120,"Provisional bridge station",-50.8,101.6,37.150658,126.742417,2.6,-0.3
+deck-36,"Provisional bridge station",8.4,161.2,37.150120,126.743083,1.7,-1.2
+deck0,"Provisional bridge station",33.8,186.8,37.149890,126.743369,1.0,-1.9
+deck114,"Provisional bridge station",114.1,267.6,37.149161,126.744273,0.0,-2.9
+deck120,"Provisional bridge station",118.3,271.9,37.149123,126.744321,0.0,-2.9

@@ -15,3 +15,10 @@
 - 정지와 이륙 후 각각 약 3.2초의 requestAnimationFrame 표본에서 약 60 FPS, 프레임 간격 p95 16.8 ms였다. JS 힙은 약 33~42 MiB였다. 기기 전체 메모리와 GPU 메모리 수치가 아니다.
 - Chrome에서 구성 파일, 기체와 외곽 DSM 로딩, 네 시점, 키보드 이륙, 재시작, 그래픽 품질 변경, 소리 켜기, 야간 설정과 390×844 레이아웃을 점검했다. 가상 송신기와 실제 송신기는 구분한다.
 - 현장 비교와 공개 배포 상태는 별도 확인한다. 변경 내역은 Git 커밋과 해당 SHA의 GitHub Actions를 기준으로 한다.
+
+## 배포 및 후속 최적화
+
+- [1221595](https://github.com/gameyoupic-afk/rc-simulator/commit/122159500266dcfc7794b29e79f2c26cbccc34dd)의 [문법 검사](https://github.com/gameyoupic-afk/rc-simulator/actions/runs/52606187777)와 [Pages 배포](https://github.com/gameyoupic-afk/rc-simulator/actions/runs/52606185920)가 성공했다. 실제 Pages 주소에서 기체와 DSM을 로드하고 이륙, 초기화, 카메라, 설정을 재검사했다. Chrome 159, 1080p High에서 정지 56.6 FPS, 비행 56.7 FPS, p95 18.4 / 18.2 ms를 기록했다.
+- 후속 변경으로 DSM을 중심에서 각 방향 1.2, 2.4, 4.8 km까지 30, 60, 120 m 격자로 그린다. 원본 데이터는 그대로다. 자유 카메라의 그림자 영역도 확대했다.
+- 로컬 재검사 결과 추적 시점 삼각형은 정지 374,886 → 202,086개, 비행 364,078 → 191,278개다. 같은 1080p 환경의 프레임 속도는 약 56.6 / 56.7 FPS였다. 모니터 출력과 장시간 최저 프레임 속도는 별도 검사가 필요하다.
+- [구역 표고 비교표](docs/airfields/anchor-dsm.csv)에 37개 앵커, 활주로 기준점, 교량 5개 지점의 비교값을 기록했다.

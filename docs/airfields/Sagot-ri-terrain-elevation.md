@@ -61,3 +61,9 @@ createHeightmapTerrain(scene, {
 - Not yet verified: local DEM elevation at the runway centre, river bank elevations, road crown profiles and ditch cross-sections.
 
 Do not present the current procedural terrain as survey-accurate until a source raster is imported and checked against known control points.
+
+## Registration checks
+
+Run `node tools/compare-terrain.js` to regenerate [anchor-dsm.csv](anchor-dsm.csv). Coordinates are derived from approximate legacy image centres, displayed with extra decimals to make lookups repeatable. They are not surveyed locations. Heights are sampled before runtime blending. The same source grid renders in three concentric bands with 30/60/120 m spacing.
+
+At zone 17, the source DSM is 13.6 m versus 2.9 m at the runway. The relative 10.7 m conflicts with placing the provisional 50 m summit at the label. A label need not be a summit. Confirm the orthophoto alignment and hill outline before replacing the playable relief. At estimated bridge centre the DSM reads 1.0 m, falling to 0.0 m at the modelled far deck endpoint. The 30 m cells cannot identify piers, water depth or a 9.75 m deck, so these values do not constrain deck height.

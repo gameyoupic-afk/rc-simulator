@@ -43,24 +43,51 @@ export async function addRelief(scene,ground) {
   const grid=new DataView(await response.arrayBuffer());
   const size=321, middle=160;
   if(grid.byteLength!==size*size*2) throw Error('Invalid GLO-30 tile');
-  const values=[], colors=[], color=new THREE.Color(),wood=new THREE.Color(0x304630);
+  const color=new THREE.Color(),wood=new THREE.Color(0x304630);
   const reference=grid.getInt16((middle*size+middle)*2,true)/10;
-  for(let i=0;i<size*size;i++) {
-    const distance=Math.hypot(i%size-middle,Math.floor(i/size)-middle)*30;
-    const h=grid.getInt16(i*2,true)/10;
-    // Fade from the playable plain to DSM. Keep roads and ground queries independent.
-    const mix=THREE.MathUtils.smoothstep(distance,820,1100);
-    values.push(distance<745?null:THREE.MathUtils.lerp(-0.27,h-reference,mix));
-    color.setHex(h<0.1?0x526e72:0x7d844b).lerp(wood,THREE.MathUtils.smoothstep(h,4,29)).lerp(ground.color,1-mix);
-    colors.push(color.r,color.g,color.b);
+  // Three nested square rings share border vertices by interpolation. Keep
+  // 30 m detail near the airfield and reduce sampling beyond 1.2 and 2.4 km.
+  const relief=new THREE.Group();
+  relief.name='Copernicus GLO-30 • visual background';
+  scene.add(relief);
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,name:'grass'});
+  material.onBeforeCompile=ground.onBeforeCompile;
+  material.customProgramCacheKey=ground.customProgramCacheKey;
+  const sample=(x,z)=>grid.getInt16(((middle+z)*size+middle+x)*2,true)/10;
+  for(const stride of [1,2,4]){
+    const values=[],colors=[],spacing=stride*30;
+    for(let j=-40;j<=40;j++)for(let i=-40;i<=40;i++){
+      const x=i*stride,z=j*stride;
+      const distance=Math.hypot(x,z)*30;
+      const hole=stride===1?distance<745:Math.max(Math.abs(i),Math.abs(j))<20;
+      let h=sample(x,z);
+      if(stride<4){
+        if(Math.abs(i)===40 && j%2)h=(sample(x,z-stride)+sample(x,z+stride))/2;
+        if(Math.abs(j)===40 && i%2)h=(sample(x-stride,z)+sample(x+stride,z))/2;
+      }
+      const mix=THREE.MathUtils.smoothstep(distance,820,1100);
+      values.push(hole?null:THREE.MathUtils.lerp(-.27,h-reference,mix));
+      color.setHex(h<.1?0x526e72:0x7d844b).lerp(wood,THREE.MathUtils.smoothstep(h,4,29)).lerp(ground.color,1-mix);
+      colors.push(color.r,color.g,color.b);
+    }
+    const mesh=createHeightmapTerrain(relief,{
+      width:81,height:81,originX:-40*spacing,originZ:40*spacing,
+      spacingX:spacing,spacingZ:spacing,values
+    },{material,surface:null});
+    if(stride>1){
+      // Discard the two corner triangles whose three rim samples survive
+      // nodata masking but whose area is already in the finer ring.
+      const index=mesh.geometry.index.array, keep=[];
+      const inside=k=>Math.max(Math.abs(k%81-40),Math.abs(Math.floor(k/81)-40))<=20;
+      for(let k=0;k<index.length;k+=3) {
+        const a=index[k],b=index[k+1],c=index[k+2];
+        if(!inside(a)||!inside(b)||!inside(c))keep.push(a,b,c);
+      }
+      mesh.geometry.setIndex(keep);
+    }
+    mesh.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    mesh.name='DSM '+spacing+' m';
   }
-  const mesh=createHeightmapTerrain(scene,{width:size,height:size,originX:-4800,originZ:4800,spacingX:30,spacingZ:30,values},
-    {material:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,name:"grass"}),surface:null});
-  mesh.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  mesh.material.onBeforeCompile=ground.onBeforeCompile;
-  mesh.material.customProgramCacheKey=ground.customProgramCacheKey;
-  mesh.receiveShadow=true;
-  mesh.name='Copernicus GLO-30 • visual background';
 }
 
 const clouds = `
@@ -172,7 +199,7 @@ export class Landscape {
     const span=this.shadowRadius??32;
     const sc=sun.shadow.camera;
     if(sc.right!==span) {
-      Object.assign(sc,{left:-span,right:span,bottom:-span,top:span,near:460,far:940});
+      Object.assign(sc,{left:-span,right:span,bottom:-span,top:span,near:Math.max(20,700-span*1.45),far:700+span*1.45});
       sc.updateProjectionMatrix();
     }
     sun.target.position.copy(focus);

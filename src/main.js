@@ -160,8 +160,8 @@ function frame(ms){
   sock.rotation.y=THREE.MathUtils.degToRad(-wind.directionDeg)-runwayGroup.rotation.y;
   sock.userData.update?.(progress,wind);
   updateSagotVegetationWind(progress,wind);
-  landscape.shadowRadius=views.mode===4?155:views.mode===1?24:10;
-  landscape.update(camera,flight.position,wind,hud.stopped?0:dt,cloud,visibility);
+  landscape.shadowRadius=views.mode===4?460:views.mode===1?24:10;
+  landscape.update(camera,views.mode===4?views.orbit.target:flight.position,wind,hud.stopped?0:dt,cloud,visibility);
   audio.update(flight,camera,wind,dt,hud.stopped);
   renderer.render(scene,camera);
   frames++;elapsed+=realDt;
