@@ -12,15 +12,15 @@ const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness})
 const M={grass:mat(0x687b4d),wet:mat(0x536d4b),reed:mat(0x8b8750),soil:mat(0x9b805c),fill:mat(0xb5a17b),road:mat(0x4a4e4d),concrete:mat(0x92938a),water:new THREE.MeshStandardMaterial({color:0x587d78,roughness:0.28}),field:mat(0x87915a),rice:mat(0x82945a),forest:mat(0x284a32),tree:mat(0x466b43),trunk:mat(0x594a36),building:mat(0xb6b2a1),white:mat(0xe2e0d5),blue:mat(0x477e91)};
 function flat(parent,pts,material,y=-0.09,name='land patch'){
  const s=new THREE.Shape();pts.forEach((v,i)=>{const q=p(v[0],v[1]);if(!i)s.moveTo(q.x,q.z);else s.lineTo(q.x,q.z)});s.closePath();
- const m=new THREE.Mesh(new THREE.ShapeGeometry(s),material);m.rotation.x=-Math.PI/2;m.position.y=y;m.name=name;m.receiveShadow=true;parent.add(m);return m;
+ const m=new THREE.Mesh(new THREE.ShapeGeometry(s),material);m.rotation.x=-Math.PI/2;m.position.y=y;m.name=name;m.userData.airfieldSurface=material===M.water?'water':'wetland';m.receiveShadow=true;parent.add(m);return m;
 }
 function rect(parent,cx,cy,w,d,material,y=-0.07,name='zone'){
- const q=p(cx,cy),m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),material);m.rotation.x=-Math.PI/2;m.position.set(q.x,y,-q.z);m.name=name;m.receiveShadow=true;parent.add(m);return m;
+ const q=p(cx,cy),m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),material);m.rotation.x=-Math.PI/2;m.position.set(q.x,y,-q.z);m.name=name;m.userData.airfieldSurface=material===M.water?'water':material===M.road?'road':material===M.concrete?'concrete':'ground';m.receiveShadow=true;parent.add(m);return m;
 }
 function ribbon(parent,pixels,width,material,y=0.015,name='road'){
  const pts=pixels.map(v=>p(v[0],v[1])),v=[],idx=[];
  for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,ox=-dz/l*width/2,oz=dx/l*width/2;v.push(pts[i].x+ox,y,-(pts[i].z+oz),pts[i].x-ox,y,-(pts[i].z-oz));if(i<pts.length-1){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,material);m.name=name;m.receiveShadow=true;parent.add(m);return m;
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,material);m.name=name;m.userData.airfieldSurface=material===M.water?'water':material===M.road?'road':'ground';m.receiveShadow=true;parent.add(m);return m;
 }
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function reeds(parent){
@@ -66,7 +66,7 @@ function waterRoads(parent){
  for(const s of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.8,240),M.white);rail.position.set(mid.x+s*4.8,5.5,-mid.z);rail.rotation.y=THREE.MathUtils.degToRad(43);parent.add(rail)}
 }
 function terrain(parent){
- const ground=new THREE.Mesh(new THREE.CircleGeometry(800,128),M.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;ground.name='800m radius base terrain';parent.add(ground);
+ const ground=new THREE.Mesh(new THREE.CircleGeometry(800,128),M.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;ground.name='800m radius base terrain';ground.userData.airfieldSurface='grass';parent.add(ground);
  const q=p(281,295),hill=new THREE.Mesh(new THREE.ConeGeometry(310,50,48),M.forest);hill.position.set(q.x,25,-q.z);hill.scale.z=.86;hill.receiveShadow=true;parent.add(hill);
  ribbon(parent,[[430,920],[540,810],[650,700],[760,590],[870,470]],5,M.wet,.2,'levee berm');
 }
