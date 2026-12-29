@@ -1,3 +1,4 @@
+import { RadioMonitor } from './radio/RadioMonitor.js';
 const el=id=>document.getElementById(id);
 const icons={
   pause:'M8 5v14M16 5v14',play:'M6 4l13 8-13 8z',
@@ -16,6 +17,14 @@ const compass=['북','북동','동','남동','남','남서','서','북서'];
 export class Hud {
   constructor({views,tx,audio,reset,quality}) {
     this.tx=tx;
+    this.radio=new RadioMonitor(el('radio'),el('radio-options'),tx);
+    const modes=el('stick-mode');
+    tx.onLayoutChange=()=>{
+      modes.disabled=!!tx.sweep;
+      for(const control of modes.querySelectorAll('input'))control.checked=+control.value===tx.settings.mode;
+    };
+    tx.onLayoutChange();
+    modes.onchange=event=>tx.setMode(+event.target.value);
     this.paused=false;
     this.panel=el('panel');
     const buttons=[...document.querySelectorAll('[data-view]')];
@@ -54,6 +63,7 @@ export class Hud {
     };
     window.addEventListener('keydown',e=>{
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||this.panel.open)return;
+      if(e.code==='KeyT'){this.radio.toggle();return;}
       const action={Space:'pause',KeyR:'reset',KeyF:'metrics',KeyH:'help',KeyM:'sound'}[e.code];
       if(action){e.preventDefault();el(action).click();}
       if(/^Digit[1-4]$/.test(e.code))buttons[+e.code.at(-1)-1].click();
@@ -83,16 +93,19 @@ export class Hud {
         const axis=n=>Math.min(1,Math.max(-1,(n/box.width-.5)*2.9));
         const x=axis(e.clientX-box.left),y=axis(e.clientY-box.top);
         draw(x,y);
-        const touch=this.tx.touch??={throttle:0};
-        Object.assign(touch,left?{throttle:(1-y)/2,yaw:x}:{pitch:y,roll:x});
+        const touch=this.tx.touch??={throttle:this.tx.throttle};
+        touch[left?'yaw':'roll']=x;
+        if(left===(this.tx.settings.mode===2))touch.throttle=(1-y)/2;
+        else touch.pitch=y;
       };
       stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);move(e);};
       stick.onpointermove=move;
       stick.onlostpointercapture=()=>{
         const t=this.tx.touch;
         if(!t)return;
-        if(left){t.yaw=0;draw(0,1-2*t.throttle);}
-        else {t.pitch=t.roll=0;draw(0,0);}
+        t[left?'yaw':'roll']=0;
+        if(left===(this.tx.settings.mode===2))draw(0,1-2*t.throttle);
+        else {t.pitch=0;draw(0,0);}
         if(!t.throttle&&!t.roll&&!t.pitch&&!t.yaw)this.tx.touch=null;
       };
     }

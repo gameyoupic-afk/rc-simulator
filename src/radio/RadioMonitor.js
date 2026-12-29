@@ -1,0 +1,113 @@
+import { tx16s } from './Tx16s.js';
+
+// New faceplates register their SVG factory, gimbal centres and travel here.
+// Profiles are visual only. USB channel mapping belongs to Transmitter.
+export const radioModels = new Map([['tx16s-mkii', tx16s]]);
+
+export function sticks({yaw=0,roll=0,pitch=0,throttle=0},mode) {
+  const power=1-2*throttle;
+  return mode===1 ? [yaw,pitch,roll,power] : [yaw,power,roll,pitch];
+}
+
+function stick([x,y],side){
+  return `<g transform="translate(${x} ${y})">
+    <line data-shaft="${side}" stroke="#020407" stroke-width="19" stroke-linecap="round"/>
+    <line data-stem="${side}" stroke="#bdc6d1" stroke-width="10" stroke-linecap="round"/>
+    <g data-cap="${side}">
+      <circle r="18" cy="3" fill="#000" opacity=".55"/>
+      <circle r="16.5" fill="#13181f" stroke="#080a0d" stroke-width="2"/>
+      <circle r="14" stroke="#ceff61" stroke-width="5" fill="#242d38"/>
+      <circle r="9" fill="url(#tx-steel)" stroke="#fff" stroke-width="1"/>
+      <circle r="5" fill="#333c44"/><circle r="2.4" fill="#fff"/>
+    </g>
+  </g>`;
+}
+
+const storageKey='sagot.radio.display.v1';
+export class RadioMonitor {
+  constructor(host,settings,tx){
+    this.host=host;
+    this.tx=tx;
+    this.controls={};
+    let saved={};
+    try { saved=JSON.parse(localStorage.getItem(storageKey))||{}; } catch { /* session preferences */ }
+    const add=(key,title,choices,fallback)=>{
+      const row=document.createElement('label');
+      row.textContent=title;
+      const control=document.createElement('select');
+      control.id='radio-'+key;
+      for(const [value,label] of choices)control.add(new Option(label,value));
+      control.value=choices.some(([v])=>v===saved[key])?saved[key]:fallback;
+      this.controls[key]=control;
+      control.onchange=()=>this.apply();
+      row.append(control);
+      settings.append(row);
+    };
+    add('model','송신기 외형',Array.from(radioModels,([id,m])=>[id,m.name]),'tx16s-mkii');
+    add('side','표시 위치 (T)',[['right','오른쪽'],['left','왼쪽'],['off','숨김']],'right');
+    add('size','표시 크기',[['small','작게'],['medium','보통'],['large','크게']],'medium');
+    this.lastSide=saved.side==='left'?'left':'right';
+    this.apply();
+  }
+  apply(){
+    const prefs=Object.fromEntries(Object.entries(this.controls).map(([key,c])=>[key,c.value]));
+    try {localStorage.setItem(storageKey,JSON.stringify(prefs));} catch { /* storage optional */ }
+    this.host.hidden=prefs.side==='off';
+    this.host.dataset.side=prefs.side;
+    this.host.dataset.size=prefs.size;
+    const model=radioModels.get(prefs.model);
+    if(model===this.model)return;
+    this.model=model;
+    this.host.setAttribute('aria-label',model.name+' 스틱 위치');
+    this.host.innerHTML=model.faceplate();
+    this.host.querySelector('[data-gimbals]').innerHTML=model.centers.map(stick).join('');
+    const find=selector=>this.host.querySelector(selector);
+    this.gimbals=model.centers.map((_,i)=>({
+      cap:find('[data-cap="'+i+'"]'),
+      shaft:find('[data-shaft="'+i+'"]'),
+      stem:find('[data-stem="'+i+'"]')
+    }));
+    this.lcd={input:find('[data-input]'),mode:find('[data-mode-label]'),power:find('[data-throttle]'),bar:find('[data-meter]')};
+    this.previous=[];
+  }
+  toggle(){
+    const side=this.controls.side;
+    if(side.value!=='off'){
+      this.lastSide=side.value;
+      side.value='off';
+    }else side.value=this.lastSide;
+    this.apply();
+  }
+  update(cmd){
+    if(this.host.hidden)return;
+    const tx=this.tx;
+    const usb=tx.device&&!tx.touch;
+    const mode=tx.settings.mode;
+    const values=sticks(usb?tx.stickInput:cmd,mode);
+    for(let i=0;i<2;i++){
+      const x=Math.round(values[i*2]*this.model.travel*10)/10;
+      const y=Math.round(values[i*2+1]*this.model.travel*10)/10;
+      if(this.previous[i*2]===x&&this.previous[i*2+1]===y)continue;
+      const {cap,shaft,stem}=this.gimbals[i];
+      cap.setAttribute('transform','translate('+x+' '+y+')');
+      for(const bar of [shaft,stem]){
+        bar.setAttribute('x2',x);
+        bar.setAttribute('y2',y);
+      }
+      this.previous[i*2]=x;
+      this.previous[i*2+1]=y;
+    }
+    const source=tx.touch?'TOUCH':usb?(tx.armed?'USB':'USB HOLD'):'KEY';
+    const power=Math.round(cmd.throttle*100);
+    if(this.source!==source)this.lcd.input.textContent=this.source=source;
+    if(this.currentMode!==mode){
+      this.currentMode=mode;
+      this.lcd.mode.textContent='MODE '+mode;
+    }
+    if(this.power!==power){
+      this.power=power;
+      this.lcd.power.textContent=power+'%';
+      this.lcd.bar.setAttribute('width',1.8*power);
+    }
+  }
+}

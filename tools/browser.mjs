@@ -49,9 +49,20 @@ try {
     await page.keyboard.press('r');await page.waitForTimeout(200);
     console.log('reset',await page.evaluate(()=>window.sagotAirfield.stats));
     assert(await page.evaluate(()=>window.sagotAirfield.flight.grounded&&window.sagotAirfield.stats.throttle===0));
+    await page.keyboard.press('t');
+    assert(await page.locator('#radio').isHidden());
+    await page.keyboard.press('t');
+    assert(await page.locator('#radio').isVisible());
     await page.click('#sound');
     await page.waitForSelector('#sound[aria-pressed=true]');
     await page.click('#setup');
+    for(const mode of [1,2]){
+      await page.click('#stick-mode input[value="'+mode+'"]');
+      await page.waitForFunction(mode=>document.querySelector('#radio [data-mode-label]').textContent==='MODE '+mode,mode);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(mode=>document.querySelector('#radio [data-cap="'+(2-mode)+'"]').getAttribute('transform')==='translate(0 39)',mode);
+      await page.click('#setup');
+    }
     for(const value of ['Low','Medium','Ultra','High']){
       await page.selectOption('#quality',value);
       await page.waitForTimeout(260);

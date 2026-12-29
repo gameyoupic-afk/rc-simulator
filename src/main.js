@@ -139,6 +139,7 @@ function frame(ms){
     }
   }
   if(flight.crashed)cmd={throttle:0};
+  hud.radio.update(cmd);
   aircraft.position.copy(flight.position);
   aircraft.quaternion.copy(flight.quaternion);
   // Model has a high tailwheel in its scan pose. Settle it about the measured

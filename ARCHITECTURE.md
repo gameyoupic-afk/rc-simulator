@@ -8,3 +8,7 @@
 - Angel.js는 Web GLB를 비동기로 로드한다. 원본의 +Z 기수를 회전하고, 바퀴 접지 자세는 지상에서만 시각적으로 보정한다. 55 m부터 간이 형상으로 바뀐다. 기체 동역학은 시각 모델에 종속되지 않는다.
 - Views, Hud, PropAudio가 시점, 표시·조작, Web Audio를 담당한다. 음향은 사용자가 켜야 시작한다. window.sagotAirfield와 window.airfieldSurfaceQuery로 장면, 구역, 비행 상태 및 성능을 확인할 수 있다.
 - WebGL2 렌더러를 유지했다. 식생·포장·수면은 GLSL 주입을 사용한다. WebGPU 도입은 해당 재질 이식과 동일 시점 성능 비교가 선행되어야 한다. Unity로 엔진을 변경하지 않았다.
+
+## 송신기 표시
+
+src/radio/RadioMonitor.js의 radioModels에 ID와 모델 정의를 등록한다. Tx16s.js의 faceplate(), centers, travel과 같은 형식을 사용한다. SVG는 data-gimbals와 LCD 필드, tx-steel 그라디언트를 제공한다. 설정 선택지는 이 목록에서 생성한다. 외형 등록은 USB 매핑에 영향을 주지 않는다. Transmitter.settings.mode를 터치, USB와 표시가 공유한다. 매 프레임 입력을 읽은 직후 변경된 스틱과 LCD만 갱신한다.

@@ -36,6 +36,7 @@
   <div id="perf" hidden></div>
   <div id="message" hidden role="status"></div>
   <div id="sticks" hidden><div data-stick="0"><i></i></div><div data-stick="1"><i></i></div></div>
+  <aside id="radio" role="img" hidden></aside>
   <footer>
     <div class="instruments">
       <div><small>대기 속도</small><b id="speed">0</b> km/h</div>
@@ -61,18 +62,25 @@
       <dt>1 / 2 / 3 / 4</dt><dd>조종자 / 추적 / FPV / 자유</dd>
       <dt>드래그 · 휠</dt><dd>추적 각도 · 거리, 자유 시점 이동</dd>
       <dt>Space / R</dt><dd>일시정지 / 기체 재배치</dd>
+      <dt>T</dt><dd>송신기 표시 / 숨김</dd>
       <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
     </dl>
-    <p>터치는 왼쪽 스틱으로 출력과 러더, 오른쪽으로 롤과 피치를 조작합니다. USB 송신기는 설정에서 선택하세요.</p>
+    <p>터치 기본값은 왼쪽 스틱이 출력과 러더, 오른쪽이 롤과 피치입니다. Mode 1에서는 좌우 세로축이 바뀝니다. USB 송신기는 설정에서 선택하세요.</p>
     <p>반경 800 m 훈련 구역입니다. 지형과 기체 공력에는 추정값이 포함됩니다.</p>
   </div>
   <div id="options" hidden>
+    <fieldset id="stick-mode">
+      <legend>조종 모드</legend>
+      <label><input type="radio" name="stick-mode" value="1"><strong>Mode 1</strong><small>오른쪽 스로틀</small></label>
+      <label><input type="radio" name="stick-mode" value="2"><strong>Mode 2</strong><small>왼쪽 스로틀</small></label>
+    </fieldset>
     <label>그래픽 품질<select id="quality"><option>Ultra</option><option selected>High</option><option>Medium</option><option>Low</option></select></label>
     <label>자동 해상도 조정<input id="adaptive" type="checkbox" checked></label>
     <label>하늘<select id="weather"><option value="clear">맑음</option><option value="cloudy">구름 많음</option><option value="mist">옅은 안개</option></select></label>
     <label>시각 (한국)<select id="time"><option value="8">아침 08:00</option><option value="14" selected>오후 14:00</option><option value="17">저녁 17:00</option><option value="22">밤 22:00</option><option value="live">실시간</option></select></label>
     <label>바람<select id="breeze"><option value="0">무풍</option><option value="1" selected>자연풍</option><option value="2">강풍</option></select></label>
     <label>성능 표시<input id="metrics" type="checkbox"></label>
+    <h3>송신기 표시</h3><div id="radio-options"></div>
     <h3>조종기</h3><div id="tx"></div>
   </div>
 </dialog>

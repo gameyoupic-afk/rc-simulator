@@ -12,6 +12,23 @@ function profile(mode = 2) {
   };
 }
 
+const modeKey = 'sagot.stickMode';
+function savedMode() {
+  try {
+    const mode = Number(localStorage.getItem(modeKey));
+    return mode === 1 || mode === 2 ? mode : null;
+  } catch { return null; }
+}
+
+// Preserve custom horizontal assignments and per-axis calibration when
+// exchanging the physical vertical axes. The throttle has no neutral detent.
+function changeLayout(settings, mode) {
+  if (mode === settings.mode) return;
+  const {axis} = settings;
+  [axis.pitch, axis.throttle] = [axis.throttle, axis.pitch];
+  settings.mode = mode;
+}
+
 function readPads() {
   try {
     return Array.from(navigator.getGamepads?.() ?? []).filter(pad => pad?.connected && pad.axes.length >= 4);
@@ -22,7 +39,7 @@ function readPads() {
 
 // A calibrated channel can have unequal movement on either side of neutral.
 // The throttle uses only its endpoints; the default assumes an upward stick.
-function decode(axes, settings) {
+function decode(axes, settings, sticks) {
   const output = noCommand();
   for (const key of channels) {
     const index = settings.axis[key];
@@ -32,9 +49,12 @@ function decode(axes, settings) {
     const sign = settings.reverse[key] ? -1 : 1;
     if (key === 'throttle') {
       output.throttle = clamp(0.5 - sign * ((value - min) / (max - min) - 0.5), 0, 1);
+      if (sticks) sticks.throttle = output.throttle;
       continue;
     }
     const raw = (value - center) / (value > center ? max - center : center - min);
+    // Show calibrated travel even when trim or a response curve alters the command.
+    if (sticks) sticks[key] = sign * clamp(raw);
     const x = sign * Math.sign(raw) * clamp((Math.abs(raw) - 0.035) / 0.965, 0, 1);
     const shaped = x + (x ** 3 - x) * settings.expo / 100;
     output[key] = clamp((shaped * settings.rate + settings.trim[key]) / 100);
@@ -47,7 +67,7 @@ export class Transmitter {
     this.panel = panel;
     this.pads = pads;
     this.device = null;
-    this.settings = profile();
+    this.settings = profile(savedMode() ?? 2);
     this.held = new Set();
     this.taps = new Set();
     this.reset();
@@ -78,6 +98,7 @@ export class Transmitter {
     this.touch = null;
     this.throttle = 0;
     this.armed = false;
+    this.stickInput = noCommand();
     this.label = this.device ? 'USB · 스로틀 최저로' : '키보드';
   }
 
@@ -85,11 +106,21 @@ export class Transmitter {
     return this.pads().find(pad => pad.index === this.device?.index && pad.id === this.device.id);
   }
 
+  setMode(mode) {
+    if (this.sweep || ![1,2].includes(mode)) return;
+    changeLayout(this.settings, mode);
+    try { localStorage.setItem(modeKey, String(mode)); } catch { /* session only */ }
+    if (this.device) this.save();
+    else this.reset();
+    this.renderSettings();
+  }
+
   selectDevice(pad) {
     this.device = pad ? { index: pad.index, id: pad.id } : null;
     this.sweep = null;
     this.reset();
-    this.settings = profile();
+    const preferred = savedMode();
+    this.settings = profile(preferred ?? this.settings.mode);
     if (pad) {
       this.storageKey = 'sagot.tx.v1.' + pad.id;
       try {
@@ -98,6 +129,7 @@ export class Transmitter {
           && saved.reverse && saved.trim && saved.calibration) this.settings = saved;
       } catch { /* Device preferences are optional in private browsing. */ }
     }
+    if (preferred) changeLayout(this.settings, preferred);
     this.renderSettings();
   }
 
@@ -132,7 +164,7 @@ export class Transmitter {
         return noCommand();
       }
       if (this.sweep) return noCommand();
-      const input = decode(pad.axes, this.settings);
+      const input = decode(pad.axes, this.settings, this.stickInput);
       if (!input) {
         this.reset();
         return noCommand();
@@ -181,7 +213,7 @@ export class Transmitter {
         return;
       }
       if (this.sweep) this.sampleSweep(pad.axes);
-      const input = decode(pad.axes, this.settings);
+      const input = decode(pad.axes, this.settings, this.stickInput);
       for (const key of channels) {
         const display = this.options.querySelector('[data-value="' + key + '"]');
         if (display) display.textContent = input ? Math.round(input[key] * 100) + '%' : '—';
@@ -199,6 +231,7 @@ export class Transmitter {
 
   renderSettings() {
     if (!this.options) return;
+    this.onLayoutChange?.();
     const pad = this.currentPad();
     this.options.hidden = !pad;
     this.guide.hidden = !!pad;
@@ -207,7 +240,6 @@ export class Transmitter {
     const axisOptions = Array.from(pad.axes, (_, i) => '<option value="' + i + '">축 ' + (i + 1) + '</option>').join('');
     this.options.innerHTML = `
       <div class="tx-row">
-        <label>모드 <select data-mode><option value="1">1</option><option value="2">2</option></select></label>
         <label>듀얼 레이트 % <input type="number" min="10" max="100" data-setting="rate"></label>
         <label>엑스포 % <input type="number" min="0" max="90" data-setting="expo"></label>
       </div>
@@ -223,16 +255,6 @@ export class Transmitter {
       <div class="tx-row"><button type="button" data-calibrate>보정 시작</button>
         <button type="button" data-defaults>기본값</button></div>
       <div class="tx-hint" role="status">비행 전 스로틀을 최저로 내려 주세요.</div>`;
-    const mode = this.options.querySelector('[data-mode]');
-    mode.value = s.mode;
-    mode.onchange = () => {
-      const next = profile(Number(mode.value));
-      s.mode = next.mode;
-      s.axis = next.axis;
-      s.calibration = {};
-      this.save();
-      this.renderSettings();
-    };
     for (const el of this.options.querySelectorAll('input[type=number]')) {
       const owner = el.dataset.trim ? s.trim : s;
       const key = el.dataset.trim || el.dataset.setting;
@@ -264,7 +286,7 @@ export class Transmitter {
     this.options.querySelector('[data-calibrate]').onclick = () => this.calibrate();
     this.options.querySelector('[data-defaults]').onclick = () => {
       if (!this.sweep) {
-        this.settings = profile();
+        this.settings = profile(this.settings.mode);
         this.save();
       }
       this.sweep = null;
@@ -289,6 +311,7 @@ export class Transmitter {
     if (!this.sweep) {
       this.reset();
       this.sweep = {};
+      this.onLayoutChange?.();
       this.sampleSweep(pad.axes);
       this.options.querySelectorAll('input,select').forEach(el => { el.disabled = true; });
       this.options.querySelector('[data-calibrate]').textContent = '중립 저장';
