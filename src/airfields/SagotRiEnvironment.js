@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Sagot-ri local scene layers. Map anchors are digitized from the supplied annotated
 // orthophoto; dimensions come from the 2026-12-29 survey report. Zone extents are
 // photo interpretations, not survey-grade polygons.
-const MAP = { originX: 595, originY: 571, metresPerDisplayPixel: 1.377 };
+const MAP = { originX: 595, originY: 571, metresPerDisplayPixel: 0.75 };
 const p = (x, y) => ({ x: (x - MAP.originX) * MAP.metresPerDisplayPixel, z: (MAP.originY - y) * MAP.metresPerDisplayPixel });
 const zoneAnchors = {
   1:[518,569],2:[568,516],3:[622,454],4:[466,604],5:[537,678],6:[635,600],7:[663,648],8:[760,461],9:[900,340],10:[779,620],11:[836,710],12:[524,932],13:[490,887],14:[1016,603],15:[447,496],16:[432,434],17:[281,295],18:[276,562],19:[94,635],20:[283,620],21:[205,669],22:[345,663],23:[303,780],24:[434,835],25:[200,899],26:[667,330],27:[588,344],28:[766,142],29:[927,168],30:[1017,257],31:[497,387],32:[497,218],33:[552,34],34:[1045,883],35:[800,1022],36:[1105,635],37:[865,264]
@@ -24,9 +24,10 @@ function ribbon(parent,pixels,width,material,y=0.015,name='road'){
 }
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function reeds(parent){
- const beds=[[518,569,110,85,850],[568,516,85,80,520],[622,454,130,120,1200],[466,604,42,145,420],[635,600,300,100,1500],[760,461,250,100,850]];
+ // Reported zone 4 is a narrow riverside shrub strip; zone 7 is the long low reed/grass strip.
+ const beds=[[466,604,38,140,420],[663,648,55,350,760],[760,461,250,100,420]];
  const geo=new THREE.CylinderGeometry(.018,.028,2,5),dummy=new THREE.Object3D();
- beds.forEach((b,j)=>{const q=p(b[0],b[1]),rand=rng(100+j),mesh=new THREE.InstancedMesh(geo,M.reed,b[4]);for(let i=0;i<b[4];i++){const h=1.25+rand()*1.25;dummy.position.set(q.x+(rand()-.5)*b[2],h/2-.08,-q.z+(rand()-.5)*b[3]);dummy.rotation.set((rand()-.5)*.08,rand()*Math.PI*2,(rand()-.5)*.08);dummy.scale.set(.7+rand()*.6,h/2,.7+rand()*.6);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;parent.add(mesh)});
+ beds.forEach((b,j)=>{const q=p(b[0],b[1]),rand=rng(100+j),mesh=new THREE.InstancedMesh(geo,M.reed,b[4]);for(let i=0;i<b[4];i++){const h=.75+rand()*.65;dummy.position.set(q.x+(rand()-.5)*b[2],h/2-.08,-q.z+(rand()-.5)*b[3]);dummy.rotation.set((rand()-.5)*.08,rand()*Math.PI*2,(rand()-.5)*.08);dummy.scale.set(.7+rand()*.6,h/2,.7+rand()*.6);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;parent.add(mesh)});
 }
 function smallTrees(parent){
  const groups=[[537,678,40,60,28],[635,600,300,100,120],[663,648,55,350,55],[760,461,250,100,80],[900,340,110,75,35]],rand=rng(515),d=new THREE.Object3D(),tg=new THREE.CylinderGeometry(.08,.12,1,5),cg=new THREE.IcosahedronGeometry(.55,0);
@@ -53,10 +54,15 @@ function buildings(parent){
  add(530,20,22,11,4);add(575,20,19,9,4);
 }
 function fields(parent){
- [[447,496,240,68,M.rice],[432,434,45,50,M.soil],[283,620,50,30,M.water],[345,663,200,150,M.wet],[303,780,95,80,M.field],[434,835,95,80,M.field],[200,899,95,80,M.field],[667,330,250,280,M.fill],[766,142,250,220,M.wet],[1017,257,200,120,M.soil],[1045,883,350,300,M.field],[800,1022,400,300,M.wet]].forEach(a=>rect(parent,a[0],a[1],a[2],a[3],a[4],-.045,'mapped land-use zone'));
+ // Dimensions and surface classes below follow the numbered-zone survey report.
+ // Zone 1 was explicitly identified as exposed soil in the source imagery.
+ [[518,569,110,85,M.soil],[568,516,85,80,M.wet],[622,454,130,120,M.field],[447,496,240,68,M.rice],[432,434,45,50,M.soil],[537,678,40,60,M.water],[635,600,300,100,M.water],[663,648,55,350,M.wet],[760,461,250,100,M.wet],[900,340,110,75,M.water],[283,620,50,30,M.water],[345,663,200,150,M.field],[303,780,95,80,M.field],[434,835,95,80,M.field],[200,899,95,80,M.field],[667,330,250,280,M.fill],[766,142,250,220,M.wet],[1017,257,200,120,M.soil],[1045,883,350,300,M.field],[800,1022,400,300,M.wet]].forEach(a=>rect(parent,a[0],a[1],a[2],a[3],a[4],-.045,'mapped land-use zone'));
+ // Zone 8 has two exposed sand bars; zone 9 has a small central island.
+ rect(parent,720,442,38,12,M.fill,-.018,'zone 8 sandbar');rect(parent,795,480,32,10,M.fill,-.018,'zone 8 sandbar');
+ rect(parent,900,340,50,25,M.field,-.012,'zone 9 central island');
  const c=p(360,815);for(let i=0;i<4;i++)for(let j=0;j<3;j++){const m=new THREE.Mesh(new THREE.PlaneGeometry(95,80),i%2?M.field:M.soil);m.rotation.x=-Math.PI/2;m.position.set(c.x+(i-1.5)*104,-.035,-c.z+(j-1)*88);parent.add(m)}
  ribbon(parent,[[235,735],[330,805],[435,885]],8,M.fill,.01,'field dirt lane');
- const fish=p(1105,635);for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(50,18),M.water);m.rotation.x=-Math.PI/2;m.position.set(fish.x+(i-1)*18,-.035,-fish.z);parent.add(m)}
+ const fish=p(1105,635);for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(50,15),M.water);m.rotation.x=-Math.PI/2;m.position.set(fish.x+(i-1)*18,-.035,-fish.z);parent.add(m)}
 }
 function waterRoads(parent){
  flat(parent,[[770,520],[830,530],[885,590],[900,675],[850,770],[780,860],[700,960],[625,1040],[535,1080],[470,1050],[520,970],[590,890],[655,810],[710,730],[740,640]],M.water,-.12,'main river channel');
