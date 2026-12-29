@@ -1,0 +1,61 @@
+# Sagot-ri terrain elevation and DEM workflow
+
+## Elevation facts from the supplied survey report
+
+- Runway-centre reference elevation: approximately 3 m above sea level; estimated range 1–6 m.
+- Most of the reclaimed plain is nearly level.
+- Zone 17 (north-west wooded hill): approximately 700 × 600 m and about 50 m above the plain; estimated range 30–70 m.
+- Raised arterial roads and the far-bank levee: estimated 2–4 m above adjacent ground.
+- Runway formation: estimated 0.5–1.5 m above adjacent wet ground.
+- Water depths and channel bed levels are unknown estimates, not DEM values.
+
+These values are not a substitute for a surveyed elevation raster. The 3D scene currently uses a smooth cosine hill interpolation with a 50 m peak and 700 × 600 m footprint. The shape between the known footprint and peak is an explicit placeholder, not measured terrain.
+
+## DEM source options
+
+1. **NGII / National Land Information Platform** — use the best available local DEM for the site. Public NGII DEM product information lists IMG format and directs users to select an area in the National Land Information Platform. Higher-resolution 5 m / 1 m products may have separate access or approval requirements. See:
+   - https://map.ngii.go.kr/
+   - https://www.data.go.kr/data/15059920/fileData.do
+2. **Copernicus DEM GLO-30** — global 30 m product where publicly available. Useful for broad surrounding relief, but not detailed enough to resolve runway shoulders, drainage ditches, small levees or a narrow hill profile. See:
+   - https://dataspace.copernicus.eu/
+   - https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM.html
+3. **Copernicus GLO-90 / public global DEM** — fallback for distant background only. Do not use it to infer local runway or ditch geometry.
+
+For this project, the preferred order is NGII local DEM at the finest accessible resolution, then Copernicus GLO-30 for broader context. A 90 m DEM is not suitable for the detailed 800 m playable area.
+
+## Coordinate and vertical-datum requirements
+
+Before importing a raster, record:
+- horizontal CRS / EPSG code
+- vertical datum and units
+- pixel spacing and raster dimensions
+- nodata value
+- acquisition / production date
+- whether the raster is a bare-earth DEM or surface model (DSM)
+
+Transform the raster to a local metric frame with X=east, Y=up, Z=south and origin at 37.151573 N, 126.742989 E. Convert elevations to metres relative to the runway-centre datum; retain the absolute elevation metadata separately.
+
+## Import implementation
+
+`src/airfields/HeightmapTerrain.js` accepts a row-major numeric grid after raster decoding and CRS conversion. It creates a Three.js mesh tagged for `AirfieldSurfaceQuery`. It deliberately does not decode GeoTIFF or guess coordinate systems. The import pipeline must supply validated local coordinates and vertical values.
+
+Example:
+```js
+createHeightmapTerrain(scene, {
+  width, height,
+  spacingX: 5, spacingZ: 5,
+  originX, originZ,
+  values: elevationsMetres
+}, { surface: 'terrain', yOffset: 0 });
+```
+
+## Current implementation status
+
+- Implemented: 800 m radius scene base.
+- Implemented: Zone 17 provisional 50 m hill relief with the reported 700 × 600 m footprint.
+- Implemented: forest instances now sit on the provisional hill profile.
+- Implemented: reusable height-grid mesh builder for a future validated DEM.
+- Not yet implemented: actual NGII / Copernicus raster download, reprojection, nodata handling from a real source, and replacing the provisional hill.
+- Not yet verified: local DEM elevation at the runway centre, river bank elevations, road crown profiles and ditch cross-sections.
+
+Do not present the current procedural terrain as survey-accurate until a source raster is imported and checked against known control points.
