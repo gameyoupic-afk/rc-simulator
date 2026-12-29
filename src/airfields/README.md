@@ -1,12 +1,27 @@
-# Airfield data
+# Airfield data and scene layers
 
-Airfield definitions are kept separate from Three.js rendering.
+Airfield definitions are separate from Three.js rendering.
 
-Each airfield should eventually provide:
-- local origin latitude/longitude and a documented local ENU coordinate frame
+## Sagot-ri implementation
+
+- `SagotRiAirfield.js`: surveyed site origin, runway dimensions/heading, asphalt/shoulders, road crossing, visible markings and observed windsock.
+- `SagotRiEnvironment.js`: first procedural scene pass for terrain, river/wetlands, roads, fields, vegetation and simplified structures.
+- `docs/airfields/Sagot-ri-airfield-first-build.md`: provenance, implemented layers and remaining limitations.
+
+## Coordinate convention
+
+- Local origin is the surveyed runway center.
+- X = east, Y = up, Z = south (north is negative Z).
+- The runway axis is 047° / 227°.
+- The detailed terrain footprint is 800 m radius.
+
+## Data discipline
+
+Every airfield should provide:
+- local origin and a documented coordinate frame
 - runway centerline, width, heading, surface and markings
 - terrain elevation samples / mesh source
 - water, drainage channels, vegetation, buildings and roads as separate layers
 - provenance, capture date and confidence for every interpreted feature
 
-Do not infer missing dimensions from photographs. Mark unknown values and request survey data.
+Do not infer missing dimensions from photographs. Mark unknown values and request survey data. The current environment module labels orthophoto-digitized zone anchors and estimated geometry as approximate; it is not a final GIS survey.
