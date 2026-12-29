@@ -1,31 +1,80 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101923">
-  <title>RC Simulator · Sagot-ri Airfield</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#141b20">
+  <title>SAGOT RC · 사곶리 비행장</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/style.css">
   <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-    }
-  }
+    {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
   </script>
 </head>
 <body>
-  <main id="viewport" aria-label="사곶리 RC 비행장 3D 시뮬레이터"></main>
-  <section class="hud">
-    <div class="eyebrow">RC SIMULATOR · AIRFIELD DEVELOPMENT</div>
-    <h1>사곶리 RC 비행장</h1>
-    <div id="airfield-name" class="subhead">Sagot-ri RC Airfield</div>
-    <p id="runway-data" class="runway-data">활주로 데이터 로딩 중</p>
-    <p id="status">비행장 환경을 구성하고 있습니다…</p>
-    <div class="help">마우스 드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동</div>
-    <div class="notice">실측 활주로와 항공사진 판독 기반 1차 지형 모델입니다. 사진 판독·추정 요소는 현장 측량값이 아닙니다.</div>
-  </section>
-  <script type="module" src="./src/main.js"></script>
-</body>
-</html>
+<main id="viewport" aria-label="사곶리 RC 비행장"></main>
+<div id="load">SAGOT RC　 ·　 비행장 준비 중</div>
+<div id="hud">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 40" width="45" fill="currentColor"><path d="M0 14 46 2 30 37l-6-14 13-14-20 11zm16 10 5 2-5 8z"/></svg>
+      <div><strong>SAGOT <i>RC</i></strong><small>사곶리 비행장　·　RWY 227°</small></div>
+    </div>
+    <nav id="camera" class="glass" aria-label="카메라">
+      <button data-view="1">조종자</button><button data-view="2" class="active">추적</button>
+      <button data-view="3">FPV</button><button data-view="4">자유</button>
+    </nav>
+    <div class="actions glass">
+      <button id="pause" title="일시정지 (Space)" aria-label="일시정지"></button>
+      <button id="reset" title="재시작 (R)" aria-label="재시작"></button>
+      <button id="sound" title="소리 (M)" aria-label="소리" aria-pressed="false"></button>
+      <button id="help" title="조작법 (H)" aria-label="조작법"></button>
+      <button id="setup" title="비행 설정" aria-label="비행 설정"></button>
+    </div>
+  </header>
+  <div id="condition"><span id="windIcon">➤</span><b id="wind"></b> m/s <span id="windDir"></span><span id="clock"></span></div>
+  <div id="perf" hidden></div>
+  <div id="message" hidden role="status"></div>
+  <div id="sticks" hidden><div data-stick="0"><i></i></div><div data-stick="1"><i></i></div></div>
+  <footer>
+    <div class="instruments">
+      <div><small>대기 속도</small><b id="speed">0</b> km/h</div>
+      <div><small>상대 고도</small><b id="height">0.0</b> m</div>
+      <div><small>방위</small><b id="heading">227</b> °</div>
+    </div>
+    <div id="assist"><kbd>W</kbd><kbd>S</kbd> 스로틀　<kbd>↓</kbd> 기수 들기　<kbd>H</kbd> 조작법</div>
+    <div class="power"><div><strong>ANGEL F3A</strong><span id="battery"></span></div>
+      <div id="bar"><i></i></div>
+      <div><span id="rpm"></span><span id="thr"></span></div>
+    </div>
+  </footer>
+</div>
+<dialog id="panel">
+  <div class="title"><h2 id="title"></h2><button id="close" aria-label="닫기">×</button></div>
+  <div id="guide">
+    <p>활주로에서 W를 눌러 가속한 뒤 대기 속도 약 55~65 km/h에서 ↓를 짧게 당기세요. 수평 비행에서는 S로 출력을 줄이세요.</p>
+    <dl>
+      <dt>W / S · X</dt><dd>출력 증가 / 감소 · 차단</dd>
+      <dt>↓ / ↑</dt><dd>기수 들기 / 내리기</dd>
+      <dt>← / →</dt><dd>좌우 롤</dd>
+      <dt>A / D</dt><dd>좌우 러더 · 지상 방향</dd>
+      <dt>1 / 2 / 3 / 4</dt><dd>조종자 / 추적 / FPV / 자유</dd>
+      <dt>드래그 · 휠</dt><dd>추적 각도 · 거리, 자유 시점 이동</dd>
+      <dt>Space / R</dt><dd>일시정지 / 기체 재배치</dd>
+      <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
+    </dl>
+    <p>터치는 왼쪽 스틱으로 출력과 러더, 오른쪽으로 롤과 피치를 조작합니다. USB 송신기는 설정에서 선택하세요.</p>
+    <p>반경 800 m 훈련 구역입니다. 지형과 기체 공력에는 추정값이 포함됩니다.</p>
+  </div>
+  <div id="options" hidden>
+    <label>그래픽 품질<select id="quality"><option>Ultra</option><option selected>High</option><option>Medium</option><option>Low</option></select></label>
+    <label>자동 해상도 조정<input id="adaptive" type="checkbox" checked></label>
+    <label>하늘<select id="weather"><option value="clear">맑음</option><option value="cloudy">구름 많음</option><option value="mist">옅은 안개</option></select></label>
+    <label>시각 (한국)<select id="time"><option value="8">아침 08:00</option><option value="14" selected>오후 14:00</option><option value="17">저녁 17:00</option><option value="22">밤 22:00</option><option value="live">실시간</option></select></label>
+    <label>바람<select id="breeze"><option value="0">무풍</option><option value="1" selected>자연풍</option><option value="2">강풍</option></select></label>
+    <label>성능 표시<input id="metrics" type="checkbox"></label>
+    <h3>조종기</h3><div id="tx"></div>
+  </div>
+</dialog>
+<script type="module" src="./src/main.js"></script>
+</body></html>

@@ -1,118 +1,186 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { createSagotRiEnvironment, updateSagotVegetationWind, SAGOT_MAP_CALIBRATION } from './airfields/SagotRiEnvironment.js';
 import { SAGOT_ZONE_DATA } from './airfields/SagotRiZoneData.js';
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
+import { Landscape, addRelief } from './environment/Landscape.js';
+import { FlightDynamics, FLIGHT_STEP } from './core/FlightDynamics.js';
+import { createAngel } from './aircraft/Angel.js';
+import { Transmitter } from './input/Transmitter.js';
+import { Views } from './Views.js';
+import { Hud } from './Hud.js';
+import { PropAudio } from './PropAudio.js';
 
-const host = document.querySelector('#viewport');
-const status = document.querySelector('#status');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fb5c3);
-scene.fog = new THREE.Fog(0x9fb5c3, 850, 2200);
+const el=id=>document.getElementById(id);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.05,14000);
+const canvas=document.createElement('canvas');
+if(!canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'})){
+  el('load').textContent='WebGL 2가 필요합니다. 브라우저의 그래픽 가속 설정을 확인해 주세요.';
+  throw Error('WebGL 2 unavailable');
+}
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=.92;
+el('viewport').appendChild(renderer.domElement);
 
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 5000);
-camera.position.set(720, 760, 980);
+const hemisphere=new THREE.HemisphereLight(0xe8f3ff,0x867760);
+const sun=new THREE.DirectionalLight();
+scene.add(hemisphere,sun);
+const environment=new DynamicEnvironment({...SAGOT_AIRFIELD.origin,sunLight:sun,hemisphereLight:hemisphere,scene});
+const root=createSagotRiEnvironment(scene);
+const runwayGroup=createRunway(scene);
+const sock=runwayGroup.userData.windsock;
+const surfaceQuery=new AirfieldSurfaceQuery(scene);
+const landscape=new Landscape(scene,root,renderer,sun);
+addRelief(scene,root.getObjectByName('800m radius base terrain').material).catch(e=>console.warn('원거리 지형 로딩 실패',e));
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-host.appendChild(renderer.domElement);
+const aircraft=createAngel();
+scene.add(aircraft);
+const flight=new FlightDynamics(surfaceQuery);
+// Sub-centimetre contact darkening is below the directional shadow texel size.
+const footprint=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.7),new THREE.ShaderMaterial({
+  uniforms:{strength:{value:0}},transparent:true,depthWrite:false,
+  vertexShader:`
+    varying vec2 plane;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    void main(){
+      plane=(uv-.5)*vec2(1.5,1.7);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader:`
+    uniform float strength;
+    varying vec2 plane;
+    #include <logdepthbuf_pars_fragment>
+    void main(){
+      #include <logdepthbuf_fragment>
+      vec2 gear=(vec2(abs(plane.x),plane.y)-vec2(.137,.127))*vec2(38.,21.);
+      vec2 tail=(plane-vec2(0.,-.644))*vec2(66.,40.);
+      vec2 fuselage=plane*vec2(5.4,2.8);
+      float shadow=.8*exp(-dot(gear,gear))+.58*exp(-dot(tail,tail))+.25*exp(-dot(fuselage,fuselage));
+      gl_FragColor=vec4(.015,.019,.028,strength*shadow);
+    }`
+}));
+footprint.rotation.order='YXZ';
+footprint.rotation.x=-Math.PI/2;
+scene.add(footprint);
+const audio=new PropAudio();
+const tx=new Transmitter(el('tx'));
+const views=new Views(camera,renderer.domElement,flight);
+const stats={fps:0};
+window.airfieldSurfaceQuery=surfaceQuery;
+window.sagotAirfield={scene,camera,runwayGroup,surfaceQuery,mapCalibration:SAGOT_MAP_CALIBRATION,zones:SAGOT_ZONE_DATA,flight,aircraft,views,stats};
 
-const hemisphere = new THREE.HemisphereLight(0xe8f3ff, 0x59616a, 1.8);
-scene.add(hemisphere);
-const sun = new THREE.DirectionalLight(0xfff0d5, 2.5);
-sun.position.set(260, 340, 120);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -850;
-sun.shadow.camera.right = 850;
-sun.shadow.camera.top = 850;
-sun.shadow.camera.bottom = -850;
-sun.shadow.bias = -0.00015;
-scene.add(sun);
-
-const environment = new DynamicEnvironment({
-  latitude: SAGOT_AIRFIELD.origin.latitude,
-  longitude: SAGOT_AIRFIELD.origin.longitude,
-  sunLight: sun,
-  hemisphereLight: hemisphere,
-  scene
-});
-
-// The airfield is assembled from independent terrain, water, road, land-use,
-// vegetation and building layers so each can be replaced with measured GIS data.
-createSagotRiEnvironment(scene);
-const runwayGroup = createRunway(scene);
-const surfaceQuery = new AirfieldSurfaceQuery(scene);
-window.airfieldSurfaceQuery = surfaceQuery;
-window.sagotAirfield = { scene, runwayGroup, surfaceQuery, mapCalibration: SAGOT_MAP_CALIBRATION, zones: SAGOT_ZONE_DATA };
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.055;
-controls.target.set(0, 0, 0);
-controls.maxPolarAngle = Math.PI * 0.49;
-controls.minDistance = 35;
-controls.maxDistance = 1900;
-controls.update();
-
-const aircraftPath = new URL('../assets/aircraft/ANGEL-F3A-original.glb', import.meta.url);
-status.textContent = '사곶리 비행장 지형 레이어 로드 완료 · ANGEL F3A 모델을 확인하고 있습니다…';
-
-new GLTFLoader().load(
-  aircraftPath.href,
-  (gltf) => {
-    const aircraft = gltf.scene;
-    aircraft.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(aircraft);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    aircraft.position.sub(center);
-    aircraft.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        if (obj.material) {
-          obj.material.side = THREE.DoubleSide;
-          obj.material.needsUpdate = true;
-        }
-      }
-    });
-    scene.add(aircraft);
-    status.textContent = `기체 모델 로드 완료 · GLB 원본 크기 ${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)}`;
-    window.aircraftInspection = { scene: aircraft, bounds: size, center };
-  },
-  undefined,
-  (error) => {
-    console.warn('Aircraft model is not yet in the repository.', error);
-    status.textContent = '사곶리 비행장 환경 프리뷰 · ANGEL F3A 원본 모델 파일 확인 필요';
+let accumulator=0,cmd={throttle:0},previous,frames=0,elapsed=0,progress=0;
+function reset(){
+  tx.reset();
+  cmd={throttle:0};
+  accumulator=0;
+  flight.reset(new THREE.Vector3(0,surfaceQuery.sample(0,0).height,0),227);
+  views.set(views.mode);
+}
+reset();
+let density,maxDensity,minDensity,qualityName;
+function resize(){
+  camera.aspect=innerWidth/innerHeight;
+  renderer.setPixelRatio(density);
+  renderer.setSize(innerWidth,innerHeight);
+  stats.pixels=renderer.domElement.width+'×'+renderer.domElement.height;
+}
+function quality(name){
+  qualityName=name;
+  const [ratio,mapSize,vegetation]={Ultra:[2,4096,1],High:[1.5,2048,1],Medium:[1,1024,.65],Low:[.8,0,.38]}[name];
+  density=maxDensity=Math.min(devicePixelRatio,ratio);
+  minDensity=maxDensity*.7;
+  renderer.shadowMap.enabled=sun.castShadow=!!mapSize;
+  sun.shadow.map?.dispose();
+  sun.shadow.map=null;
+  sun.shadow.mapSize.set(mapSize,mapSize);
+  root.traverse(o=>{
+    if(o.material?.name==='reeds'&&o.isInstancedMesh) o.count=Math.ceil(o.instanceMatrix.count*vegetation);
+  });
+  resize();
+}
+quality('High');
+addEventListener('resize',resize);
+const hud=new Hud({views,tx,audio,reset,quality});
+const forward=new THREE.Vector3();
+const modes={clear:[-.095,3700],cloudy:[.13,2550],mist:[.04,950]};
+const now=new Date();
+const flyRadius=SAGOT_AIRFIELD.site.radiusM;
+const clock=new Date();
+function frame(ms){
+  const realDt=(ms-(previous??ms))/1000;
+  const dt=Math.min(.1,realDt);
+  previous=ms;
+  const active=!hud.stopped&&!flight.crashed;
+  if(active) progress+=dt;
+  const hours=el('time').value;
+  // DynamicEnvironment expects wall time at the Korean standard meridian.
+  clock.setTime(hours==='live'?Date.now()+9*3600000:now.getTime()+9*3600000);
+  if(hours!=='live')clock.setUTCHours(+hours,0,0,progress*1000);
+  const wind=environment.update(clock);
+  const scale=+el('breeze').value;
+  wind.speedMps*=scale;
+  wind.gustMps*=scale;
+  const [cloud,visibility]=modes[el('weather').value];
+  if(!el('adaptive').checked&&density!==maxDensity){density=maxDensity;resize();}
+  if(active){
+    cmd=tx.read(dt);
+    accumulator+=dt;
+    while(accumulator>=FLIGHT_STEP){
+      flight.step(FLIGHT_STEP,cmd,wind);
+      if(!flight.crashed&&Math.hypot(flight.position.x,flight.position.z)>flyRadius)flight.crash('boundary');
+      accumulator-=FLIGHT_STEP;
+    }
   }
-);
-
-document.querySelector('#airfield-name').textContent = SAGOT_AIRFIELD.name;
-document.querySelector('#runway-data').textContent =
-  `활주로 ${SAGOT_AIRFIELD.runway.lengthM}m × ${SAGOT_AIRFIELD.runway.asphaltWidthM}m · 방향 047° / 227° · 제작 반경 800m`;
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
-renderer.setAnimationLoop(() => {
-  const wind = environment.update();
-  updateSagotVegetationWind(performance.now() / 1000, wind);
-  if (runwayGroup.userData.windsock) {
-    runwayGroup.userData.windsock.rotation.y = THREE.MathUtils.degToRad(wind.directionDeg - 133);
+  if(flight.crashed)cmd={throttle:0};
+  aircraft.position.copy(flight.position);
+  aircraft.quaternion.copy(flight.quaternion);
+  // Model has a high tailwheel in its scan pose. Settle it about the measured
+  // main-wheel line for the ground display. No change to the flight attitude.
+  const sag=.086*(1-THREE.MathUtils.smoothstep(flight.agl,.17,.6));
+  aircraft.rotateX(sag);
+  aircraft.position.y-=sag*.15;
+  aircraft.visible=views.mode!==3;
+  footprint.visible=flight.surface?.surface==='runway'&&flight.agl<.48;
+  if(footprint.visible){
+    footprint.position.copy(flight.position);
+    footprint.position.y=flight.surface.height+.0015;
+    forward.set(0,0,-1).applyQuaternion(flight.quaternion);
+    footprint.rotation.y=Math.atan2(-forward.x,-forward.z);
+    footprint.material.uniforms.strength.value=1-THREE.MathUtils.smoothstep(flight.agl,.17,.48);
   }
-  controls.update();
-  renderer.render(scene, camera);
-});
+  aircraft.userData.update?.(active?dt:0,flight.rpm,flight.servos);
+  views.update(dt);
+  sock.rotation.y=THREE.MathUtils.degToRad(-wind.directionDeg)-runwayGroup.rotation.y;
+  sock.userData.update?.(progress,wind);
+  updateSagotVegetationWind(progress,wind);
+  landscape.shadowRadius=views.mode===4?155:views.mode===1?24:10;
+  landscape.update(camera,flight.position,wind,hud.stopped?0:dt,cloud,visibility);
+  audio.update(flight,camera,wind,dt,hud.stopped);
+  renderer.render(scene,camera);
+  frames++;elapsed+=realDt;
+  if(elapsed>=1){
+    stats.fps=Math.round(frames/elapsed);
+    frames=elapsed=0;
+    if(el('adaptive').checked&&progress>3){
+      const next=THREE.MathUtils.clamp(density+(stats.fps<48?-.1:stats.fps>58 ? .035 : 0),minDensity,maxDensity);
+      if(Math.abs(next-density)>.001){density=next;resize();}
+    }
+  }
+  if(frames%4===0 || el('load').hidden===false){
+    forward.set(0,0,-1).applyQuaternion(flight.quaternion);
+    const heading=(THREE.MathUtils.radToDeg(Math.atan2(forward.x,-forward.z))+360)%360;
+    Object.assign(stats,{quality:qualityName,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+      textures:renderer.info.memory.textures,altitude:flight.position.y,airspeed:flight.airspeed,grounded:flight.grounded,
+      throttle:cmd.throttle,crashed:flight.crashReason,heading,mode:views.mode});
+    hud.show(flight,cmd,heading,wind,clock.toISOString().slice(11,16)+' KST',stats);
+    el('load').hidden=true;
+  }
+}
+renderer.setAnimationLoop(frame);
