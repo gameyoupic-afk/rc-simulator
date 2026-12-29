@@ -36,9 +36,16 @@ This is the first procedural 3D airfield pass for the surveyed RC flying site ne
 
 The aerial map is an annotated image. Pixel anchors were digitized from its visible zone markers and calibrated approximately around the runway center. They are suitable for a first spatial blockout, not a substitute for a georeferenced orthophoto or GIS vector layers.
 
+## Elevation work added in the next pass
+
+- Zone 17 is now a smooth provisional hill relief using the report's approximately 700 × 600 m footprint and 50 m relative peak; the interpolation shape is not measured.
+- Forest instances are placed on that provisional relief rather than at plain-level height.
+- A reusable numeric height-grid importer is available at `src/airfields/HeightmapTerrain.js` for a later validated DEM.
+- DEM source selection, coordinate-system requirements and import status are documented in `docs/airfields/Sagot-ri-terrain-elevation.md`.
+
 ## Known limitations before calling the airfield complete
 
-1. No DEM/DSM terrain source is integrated yet. The reclaimed plain and hill relief are approximations.
+1. No DEM/DSM raster is integrated yet. The reclaimed plain and hill relief remain approximations; only the hill footprint and approximate relative height come from the survey report.
 2. River banks, bridge deck and road curves are first-pass traces, not surveyed vector geometry.
 3. The 37 zones are not all individually polygon-traced; several land-use regions are represented by simplified patches.
 4. Vegetation is instanced procedural geometry. Reeds and trees do not yet react to wind.
