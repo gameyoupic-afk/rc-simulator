@@ -32,9 +32,14 @@ function smallTrees(parent){
  const groups=[[537,678,40,60,28],[635,600,300,100,120],[663,648,55,350,55],[760,461,250,100,80],[900,340,110,75,35]],rand=rng(515),d=new THREE.Object3D(),tg=new THREE.CylinderGeometry(.08,.12,1,5),cg=new THREE.IcosahedronGeometry(.55,0);
  for(const g of groups){const q=p(g[0],g[1]),tr=new THREE.InstancedMesh(tg,M.trunk,g[4]),cr=new THREE.InstancedMesh(cg,M.tree,g[4]);for(let i=0;i<g[4];i++){const x=q.x+(rand()-.5)*g[2],z=-q.z+(rand()-.5)*g[3],h=.7+rand()*.55;d.position.set(x,h/2,z);d.scale.set(.7,h,.7);d.updateMatrix();tr.setMatrixAt(i,d.matrix);d.position.set(x,h+.25,z);d.scale.set(.55+rand()*.25,.55+rand()*.3,.55+rand()*.25);d.updateMatrix();cr.setMatrixAt(i,d.matrix)}tr.instanceMatrix.needsUpdate=true;cr.instanceMatrix.needsUpdate=true;parent.add(tr,cr)}
 }
+function hillHeightAt(x,z){
+ const center=p(281,295),dx=(x-center.x)/350,dz=(z+center.z)/300,r=Math.hypot(dx,dz);
+ if(r>=1)return 0;
+ return 25*(1+Math.cos(Math.PI*r));
+}
 function forest(parent){
  const q=p(281,295),n=1250,rand=rng(17017),tg=new THREE.CylinderGeometry(.12,.2,12,6),cg=new THREE.ConeGeometry(3.2,8,7),tr=new THREE.InstancedMesh(tg,M.trunk,n),cr=new THREE.InstancedMesh(cg,M.forest,n),o=new THREE.Object3D();
- for(let i=0;i<n;i++){const x=q.x+(rand()-.5)*700,z=-q.z+(rand()-.5)*600,h=9+rand()*6;o.position.set(x,h/2,z);o.scale.setScalar(.7+rand()*.65);o.scale.y=h/12;o.updateMatrix();tr.setMatrixAt(i,o.matrix);o.position.set(x,h+2,z);o.scale.set(.8+rand()*.5,.9+rand()*.5,.8+rand()*.5);o.rotation.y=rand()*Math.PI*2;o.updateMatrix();cr.setMatrixAt(i,o.matrix)}
+ for(let i=0;i<n;i++){const x=q.x+(rand()-.5)*700,z=-q.z+(rand()-.5)*600,h=9+rand()*6,base=hillHeightAt(x,z);o.position.set(x,base+h/2,z);o.scale.setScalar(.7+rand()*.65);o.scale.y=h/12;o.updateMatrix();tr.setMatrixAt(i,o.matrix);o.position.set(x,base+h+2,z);o.scale.set(.8+rand()*.5,.9+rand()*.5,.8+rand()*.5);o.rotation.y=rand()*Math.PI*2;o.updateMatrix();cr.setMatrixAt(i,o.matrix)}
  tr.instanceMatrix.needsUpdate=true;cr.instanceMatrix.needsUpdate=true;parent.add(tr,cr);
 }
 function buildings(parent){
@@ -67,7 +72,16 @@ function waterRoads(parent){
 }
 function terrain(parent){
  const ground=new THREE.Mesh(new THREE.CircleGeometry(800,128),M.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;ground.name='800m radius base terrain';ground.userData.airfieldSurface='grass';parent.add(ground);
- const q=p(281,295),hill=new THREE.Mesh(new THREE.ConeGeometry(310,50,48),M.forest);hill.position.set(q.x,25,-q.z);hill.scale.z=.86;hill.receiveShadow=true;parent.add(hill);
+ // Survey report gives a 700 x 600 m wooded hill, about 50 m above the plain.
+ // A cosine falloff is only a provisional shape interpolation until DEM data is imported.
+ const center=p(281,295),segments=72,positions=[],indices=[];
+ for(let j=0;j<=segments;j++)for(let i=0;i<=segments;i++){
+   const x=(i/segments-.5)*700,z=(j/segments-.5)*600,wx=center.x+x,wz=-center.z+z;
+   positions.push(wx,hillHeightAt(wx,wz),wz);
+   if(i<segments&&j<segments){const a=j*(segments+1)+i,b=a+1,d=a+segments+1,e=d+1;indices.push(a,d,b,b,d,e)}
+ }
+ const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));hg.setIndex(indices);hg.computeVertexNormals();
+ const hill=new THREE.Mesh(hg,M.forest);hill.name='Zone 17 provisional 50m hill relief';hill.userData.airfieldSurface='grass';hill.receiveShadow=true;parent.add(hill);
  ribbon(parent,[[430,920],[540,810],[650,700],[760,590],[870,470]],5,M.wet,.2,'levee berm');
 }
 export function createSagotRiEnvironment(scene){
