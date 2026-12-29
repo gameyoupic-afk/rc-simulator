@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101923">
-  <title>RC Simulator</title>
+  <title>RC Simulator · Sagot-ri Airfield</title>
   <link rel="stylesheet" href="./src/style.css">
   <script type="importmap">
   {
@@ -16,13 +16,15 @@
   </script>
 </head>
 <body>
-  <main id="viewport" aria-label="RC simulator 3D viewport"></main>
+  <main id="viewport" aria-label="사곶리 RC 비행장 3D 시뮬레이터"></main>
   <section class="hud">
-    <div class="eyebrow">RC SIMULATOR · DEVELOPMENT BUILD</div>
-    <h1>RC Simulator</h1>\n    <div id="airfield-name" class="subhead">Sag​ot-ri RC Airfield</div>\n    <p id="runway-data" class="runway-data">활주로 데이터 로딩 중</p>
-    <p id="status">시뮬레이터 초기화 중입니다…</p>
+    <div class="eyebrow">RC SIMULATOR · AIRFIELD DEVELOPMENT</div>
+    <h1>사곶리 RC 비행장</h1>
+    <div id="airfield-name" class="subhead">Sagot-ri RC Airfield</div>
+    <p id="runway-data" class="runway-data">활주로 데이터 로딩 중</p>
+    <p id="status">비행장 환경을 구성하고 있습니다…</p>
     <div class="help">마우스 드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동</div>
-    <div class="notice">현재 단계: 실측 활주로 기반 지형 프리뷰. 기체 모델과 비행 물리는 검증 후 연결합니다.</div>
+    <div class="notice">실측 활주로와 항공사진 판독 기반 1차 지형 모델입니다. 사진 판독·추정 요소는 현장 측량값이 아닙니다.</div>
   </section>
   <script type="module" src="./src/main.js"></script>
 </body>
