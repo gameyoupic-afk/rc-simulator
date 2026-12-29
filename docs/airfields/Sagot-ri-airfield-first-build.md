@@ -14,10 +14,10 @@ This is the first procedural 3D airfield pass for the surveyed RC flying site ne
 ## Layers implemented
 
 - Base reclaimed-land surface clipped to an 800 m radius.
-- Raised runway formation, asphalt, double yellow center marking, white edge markings, and south-west approach crossing road.
+- Raised runway formation, asphalt, double yellow center marking, broken white lane dividers (3 m paint / 5.4 m gap), white edge markings, and south-west approach crossing road.
 - Broad river channel, wet banks, small drainage ditch, levee/arterial roads and a simplified bridge.
-- Wetland and reed beds for zones 1–4 and 6–8.
-- Low willow/shrub clusters for zones 5–9.
+- Zone 1 exposed soil, zones 2–3 grass, zone 4 narrow shrub strip; zones 5–9 water/wetland features with two sandbars and a central island represented as separate surface patches.
+- Sparse low willow/shrub clusters distributed around the wetland margins in zones 5–9.
 - North-west hill and a first-pass forest canopy for zone 17.
 - Approximate rice fields, bare soil, reclaimed plots, open grassland and fish ponds.
 - Simplified residential clusters, factory footprint/tanks and caravan rows.
@@ -29,12 +29,13 @@ This is the first procedural 3D airfield pass for the surveyed RC flying site ne
 | Runway length, asphalt width, heading, center coordinate | Survey report / orthophoto measurement | Survey-derived |
 | 800 m radius and broad land-use positions | User-selected scope and annotated orthophoto | Defined scope / photo interpretation |
 | Zone centers | Digitized from the supplied annotated aerial image | Approximate map anchors |
+| Zone scale | Survey report: 1 pixel = 0.75 m | Applied in scene conversion |
 | Zone extents and building footprints | Survey report's image interpretation | Approximate |
 | Reeds, small trees, forest density and building heights | Survey report estimates and visual simplification | Provisional |
 | River shape, small ditch alignment, road/bridge placement | Annotated orthophoto and survey report | Approximate |
 | Elevation, water depth, bridge height, detailed relief | Not available as surveyed elevation data | Provisional placeholders |
 
-The aerial map is an annotated image. Pixel anchors were digitized from its visible zone markers and calibrated approximately around the runway center. They are suitable for a first spatial blockout, not a substitute for a georeferenced orthophoto or GIS vector layers.
+The survey report states that the numbered zone map uses 1 pixel = 0.75 m. The scene conversion now uses that stated scale (previously it incorrectly used 1.377 m/pixel). Pixel anchors were digitized around the runway-center map origin. They remain approximate and are not a substitute for a georeferenced orthophoto or GIS vector layers.
 
 ## Elevation work added in the next pass
 
@@ -47,7 +48,7 @@ The aerial map is an annotated image. Pixel anchors were digitized from its visi
 
 1. No DEM/DSM raster is integrated yet. The reclaimed plain and hill relief remain approximations; only the hill footprint and approximate relative height come from the survey report.
 2. River banks, bridge deck and road curves are first-pass traces, not surveyed vector geometry.
-3. The 37 zones are not all individually polygon-traced; several land-use regions are represented by simplified patches.
+3. The 37 zone centres and report metadata are recorded in `src/airfields/SagotRiZoneData.js`; most boundaries are not individually polygon-traced and remain simplified patches.
 4. Vegetation is instanced procedural geometry. Reeds and trees do not yet react to wind.
 5. The old aerial image predates the current site condition. Zone 29's construction area and temporary objects must not be treated as current permanent structures.
 6. Collision meshes, ground contact, ditch banks and water boundaries are not yet tuned for aircraft ground handling.
