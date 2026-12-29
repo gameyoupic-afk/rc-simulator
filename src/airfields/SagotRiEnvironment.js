@@ -30,7 +30,7 @@ function reeds(parent){
  beds.forEach((b,j)=>{const q=p(b[0],b[1]),rand=rng(100+j),mesh=new THREE.InstancedMesh(geo,M.reed,b[4]);for(let i=0;i<b[4];i++){const h=.75+rand()*.65;dummy.position.set(q.x+(rand()-.5)*b[2],h/2-.08,-q.z+(rand()-.5)*b[3]);dummy.rotation.set((rand()-.5)*.08,rand()*Math.PI*2,(rand()-.5)*.08);dummy.scale.set(.7+rand()*.6,h/2,.7+rand()*.6);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;parent.add(mesh)});
 }
 function smallTrees(parent){
- const groups=[[537,678,40,60,28],[635,600,300,100,120],[663,648,55,350,55],[760,461,250,100,80],[900,340,110,75,35]],rand=rng(515),d=new THREE.Object3D(),tg=new THREE.CylinderGeometry(.08,.12,1,5),cg=new THREE.IcosahedronGeometry(.55,0);
+ const groups=[[520,650,18,24,8],[555,700,20,28,10],[605,575,24,22,10],[650,625,22,26,10],[675,760,24,30,12],[735,420,26,22,10],[820,480,22,20,8],[875,315,22,18,8]],rand=rng(515),d=new THREE.Object3D(),tg=new THREE.CylinderGeometry(.08,.12,1,5),cg=new THREE.IcosahedronGeometry(.55,0);
  for(const g of groups){const q=p(g[0],g[1]),tr=new THREE.InstancedMesh(tg,M.trunk,g[4]),cr=new THREE.InstancedMesh(cg,M.tree,g[4]);for(let i=0;i<g[4];i++){const x=q.x+(rand()-.5)*g[2],z=-q.z+(rand()-.5)*g[3],h=.7+rand()*.55;d.position.set(x,h/2,z);d.scale.set(.7,h,.7);d.updateMatrix();tr.setMatrixAt(i,d.matrix);d.position.set(x,h+.25,z);d.scale.set(.55+rand()*.25,.55+rand()*.3,.55+rand()*.25);d.updateMatrix();cr.setMatrixAt(i,d.matrix)}tr.instanceMatrix.needsUpdate=true;cr.instanceMatrix.needsUpdate=true;parent.add(tr,cr)}
 }
 function hillHeightAt(x,z){
@@ -46,7 +46,7 @@ function forest(parent){
 function buildings(parent){
  const add=(cx,cy,w,d,h,color=0xb6b2a1)=>{const q=p(cx,cy),body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));body.position.set(q.x,h/2-.05,-q.z);body.castShadow=true;parent.add(body);const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.5,.35,d+.5),M.white);roof.position.set(q.x,h+.1,-q.z);parent.add(roof)};
  // Approximate residential footprints, retaining the surveyed cluster locations.
- [[18,8,5],[19,9,4],[31,5,5]].forEach(([z,count,h])=>{const [cx,cy]=zoneAnchors[z];for(let i=0;i<count;i++){const col=i%3,row=Math.floor(i/3);add(cx+(col-1)*15,cy+(row-(Math.ceil(count/3)-1)/2)*13,6+(i%2),7,h)}});
+ [[18,8,5,190,150],[19,9,4,180,140],[31,5,5,95,80]].forEach(([z,count,h,areaW,areaD])=>{const [cx,cy]=zoneAnchors[z];for(let i=0;i<count;i++){const col=i%3,row=Math.floor(i/3),cols=3,rows=Math.ceil(count/3);add(cx+(col-(cols-1)/2)*areaW/cols,cy+(row-(rows-1)/2)*areaD/rows,6+(i%2),7,h)}});
  add(865,264,110,45,13,0xd8cfb5);add(845,292,45,30,7,0xe6e4da);
  const q=p(890,240);for(let i=0;i<3;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(7.5,7.5,10,20),M.white);t.position.set(q.x+i*18,5,-q.z-10);parent.add(t)}
  const pipe=new THREE.Mesh(new THREE.BoxGeometry(70,1.1,3),M.blue);pipe.position.set(q.x+12,2,-q.z+18);parent.add(pipe);
