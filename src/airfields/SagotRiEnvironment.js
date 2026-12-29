@@ -77,10 +77,10 @@ function waterRoads(parent){
  flat(parent,[[770,520],[830,530],[885,590],[900,675],[850,770],[780,860],[700,960],[625,1040],[535,1080],[470,1050],[520,970],[590,890],[655,810],[710,730],[740,640]],M.water,-.12,'main river channel');
  flat(parent,[[710,505],[765,515],[740,650],[680,760],[590,900],[520,970],[480,950],[560,840],[635,730],[680,620]],M.wet,-.08,'north riverbank wetland');
  flat(parent,[[900,560],[950,590],[920,720],[850,850],[760,980],[700,1020],[675,990],[770,870],[840,740]],M.wet,-.08,'south riverbank wetland');
- ribbon(parent,[[540,685],[575,650],[620,620],[690,590],[760,550],[835,485],[900,395]],1.5,M.water,-.11,'small drainage ditch');
- ribbon(parent,[[360,620],[430,585],[500,545],[580,500],[660,450],[750,390],[850,320],[950,250],[1080,210]],21,M.concrete,.015,'arterial embankment road');
- ribbon(parent,[[420,920],[500,820],[585,720],[675,620],[760,520],[850,420],[940,320]],10,M.road,.02,'river levee road');
- ribbon(parent,[[160,630],[250,610],[330,620],[420,650],[500,680],[560,730]],9,M.road,.02,'village access road');
+ ribbon(parent,[[571,913],[754,742],[937,571]],1.5,M.water,-.11,'small drainage ditch 15m south-east of runway');
+ ribbon(parent,[[72,1379],[300,1182],[527,986],[754,742],[981,545],[1208,348],[1436,105]],21,M.concrete,.015,'parallel south-east arterial embankment road');
+ ribbon(parent,[[100,714],[268,568],[436,400],[604,254],[772,86]],9.5,M.road,.02,'north-west village-side road');
+ ribbon(parent,[[94,635],[180,660],[280,680],[428,726],[540,835],[650,950]],9,M.road,.02,'south-west crossing road and village connection');
  ribbon(parent,[[700,300],[735,260],[770,215],[800,170]],8,M.road,.02,'north access road');
  const mid=p(640,820),deck=new THREE.Mesh(new THREE.BoxGeometry(10,.9,240),M.concrete);deck.position.set(mid.x,4.8,-mid.z);deck.rotation.y=THREE.MathUtils.degToRad(43);deck.castShadow=true;parent.add(deck);
  for(const s of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.8,240),M.white);rail.position.set(mid.x+s*4.8,5.5,-mid.z);rail.rotation.y=THREE.MathUtils.degToRad(43);parent.add(rail)}
