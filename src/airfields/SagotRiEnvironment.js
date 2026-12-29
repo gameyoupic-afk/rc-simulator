@@ -9,7 +9,15 @@ const zoneAnchors = {
   1:[518,569],2:[568,516],3:[622,454],4:[466,604],5:[537,678],6:[635,600],7:[663,648],8:[760,461],9:[900,340],10:[779,620],11:[836,710],12:[524,932],13:[490,887],14:[1016,603],15:[447,496],16:[432,434],17:[281,295],18:[276,562],19:[94,635],20:[283,620],21:[205,669],22:[345,663],23:[303,780],24:[434,835],25:[200,899],26:[667,330],27:[588,344],28:[766,142],29:[927,168],30:[1017,257],31:[497,387],32:[497,218],33:[552,34],34:[1045,883],35:[800,1022],36:[1105,635],37:[865,264]
 };
 const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
-const M={grass:mat(0x687b4d),wet:mat(0x536d4b),reed:mat(0x8b8750),soil:mat(0x9b805c),fill:mat(0xb5a17b),road:mat(0x4a4e4d),concrete:mat(0x92938a),water:new THREE.MeshStandardMaterial({color:0x587d78,roughness:0.28}),field:mat(0x87915a),rice:mat(0x82945a),forest:mat(0x284a32),tree:mat(0x466b43),trunk:mat(0x594a36),building:mat(0xb6b2a1),white:mat(0xe2e0d5),blue:mat(0x477e91)};
+const reedMaterial=mat(0x8b8750);
+reedMaterial.onBeforeCompile=(shader)=>{
+ shader.uniforms.uReedTime={value:0};shader.uniforms.uReedWind={value:new THREE.Vector2(1,0)};shader.uniforms.uReedStrength={value:.025};
+ shader.vertexShader='uniform float uReedTime; uniform vec2 uReedWind; uniform float uReedStrength;\\n'+shader.vertexShader;
+ shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\n transformed.x += uReedWind.x * sin(uReedTime + position.x * 1.7 + position.z) * uReedStrength * max(transformed.y, 0.0);\\n transformed.z += uReedWind.y * sin(uReedTime + position.x * 1.7 + position.z) * uReedStrength * max(transformed.y, 0.0);');
+ reedMaterial.userData.reedShader=shader;
+};
+reedMaterial.customProgramCacheKey=()=> 'sagot-reed-wind-v1';
+const M={grass:mat(0x687b4d),wet:mat(0x536d4b),reed:reedMaterial,soil:mat(0x9b805c),fill:mat(0xb5a17b),road:mat(0x4a4e4d),concrete:mat(0x92938a),water:new THREE.MeshStandardMaterial({color:0x587d78,roughness:0.28}),field:mat(0x87915a),rice:mat(0x82945a),forest:mat(0x284a32),tree:mat(0x466b43),trunk:mat(0x594a36),building:mat(0xb6b2a1),white:mat(0xe2e0d5),blue:mat(0x477e91)};
 function flat(parent,pts,material,y=-0.09,name='land patch'){
  const s=new THREE.Shape();pts.forEach((v,i)=>{const q=p(v[0],v[1]);if(!i)s.moveTo(q.x,q.z);else s.lineTo(q.x,q.z)});s.closePath();
  const m=new THREE.Mesh(new THREE.ShapeGeometry(s),material);m.rotation.x=-Math.PI/2;m.position.y=y;m.name=name;m.userData.airfieldSurface=material===M.water?'water':'wetland';m.receiveShadow=true;parent.add(m);return m;
@@ -96,3 +104,14 @@ export function createSagotRiEnvironment(scene){
  return root;
 }
 export const SAGOT_ZONE_ANCHORS=zoneAnchors;
+
+// Update the shared reed shader once per frame; no per-instance matrix uploads.
+export function updateSagotVegetationWind(timeSeconds, wind = {}) {
+ const shader=M.reed.userData.reedShader;
+ if(!shader)return;
+ const direction=THREE.MathUtils.degToRad(Number.isFinite(wind.directionDeg)?wind.directionDeg:235);
+ const speed=THREE.MathUtils.clamp(Number.isFinite(wind.speedMps)?wind.speedMps:2.5,0,8);
+ shader.uniforms.uReedTime.value=timeSeconds*1.7;
+ shader.uniforms.uReedWind.value.set(Math.sin(direction),Math.cos(direction));
+ shader.uniforms.uReedStrength.value=.008+speed*.004;
+}
