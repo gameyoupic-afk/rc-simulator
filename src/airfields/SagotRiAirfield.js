@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pavement } from './SagotRiPavement.js';
 
 // Surveyed runway geometry. Coordinate convention: Three.js X=east, Y=up, Z=south.
 // The local +Z runway axis is rotated to the surveyed 047-degree heading.
@@ -10,96 +11,83 @@ export const SAGOT_AIRFIELD = Object.freeze({
   site: { radiusM: 800, approximateElevationM: 3 }
 });
 
-const asphaltMaterial = new THREE.MeshStandardMaterial({ color: 0x35393a, roughness: 0.94 });
-const shoulderMaterial = new THREE.MeshStandardMaterial({ color: 0x77766b, roughness: 1 });
-const yellowMaterial = new THREE.MeshStandardMaterial({ color: 0xe0bd36, roughness: 0.82 });
-const whiteMaterial = new THREE.MeshStandardMaterial({ color: 0xe7e6dc, roughness: 0.82 });
+function createWindsock() {
+  const mast = new THREE.Group();
+  mast.name = 'observed red windsock (approximate position)';
+  mast.userData.isWindsock = true;
+  const metal = new THREE.MeshStandardMaterial({color:0xc1c1b6, roughness:0.52, metalness:0.34});
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.038,0.063,5.2,12),metal);
+  pole.position.y=2.6;
+  pole.userData.airfieldSurface='obstacle';
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24,0.009,6,24),metal);
+  ring.position.set(0,4.82,0.26);
+  const cloth = new THREE.CylinderGeometry(0.055,0.24,1.65,16,12,true);
+  // The wide mouth is at the pole. +Z in mast space points downwind.
+  cloth.translate(0,0.825,0).rotateX(Math.PI/2);
+  const rest=cloth.attributes.position.clone();
+  const sock = new THREE.Mesh(cloth,new THREE.MeshStandardMaterial({
+    color:0xd43621, roughness:0.83, side:THREE.DoubleSide
+  }));
+  sock.name='Windsock cloth';
+  sock.position.copy(ring.position);
+  mast.add(pole,ring,sock);
+  mast.position.set(-9.5,0.065,22);
+  mast.userData.update=(time,wind)=>{
+    const speed=Math.max(0,wind.speedMps+(wind.gustMps ?? 0));
+    const tilt=1.4*Math.exp(-speed*0.62);
+    const flutter=Math.min(1,speed/4);
+    const p=cloth.attributes.position;
+    for(let i=0;i<p.count;i++) {
+      const t=cloth.attributes.uv.getY(i), d=t*1.65;
+      const angle=tilt*(0.66+0.34*t);
+      const wave=flutter*t*Math.sin(time*10-7*t);
+      p.setXYZ(i,rest.getX(i)+0.064*wave,rest.getY(i)-d*Math.sin(angle)+0.031*wave,
+        d*Math.cos(angle));
+    }
+    p.needsUpdate=true;
+    cloth.computeVertexNormals();
+  };
+  mast.userData.update(0,{speedMps:2});
+  cloth.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1.95);
+  return mast;
+}
 
 export function createRunway(scene) {
-  const { lengthM, asphaltWidthM, shoulderWidthM, headingDeg } = SAGOT_AIRFIELD.runway;
+  const {runway}=SAGOT_AIRFIELD;
+  const {lengthM,asphaltWidthM,shoulderWidthM,headingDeg}=runway;
   const group = new THREE.Group();
-  group.name = 'Sagot-ri surveyed runway and shoulders';
-  group.rotation.y = THREE.MathUtils.degToRad(180 - headingDeg);
+  group.name='Sagot-ri surveyed runway and shoulders';
+  group.rotation.y=THREE.MathUtils.degToRad(180-headingDeg);
 
-  // Asphalt is exactly 14m wide; the approximately 3m shoulders on either side
-  // bring the visible raised road formation to roughly 20m overall.
-  const formationWidth = asphaltWidthM + shoulderWidthM * 2;
-  const shoulders = new THREE.Mesh(
-    new THREE.BoxGeometry(formationWidth, 0.16, lengthM + 42),
-    shoulderMaterial
-  );
-  shoulders.position.set(0, -0.015, -21);
-  shoulders.userData.airfieldSurface = 'rough';
-  shoulders.receiveShadow = true;
-  group.add(shoulders);
-
-  const asphalt = new THREE.Mesh(
-    new THREE.BoxGeometry(asphaltWidthM, 0.12, lengthM),
-    asphaltMaterial
-  );
-  asphalt.position.y = 0.075;
-  asphalt.userData.airfieldSurface = 'runway';
-  asphalt.receiveShadow = true;
-  group.add(asphalt);
-
-  // Double yellow center marking visible in the supplied field photographs.
-  for (const x of [-0.13, 0.13]) {
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, lengthM - 2), yellowMaterial);
-    line.position.set(x, 0.145, 0);
-    group.add(line);
+  function slab(name,w,h,d,x,y,z,material,surface) {
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    mesh.position.set(x,y,z);
+    mesh.name=name;
+    mesh.userData.airfieldSurface=surface;
+    group.add(mesh);
   }
+  // Extend the side walls to the surrounding plain while retaining the old
+  // contact heights of +0.065 m at the shoulders and +0.135 m at the asphalt.
+  const width=asphaltWidthM+shoulderWidthM*2;
+  slab('Runway shoulders',width,0.24,lengthM+42,0,-0.055,-21,
+    pavement('shoulder',0x958d7c,runway),'rough');
+  slab('Runway asphalt and painted lines',asphaltWidthM,0.12,lengthM,0,0.075,0,
+    pavement('runway',0x505152,runway),'runway');
 
-  // Broken white lane dividers: 3m painted segments with 5.4m gaps.
-  const dashLength = 3, dashGap = 5.4;
-  for (const x of [-3.5, 3.5]) {
-    for (let z = -lengthM / 2 + dashLength / 2; z <= lengthM / 2 - dashLength / 2; z += dashLength + dashGap) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, dashLength), whiteMaterial);
-      dash.position.set(x, 0.145, z);
-      group.add(dash);
-    }
+  // Flush concrete edging, provisional section. The grooves are visual only.
+  const curb=pavement('curb',0xb7b3a7,runway);
+  for(const side of [-1,1]) {
+    slab('Concrete edging',0.16,0.095,lengthM,side*(asphaltWidthM/2+0.08),0.0875,0,curb,'concrete');
   }
-  // Solid white edge lines, visible in the field photographs.
-  for (const x of [-asphaltWidthM / 2 + 0.18, asphaltWidthM / 2 - 0.18]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, lengthM - 1), whiteMaterial);
-    edge.position.set(x, 0.145, 0);
-    group.add(edge);
-  }
+  // Local X already crosses the runway. The 88.2° report angle belongs to
+  // the Namyang bridge and does not define this transverse approach.
+  slab('South-west crossroad',92,0.32,9,0,-0.025,-(lengthM/2+21),
+    pavement('crossroad',0x5b5a57,runway),'road');
 
-  // The south-west approach road crosses the runway near its end.
-  const crossRoad = new THREE.Mesh(
-    new THREE.BoxGeometry(92, 0.13, 9),
-    asphaltMaterial
-  );
-  crossRoad.position.set(0, 0.08, -(lengthM / 2 + 21));
-  crossRoad.rotation.y = THREE.MathUtils.degToRad(88.2);
-  crossRoad.receiveShadow = true;
-  group.add(crossRoad);
-
-  // A simple transverse stop bar at the south-west threshold; no unverified
-  // taxiway or runway-number markings are added.
-  const stopBar = new THREE.Mesh(new THREE.BoxGeometry(asphaltWidthM, 0.018, 0.22), whiteMaterial);
-  stopBar.position.set(0, 0.15, -lengthM / 2 + 1.5);
-  group.add(stopBar);
-
-
-  // The red windsock is visible in the supplied site photographs. Its support
-  // position is approximate; the sock will be linked to the live wind vector later.
-  const windsock = new THREE.Group();
-  windsock.name = 'observed red windsock (approximate position)';
-  windsock.userData.isWindsock = true;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 5.2, 8), whiteMaterial);
-  pole.position.y = 2.6;
-  windsock.add(pole);
-  const red = new THREE.MeshStandardMaterial({ color: 0xc83b32, roughness: 0.85, side: THREE.DoubleSide });
-  const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.055, 1.65, 10, 1, true), red);
-  sock.rotation.x = Math.PI / 2;
-  sock.position.set(0, 4.7, 0.8);
-  windsock.add(sock);
-  windsock.position.set(-9.5, 0, 22);
+  const windsock=createWindsock();
   group.add(windsock);
-  group.userData.windsock = windsock;
-
-  group.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  group.userData.windsock=windsock;
+  group.traverse(o=>{if(o.isMesh) o.receiveShadow=true;});
   scene.add(group);
   return group;
 }

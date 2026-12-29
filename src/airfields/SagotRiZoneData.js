@@ -1,7 +1,7 @@
 // Zone attributes transcribed from the supplied Sagot-ri survey report.
 // Anchor pixels are approximate digitized centres from the annotated zone map.
 // Extents are report dimensions; no exact polygon boundaries are inferred here.
-import { SAGOT_ZONE_ANCHORS } from './SagotRiEnvironment.js';
+import { SAGOT_ZONE_ANCHORS } from './SagotRiLayout.js';
 
 export const SAGOT_ZONE_DATA = Object.freeze([
   { id:1, label:'Exposed soil / dry plot', sizeM:[110,85], source:'photo interpretation', note:'Report corrects this zone: exposed soil, not reed bed.' },

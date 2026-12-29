@@ -1,36 +1,43 @@
 # Airfield surface query
 
-`AirfieldSurfaceQuery` is the first ground-contact interface for the Sagot-ri scene.
+Construct a query after assembling the static scene. Call `refresh()` after
+adding, moving or replacing a tagged mesh or its parent.
 
 ```js
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 
-const surfaceQuery = new AirfieldSurfaceQuery(scene);
-const sample = surfaceQuery.sample(worldX, worldZ, 250);
-
-if (sample.hit) {
-  console.log(sample.surface, sample.height, sample.normal);
-}
+const query = new AirfieldSurfaceQuery(scene);
+const hit = query.sample(worldX, worldZ, 250, 600);
+if (hit.hit) console.log(hit.surface, hit.height, hit.normal, hit.object.name);
 ```
 
-## Surface classes
+The query finds the highest participating surface within a downward interval.
+`startHeight` and `maxDepth` are in metres. The defaults are 250 and 600.
+A miss returns `hit: false`, `surface: 'unknown'`, and null height and point.
+`isWater(x,z,startHeight)` checks the top hit. To inspect the water below the
+Namyang deck centre, use a start height of 0.5 m relative to the scene datum.
 
-- `runway`: surveyed asphalt runway.
-- `rough`: runway shoulder / rough formation.
-- `road`: road ribbons.
-- `concrete`: concrete embankment or bridge approach.
-- `grass`: base grass terrain.
-- `ground`: interpreted field / soil patches.
-- `wetland`: mapped wetland polygons.
-- `water`: river, ditch and pond surfaces.
+| Class | Examples |
+|---|---|
+| runway | Asphalt, including all procedural paint |
+| rough | Runway shoulders |
+| concrete | Concrete edging and embankment |
+| road | Crossing road, arterial asphalt, village roads and bridge ramps |
+| bridge | Deck and wearing surface |
+| grass | Base terrain and zone 17 hill |
+| ground | Soil, fields, sandbars and pond island |
+| wetland | Wet banks and marsh margins |
+| water | Main river, ditches, ponds and tanks |
+| obstacle | Guardrails, bridge supports, windsock pole, structures and trees |
 
-## Limitations
+Meshes opt in through `userData.airfieldSurface`. Static world bounds and
+coarse collision envelopes are indexed in 24 m cells. A ray tests candidate
+meshes and returns a world-space normal. Instanced structures and vegetation
+can supply `userData.collisionBoxes`, arrays of local [x,z,width,depth,top].
+Each approximates a solid obstacle with a horizontal top and ignores moving
+leaves, individual windows and open spaces below tree crowns.
 
-This is a vertical ray query against tagged render meshes. It does not yet model:
-- wheel suspension, tire deformation or braking friction
-- aircraft body collision or swept-volume collision
-- sloped terrain normals from a surveyed DEM
-- river depth, buoyancy or water entry
-- moving reeds/trees or surface deformation
-
-When authoritative terrain/GIS geometry is added, the query can be switched to dedicated simplified collision meshes without changing its public `sample()` interface.
+The flight model handles contact response. A downward query cannot resolve
+swept wing collisions, lateral impacts, buoyancy or motion through openings
+below the highest surface. An aircraft beneath a bridge needs a start height
+below the deck. Default top-down samples treat the bridge as the ground.

@@ -13,9 +13,9 @@ export class DynamicEnvironment {
     this.lastWindUpdate = 0;
   }
 
-  update(now = new Date()) {
+  update(now = new Date(Date.now() + 9 * 3600000)) {
     const day = dayOfYear(now);
-    const hour = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+    const hour = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
     const declination = THREE.MathUtils.degToRad(23.44) *
       Math.sin((2 * Math.PI / 365) * (day - 81));
     const solarMinutes = hour * 60 + 4 * (this.longitude - 135);
@@ -51,6 +51,6 @@ export class DynamicEnvironment {
 }
 
 function dayOfYear(date) {
-  const start = new Date(date.getFullYear(), 0, 0);
+  const start = Date.UTC(date.getUTCFullYear(), 0, 0);
   return Math.floor((date - start) / 86400000);
 }
