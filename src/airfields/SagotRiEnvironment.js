@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Sagot-ri local scene layers. Map anchors are digitized from the supplied annotated
 // orthophoto; dimensions come from the 2026-12-29 survey report. Zone extents are
 // photo interpretations, not survey-grade polygons.
-const MAP = { originX: 595, originY: 571, metresPerDisplayPixel: 1.41 };
+const MAP = { originX: 595, originY: 571, metresPerDisplayPixel: 1.377 };
 const p = (x, y) => ({ x: (x - MAP.originX) * MAP.metresPerDisplayPixel, z: (MAP.originY - y) * MAP.metresPerDisplayPixel });
 const zoneAnchors = {
   1:[518,569],2:[568,516],3:[622,454],4:[466,604],5:[537,678],6:[635,600],7:[663,648],8:[760,461],9:[900,340],10:[779,620],11:[836,710],12:[524,932],13:[490,887],14:[1016,603],15:[447,496],16:[432,434],17:[281,295],18:[276,562],19:[94,635],20:[283,620],21:[205,669],22:[345,663],23:[303,780],24:[434,835],25:[200,899],26:[667,330],27:[588,344],28:[766,142],29:[927,168],30:[1017,257],31:[497,387],32:[497,218],33:[552,34],34:[1045,883],35:[800,1022],36:[1105,635],37:[865,264]
