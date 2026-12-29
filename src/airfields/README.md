@@ -6,6 +6,7 @@ Airfield definitions are separate from Three.js rendering.
 
 - `SagotRiAirfield.js`: surveyed site origin, runway dimensions/heading, asphalt/shoulders, road crossing, visible markings and observed windsock.
 - `SagotRiEnvironment.js`: first procedural scene pass for terrain, river/wetlands, roads, fields, vegetation and simplified structures.
+- `AirfieldSurfaceQuery.js`: downward ray queries that classify runway, rough ground, road, grass and water surfaces for future wheel contact and collision handling.
 - `docs/airfields/Sagot-ri-airfield-first-build.md`: provenance, implemented layers and remaining limitations.
 
 ## Coordinate convention
@@ -14,6 +15,10 @@ Airfield definitions are separate from Three.js rendering.
 - X = east, Y = up, Z = south (north is negative Z).
 - The runway axis is 047° / 227°.
 - The detailed terrain footprint is 800 m radius.
+
+## Surface-query interface
+
+After scene creation, `new AirfieldSurfaceQuery(scene)` collects meshes with `userData.airfieldSurface`. Call `sample(x, z, startHeight)` to retrieve the highest surface directly below a point, including height, normal and material class. `isWater(x, z)` is a convenience check. This is a ground-contact query layer only; it does not yet implement aircraft rigid-body collision, wheel suspension, friction or water dynamics.
 
 ## Data discipline
 
