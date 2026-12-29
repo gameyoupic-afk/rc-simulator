@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
+import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 
 const host = document.querySelector('#viewport');
 const status = document.querySelector('#status');
@@ -22,7 +23,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 host.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe8f3ff, 0x59616a, 1.8));
+const hemisphere = new THREE.HemisphereLight(0xe8f3ff, 0x59616a, 1.8);
+scene.add(hemisphere);
 const sun = new THREE.DirectionalLight(0xfff0d5, 2.5);
 sun.position.set(260, 340, 120);
 sun.castShadow = true;
@@ -32,6 +34,7 @@ sun.shadow.camera.right = 260;
 sun.shadow.camera.top = 260;
 sun.shadow.camera.bottom = -260;
 scene.add(sun);
+const environment = new DynamicEnvironment({ latitude: SAGOT_AIRFIELD.origin.latitude, longitude: SAGOT_AIRFIELD.origin.longitude, sunLight: sun, hemisphereLight: hemisphere, scene });
 
 const terrain = new THREE.Mesh(
   new THREE.PlaneGeometry(1200, 1200),
@@ -100,6 +103,7 @@ addEventListener('resize', () => {
 });
 
 renderer.setAnimationLoop(() => {
+  environment.update();
   controls.update();
   renderer.render(scene, camera);
 });
