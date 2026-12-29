@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
-import { createSagotRiEnvironment } from './airfields/SagotRiEnvironment.js';
+import { createSagotRiEnvironment, updateSagotVegetationWind } from './airfields/SagotRiEnvironment.js';
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 
@@ -108,6 +108,7 @@ addEventListener('resize', () => {
 
 renderer.setAnimationLoop(() => {
   const wind = environment.update();
+  updateSagotVegetationWind(performance.now() / 1000, wind);
   if (runwayGroup.userData.windsock) {
     runwayGroup.userData.windsock.rotation.y = THREE.MathUtils.degToRad(wind.directionDeg - 133);
   }
