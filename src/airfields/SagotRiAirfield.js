@@ -70,6 +70,22 @@ export function createRunway(scene) {
   stopBar.position.set(0, 0.15, -lengthM / 2 + 1.5);
   group.add(stopBar);
 
+
+  // The red windsock is visible in the supplied site photographs. Its support
+  // position is approximate; the sock will be linked to the live wind vector later.
+  const windsock = new THREE.Group();
+  windsock.name = 'observed red windsock (approximate position)';
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 5.2, 8), whiteMaterial);
+  pole.position.y = 2.6;
+  windsock.add(pole);
+  const red = new THREE.MeshStandardMaterial({ color: 0xc83b32, roughness: 0.85, side: THREE.DoubleSide });
+  const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.055, 1.65, 10, 1, true), red);
+  sock.rotation.x = Math.PI / 2;
+  sock.position.set(0, 4.7, 0.8);
+  windsock.add(sock);
+  windsock.position.set(-9.5, 0, 22);
+  group.add(windsock);
+
   group.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
   scene.add(group);
   return group;
