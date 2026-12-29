@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
-import { createSagotRiEnvironment, updateSagotVegetationWind } from './airfields/SagotRiEnvironment.js';
+import { createSagotRiEnvironment, updateSagotVegetationWind, SAGOT_MAP_CALIBRATION } from './airfields/SagotRiEnvironment.js';
+import { SAGOT_ZONE_DATA } from './airfields/SagotRiZoneData.js';
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 
@@ -52,7 +53,7 @@ createSagotRiEnvironment(scene);
 const runwayGroup = createRunway(scene);
 const surfaceQuery = new AirfieldSurfaceQuery(scene);
 window.airfieldSurfaceQuery = surfaceQuery;
-window.sagotAirfield = { scene, runwayGroup, surfaceQuery };
+window.sagotAirfield = { scene, runwayGroup, surfaceQuery, mapCalibration: SAGOT_MAP_CALIBRATION, zones: SAGOT_ZONE_DATA };
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
