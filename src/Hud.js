@@ -11,7 +11,7 @@ const icons={
 function icon(id,key=id){
   el(id).innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>';
 }
-const reasons={boundary:'훈련 구역 이탈',impact:'착륙 충격 초과',water:'수면 접촉',airframe:'기체가 지면에 닿았습니다',obstacle:'장애물 충돌'};
+const reasons={boundary:'훈련 구역 이탈',impact:'추락 · 착륙장치 파손',water:'수면 접촉',airframe:'추락 · 기체 파손',obstacle:'장애물 충돌'};
 const compass=['북','북동','동','남동','남','남서','서','북서'];
 
 export class Hud {
@@ -64,7 +64,7 @@ export class Hud {
     window.addEventListener('keydown',e=>{
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||this.panel.open)return;
       if(e.code==='KeyT'){this.radio.toggle();return;}
-      const action={Space:'pause',KeyR:'reset',KeyF:'metrics',KeyH:'help',KeyM:'sound'}[e.code];
+      const action={KeyP:'pause',Space:'reset',KeyF:'metrics',KeyH:'help',KeyM:'sound'}[e.code];
       if(action){e.preventDefault();el(action).click();}
       if(/^Digit[1-4]$/.test(e.code))buttons[+e.code.at(-1)-1].click();
     });
@@ -125,8 +125,14 @@ export class Hud {
     txt('windDir',compass[Math.round(wind.directionDeg/45)%8]+' '+Math.round(wind.directionDeg)+'°');
     el('windIcon').style.transform='rotate('+(wind.directionDeg+90)+'deg)';
     txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+' · '+this.tx.label);
-    const msg=f.crashed?(reasons[f.crashReason]??'비행 종료')+'　·　R 재시작':this.paused?'일시정지　·　Space 계속':
+    const touch=!el('sticks').hidden;
+    const retry=touch?'↻ 재시작':'Space 재시작';
+    const landed=f.grounded&&f.time<f.landedUntil;
+    const msg=f.crashed?(reasons[f.crashReason]??'비행 종료')+'　·　'+retry:
+      this.paused?(touch?'일시정지':'일시정지　·　P 계속'):
+      landed?'착륙 완료':
       this.tx.device&&!this.tx.armed?this.tx.label:Math.hypot(f.position.x,f.position.z)>690?'훈련 구역 경계 접근':'';
+    el('message').classList.toggle('result',f.crashed||landed);
     el('message').hidden=!msg;
     txt('message',msg);
     el('assist').hidden=cmd.throttle>.05||!f.grounded||!!this.tx.device;

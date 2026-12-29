@@ -33,6 +33,9 @@ export const angelTuning = {
   halfTrack: 0.157,
   mainAhead: 0.065,
   tailBehind: 0.47,
+  noseArm: 0.35,                  // m from model origin to spinner
+  tailArm: 0.70,                  // m to rear fuselage
+  maxGearTravel: 0.12,            // m, provisional damage limit
   maxLandingSink: 4.2,             // m/s
   maxSteering: 0.48,               // radians
 };

@@ -66,3 +66,57 @@ test('depleted battery disables propulsion without disabling aerodynamics', () =
   assert.equal(f.battery, 0);
   assert.ok(f.velocity.y < 0);
 });
+
+test('runway speed alone does not break the gear, rebound delays the landing indication',()=>{
+  const fast=new FlightDynamics();
+  fast.velocity.set(0,-.6,-26);
+  run(fast,60);
+  assert.equal(fast.impact,null);
+  assert.equal(fast.crashed,false);
+  assert.equal(fast.landedUntil,0); // taxi without preceding flight
+
+  const f=new FlightDynamics(null,{gearDamping:20});
+  f.position.y+=.3;
+  f.velocity.y=-1.5;
+  run(f,32);
+  assert.ok(f.grounded);
+  run(f,20);
+  assert.ok(!f.grounded&&!f.crashed);
+  assert.equal(f.landedUntil,0);
+  run(f,135);
+  assert.ok(f.grounded&&f.landedUntil>f.time);
+  assert.equal(f.impact,null);
+});
+
+test('wheel impact uses closing velocity along the slope and stores pre-impact motion',()=>{
+  const normal=new Vector3(0,1,.1).normalize();
+  const f=new FlightDynamics({sample:()=>({hit:true,height:0,normal,surface:'road'})});
+  f.quaternion.setFromUnitVectors(new Vector3(0,1,0),normal);
+  f.velocity.set(0,-3,-15);
+  run(f,1);
+  assert.equal(f.impact.part,'gear');
+  assert.ok(f.impact.sink>4.2);
+  assert.equal(f.impact.velocity.z,-15);
+  assert.equal(f.velocity.length(),0);
+  f.reset();
+  assert.equal(f.impact,null);
+  assert.equal(f.crashed,false);
+});
+
+test('identify first airframe contact and keep water and boundary free of solid debris',()=>{
+  for (const [pitch,roll,part] of [[0,.65,'left'],[0,-.65,'right'],[-1,0,'nose'],[1,0,'tail'],[0,Math.PI,'canopy']]) {
+    const f=new FlightDynamics();
+    f.position.y=part==='canopy' ? .13 : .3;
+    f.quaternion.setFromEuler(new Euler(pitch,0,roll));
+    run(f,1);
+    assert.equal(f.crashReason,'airframe');
+    assert.equal(f.impact.part,part);
+  }
+  for (const hit of [true,false]) {
+    const f=new FlightDynamics({sample:()=>({hit,height:0,surface:hit?'water':'unknown'})});
+    f.quaternion.setFromEuler(new Euler(-1,0,0));
+    run(f,1);
+    assert.equal(f.crashReason,hit?'water':'boundary');
+    assert.equal(f.impact,null);
+  }
+});

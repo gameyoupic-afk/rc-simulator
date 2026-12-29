@@ -48,9 +48,44 @@ try {
     await page.keyboard.down('ArrowDown');await page.waitForTimeout(350);await page.keyboard.up('ArrowDown');
     await page.waitForTimeout(650);await shot('-flight');await bench();
     assert(await page.evaluate(()=>!window.sagotAirfield.flight.grounded&&window.sagotAirfield.flight.position.y>2&&!window.sagotAirfield.flight.crashed));
-    await page.keyboard.press('r');await page.waitForTimeout(200);
+    await page.keyboard.press('p');
+    assert.equal(await page.locator('#pause').getAttribute('aria-label'),'계속');
+    await page.keyboard.press('Space');await page.waitForTimeout(200);
     console.log('reset',await page.evaluate(()=>window.sagotAirfield.stats));
     assert(await page.evaluate(()=>window.sagotAirfield.flight.grounded&&window.sagotAirfield.stats.throttle===0));
+    // Reproduce two approaches against the real runway and loaded ANGEL mesh.
+    const descend=sink=>page.evaluate(sink=>{
+      const f=window.sagotAirfield.flight;
+      f.position.y+=.34;
+      f.grounded=false;
+      f.velocity.set(0,-sink,-11).applyQuaternion(f.quaternion);
+    },sink);
+    await descend(.65);
+    await page.waitForFunction(()=>window.sagotAirfield.flight.landedUntil>0,null,{timeout:3500});
+    assert(await page.evaluate(()=>!window.sagotAirfield.breakup.active&&window.sagotAirfield.aircraft.visible));
+    await page.waitForTimeout(100);
+    await shot('-landing');
+    await page.keyboard.press('Space');
+    await descend(8.5);
+    await page.waitForFunction(()=>window.sagotAirfield.breakup.active,null,{timeout:3500});
+    await page.waitForTimeout(140);
+    await page.keyboard.press('p');
+    const elapsed=await page.evaluate(()=>window.sagotAirfield.breakup.elapsed);
+    await shot('-impact');
+    assert.equal(await page.evaluate(()=>window.sagotAirfield.breakup.elapsed),elapsed);
+    assert(await page.evaluate(()=>{
+      const {breakup,flight,aircraft}=window.sagotAirfield;
+      return !aircraft.visible&&flight.crashReason==='impact'&&breakup.pieces.length===7;
+    }));
+    await page.keyboard.press('p');
+    await page.waitForFunction(()=>window.sagotAirfield.breakup.elapsed>2.95,null,{timeout:6000});
+    await shot('-wreck');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(200);
+    assert(await page.evaluate(()=>{
+      const {breakup,flight,aircraft}=window.sagotAirfield;
+      return !breakup.active&&!breakup.root.children.length&&aircraft.visible&&flight.grounded&&!flight.crashed&&flight.battery===1;
+    }));
     await page.keyboard.press('t');
     assert(await page.locator('#radio').isHidden());
     await page.keyboard.press('t');

@@ -69,6 +69,10 @@ export class FlightDynamics {
     this.grounded = true;
     this.crashed = false;
     this.crashReason = '';
+    this.impact = null;
+    this.wasFlying = false;
+    this.touchdownTime = 0;
+    this.landedUntil = 0;
     this.agl = this.gearHeight;
     this.surface = null;
     this.surfaceX = this.surfaceZ = Infinity;
@@ -122,7 +126,7 @@ export class FlightDynamics {
     this.airspeed = air.length();
     this.aerodynamics(height);
     // Static tire friction at rest prevents wind-induced creep on level pavement.
-    if (this.grounded && Math.abs(height - this.gearHeight) < 0.002 &&
+    if (!this.wasFlying && this.grounded && Math.abs(height - this.gearHeight) < 0.002 &&
         this.surface.hit && this.surface.surface !== 'water' && this.surface.surface !== 'obstacle' &&
         (this.surface.normal?.y ?? 1) > 0.9999 && this.velocity.lengthSq() < 0.0025 &&
         this.angularVelocity.lengthSq() < 0.01 && this.quaternion.x ** 2 + this.quaternion.z ** 2 < 0.0001 &&
@@ -133,7 +137,18 @@ export class FlightDynamics {
     }
     this.grounded = false;
     if (height < 0.8) this.contact(height);
-    if (!this.crashed) this.integrate(dt);
+    if (this.crashed) return this;
+    // Wait through the initial gear rebound before announcing a landing.
+    if (height > this.gearHeight + 0.25) {
+      this.wasFlying = true;
+      this.landedUntil = 0;
+    }
+    this.touchdownTime = this.grounded ? this.touchdownTime + dt : 0;
+    if (this.wasFlying && this.touchdownTime >= 0.2) {
+      this.landedUntil = this.time + 1.6;
+      this.wasFlying = false;
+    }
+    this.integrate(dt);
     return this;
   }
 
@@ -187,19 +202,24 @@ export class FlightDynamics {
     up.copy(surface.normal ?? UP).applyQuaternion(this.inverse);
     const normalDistance = height * (surface.normal?.y ?? 1);
     const wingClearance = normalDistance - Math.abs(up.x) * this.geometry.wingspanM / 2;
-    const noseClearance = normalDistance - up.z * this.geometry.fuselageLengthM * 0.45;
-    if (surface.surface === 'obstacle' && height < this.gearHeight) this.crash('obstacle');
-    else if (wingClearance < 0.015 || noseClearance < 0.05 || (up.y < 0 && height < 0.14))
-      this.crash('airframe');
-    if (this.crashed) return;
+    const noseClearance = normalDistance - up.z * t.noseArm;
+    const tailClearance = normalDistance + up.z * t.tailArm;
+    const part = wingClearance < 0.015 ? (up.x > 0 ? 'left' : 'right')
+      : noseClearance < 0.05 ? 'nose' : tailClearance < 0.045 ? 'tail'
+      : up.y < 0 && normalDistance < 0.14 ? 'canopy' : null;
+    if (part || this.wheels.some(({arm}) => normalDistance + arm.dot(up) < 0)) {
+      if (!surface.hit) return this.crash('boundary');
+      if (surface.surface === 'water') return this.crash('water');
+      if (surface.surface === 'obstacle') return this.crash('obstacle', part);
+      if (part) return this.crash('airframe', part);
+    }
     const rolling = paved.has(surface.surface) ? 0.025 : 0.13;
     for (const { arm, share, steers } of this.wheels) {
       const compression = -(normalDistance + arm.dot(up));
       if (compression <= 0) continue;
-      if (surface.surface === 'water' || !surface.hit) return this.crash(surface.hit ? 'water' : 'boundary');
       contactVelocity.crossVectors(this.angularVelocity, arm).add(localVelocity);
       const sink = -contactVelocity.dot(up);
-      if (sink > t.maxLandingSink || compression > 0.12) return this.crash('impact');
+      if (sink > t.maxLandingSink || compression > t.maxGearTravel) return this.crash('impact', 'gear', sink);
       const reaction = Math.max(0, t.gearStiffness * compression + t.gearDamping * sink) * share;
       if (reaction <= 0) continue;
       this.grounded = true;
@@ -232,7 +252,20 @@ export class FlightDynamics {
     }
   }
 
-  crash(reason) {
+  crash(reason, part, sink) {
+    if (this.crashed) return;
+    // Capture motion before the flight solver stops. Only solid impacts
+    // create debris. Water and leaving the field are separate end states.
+    if (reason === 'impact' || reason === 'airframe' || reason === 'obstacle') {
+      const normal = (this.surface?.normal ?? UP).clone().normalize();
+      this.impact = {
+        part: part ?? 'body', normal, sink: Math.max(0, sink ?? -this.velocity.dot(normal)),
+        velocity: this.velocity.clone(),
+        spin: this.angularVelocity.clone().applyQuaternion(this.quaternion)
+      };
+    }
+    this.grounded = false;
+    this.airspeed = 0;
     this.crashed = true;
     this.crashReason = reason;
     this.rpm = 0;

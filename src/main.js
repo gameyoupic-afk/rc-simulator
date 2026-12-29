@@ -6,6 +6,7 @@ import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 import { Landscape, addRelief } from './environment/Landscape.js';
 import { FlightDynamics, FLIGHT_STEP } from './core/FlightDynamics.js';
+import { Breakup } from './aircraft/Breakup.js';
 import { createAngel } from './aircraft/Angel.js';
 import { Transmitter } from './input/Transmitter.js';
 import { Views } from './Views.js';
@@ -37,6 +38,7 @@ const surfaceQuery=new AirfieldSurfaceQuery(scene);
 const landscape=new Landscape(scene,root,renderer,sun);
 addRelief(scene,root.getObjectByName('800m radius base terrain').material).catch(e=>console.warn('원거리 지형 로딩 실패',e));
 
+const breakup=new Breakup(scene,surfaceQuery);
 const aircraft=createAngel();
 scene.add(aircraft);
 const flight=new FlightDynamics(surfaceQuery);
@@ -73,10 +75,11 @@ const tx=new Transmitter(el('tx'));
 const views=new Views(camera,renderer.domElement,flight);
 const stats={fps:0};
 window.airfieldSurfaceQuery=surfaceQuery;
-window.sagotAirfield={scene,camera,runwayGroup,surfaceQuery,mapCalibration:SAGOT_MAP_CALIBRATION,zones:SAGOT_ZONE_DATA,flight,aircraft,views,stats};
+window.sagotAirfield={scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:SAGOT_MAP_CALIBRATION,zones:SAGOT_ZONE_DATA,flight,aircraft,views,stats};
 
 let accumulator=0,cmd={throttle:0},previous,frames=0,elapsed=0,progress=0;
 function reset(){
+  breakup.reset();
   tx.reset();
   cmd={throttle:0};
   accumulator=0;
@@ -157,7 +160,12 @@ function frame(ms){
     footprint.material.uniforms.strength.value=1-THREE.MathUtils.smoothstep(flight.agl,.17,.48);
   }
   aircraft.userData.update?.(active?dt:0,flight.rpm,flight.servos);
-  views.update(dt);
+  if(flight.impact){
+    if(!breakup.active)breakup.start(aircraft,flight.impact);
+    breakup.update(hud.stopped?0:dt);
+    aircraft.visible=footprint.visible=false;
+  }
+  views.update(hud.stopped&&breakup.active?0:dt,breakup);
   sock.rotation.y=THREE.MathUtils.degToRad(-wind.directionDeg)-runwayGroup.rotation.y;
   sock.userData.update?.(progress,wind);
   updateSagotVegetationWind(progress,wind);

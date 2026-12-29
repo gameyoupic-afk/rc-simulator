@@ -52,14 +52,26 @@ export class Views {
     }
     this.update(1);
   }
-  update(dt) {
+  update(dt,breakup) {
     const {camera:c,flight:f,tmp,offset}=this;
-    const p=f.position;
+    const wreck=breakup?.active;
+    const p=wreck?breakup.focus:f.position;
     let fov=42;
     if(this.mode===1) {
       c.position.copy(this.station);
       c.lookAt(p);
       fov=clamp(245/Math.sqrt(c.position.distanceTo(p)+5),7,38);
+    }else if(wreck && (this.mode===2 || this.mode===3)){
+      // Keep the fragments in frame, including after losing the FPV camera.
+      const v=f.impact.velocity;
+      const yaw=Math.atan2(-v.x,-v.z)-.56+this.pan;
+      const distance=Math.max(2.1,1.95*breakup.radius+1.2)*this.zoom;
+      offset.setFromSphericalCoords(distance,1.06,yaw);
+      c.up.copy(this.up);
+      c.position.lerp(tmp.copy(p).add(offset),1-Math.exp(-dt*10));
+      c.position.y=Math.max(p.y+.34,c.position.y);
+      c.lookAt(p);
+      fov=49;
     }else if(this.mode===2){
       // Use the motion vector through rolls to keep the horizon steady.
       const speed=f.velocity.length();
