@@ -13,7 +13,7 @@ export class KeyboardController {
 
   read() {
     return {
-      throttle: this.keys.has("w") ? 1 : this.keys.has("s") ? 0 : 0,
+      throttle: axis(this.keys, "r", "f"),
       aileron: axis(this.keys, "arrowright", "arrowleft", "d", "a"),
       elevator: axis(this.keys, "arrowup", "arrowdown", "w", "s"),
       rudder: axis(this.keys, "e", "q")
