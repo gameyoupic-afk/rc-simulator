@@ -15,7 +15,8 @@ This is the first procedural 3D airfield pass for the surveyed RC flying site ne
 
 - Base reclaimed-land surface clipped to an 800 m radius.
 - Raised runway formation, asphalt, double yellow center marking, broken white lane dividers (3 m paint / 5.4 m gap), white edge markings, and south-west approach crossing road.
-- Broad river channel, wet banks, small drainage ditch, levee/arterial roads and a simplified bridge.
+- Broad river channel, wet banks, small drainage ditch offset about 15 m south-east of the runway, parallel road traces offset to the measured sides of the runway, and a simplified bridge.
+- Medium-height riverbank tree clusters for zones 10, 13 and 14.
 - Zone 1 exposed soil, zones 2–3 grass, zone 4 narrow shrub strip; zones 5–9 water/wetland features with two sandbars and a central island represented as separate surface patches.
 - Sparse low willow/shrub clusters distributed around the wetland margins in zones 5–9.
 - North-west hill and a first-pass forest canopy for zone 17.
@@ -57,6 +58,7 @@ The survey report states that the numbered zone map uses 1 pixel = 0.75 m. The s
 ## Next airfield tasks
 
 - Replace approximate anchors with georeferenced polygons and a clean orthophoto/terrain source.
+- Verify the 175–186 m parallel-road offsets and bridge centreline against the original GIS/orthophoto before final approval.
 - Improve the runway surface and shoulders from the supplied close-up photographs.
 - Add accurate river/bridge cross-section, levees, culverts and drainage structures.
 - Add collision layers for runway, rough ground, reeds, shrubs, trees, buildings and water.
