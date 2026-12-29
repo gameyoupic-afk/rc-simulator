@@ -48,7 +48,7 @@ The survey report states that the numbered zone map uses 1 pixel = 0.75 m. The s
 ## Known limitations before calling the airfield complete
 
 1. No DEM/DSM raster is integrated yet. The reclaimed plain and hill relief remain approximations; only the hill footprint and approximate relative height come from the survey report.
-2. River banks, bridge deck and road curves are first-pass traces, not surveyed vector geometry.
+2. The bridge now records the report's approximately 325 m overall length, 240 m deck, 150 m water span and 9.5–10 m width (modelled at 9.75 m). The existing aerial-image centre remains an approximate placement; river banks, bridge endpoints and channel cross-sections still need georeferenced verification. No pier spacing was inferred.
 3. The 37 zone centres and report metadata are recorded in `src/airfields/SagotRiZoneData.js`; most boundaries are not individually polygon-traced and remain simplified patches.
 4. Vegetation is instanced procedural geometry. Reeds and trees do not yet react to wind.
 5. The old aerial image predates the current site condition. Zone 29's construction area and temporary objects must not be treated as current permanent structures.
