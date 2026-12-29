@@ -42,6 +42,8 @@ export class DynamicEnvironment {
     this.sunLight.color.setHSL(0.10, 0.42, 0.78 + daylight * 0.12);
 
     const elapsed = now.getTime() / 1000;
+    this.wind.directionDeg = 235 + 12 * Math.sin(elapsed * 0.012) + 4 * Math.sin(elapsed * 0.031);
+    this.wind.speedMps = Math.max(0, 2.2 + 0.65 * Math.sin(elapsed * 0.021));
     this.wind.gustMps = 0.8 * Math.sin(elapsed * 0.19) +
       0.35 * Math.sin(elapsed * 0.47 + 1.7);
     return { ...this.wind, solarAltitudeDeg: THREE.MathUtils.radToDeg(altitude) };
