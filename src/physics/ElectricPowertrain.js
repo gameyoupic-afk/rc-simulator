@@ -28,13 +28,16 @@ export class ElectricPowertrain {
 
   update(throttleInput, dtSeconds, ambientTemperatureC = 20) {
     const dt = Math.max(0, Math.min(dtSeconds, 0.1));
-    const throttle = clamp(throttleInput, 0, 1);
+    // Approximate open-circuit voltage and pack exhaustion. Neither curve is telemetry.
+    const remaining = clamp(1 - this.usedCapacityAh / this.capacityAh, 0, 1);
+    const throttle = remaining > 0 ? clamp(throttleInput, 0, 1) : 0;
+    const openCircuitV = this.nominalVoltageV * (0.9 + 0.15 * remaining);
     // A simplified load curve. The 52 A ESC limit is enforced independently
     // of the motor's stated 65 A / 30 s capability.
-    const requestedCurrentA = this.motorNoLoadCurrentA +
+    const requestedCurrentA = this.motorNoLoadCurrentA * throttle +
       (this.escCurrentLimitA - this.motorNoLoadCurrentA) * throttle * throttle;
     const currentA = Math.min(requestedCurrentA, this.escCurrentLimitA);
-    const terminalVoltageV = Math.max(0, this.nominalVoltageV -
+    const terminalVoltageV = Math.max(0, openCircuitV -
       currentA * 0.012); // provisional pack+supply sag resistance
     const rpm = this.estimatedLoadedRpmAtFullThrottle * throttle *
       (terminalVoltageV / this.nominalVoltageV);
@@ -42,7 +45,7 @@ export class ElectricPowertrain {
       Math.pow(rpm / this.referenceRpm, 2);
     const electricalPowerW = terminalVoltageV * currentA;
 
-    this.usedCapacityAh += currentA * dt / 3600;
+    this.usedCapacityAh = Math.min(this.capacityAh, this.usedCapacityAh + currentA * dt / 3600);
     const capacityUsed = clamp(this.usedCapacityAh / this.capacityAh, 0, 1);
     // Simple thermal state for UI feedback only; not a validated thermal network.
     this.motorTemperatureC += (currentA * currentA * this.motorResistanceOhm * 0.0008 -

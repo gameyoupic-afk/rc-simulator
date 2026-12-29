@@ -4,7 +4,7 @@ export const aircraftRegistry = {
   "angel-f3a": {
     id: "angel-f3a",
     name: "Skywing ANGEL F3A 48-inch PP 30E",
-    modelUrl: "./assets/aircraft/ANGEL-F3A-original.glb",
+    modelUrl: new URL("../../assets/aircraft/angel-web.glb", import.meta.url).href,
     geometry: {
       wingspanM: 1.219,
       fuselageLengthM: 1.259,
@@ -34,7 +34,7 @@ export const aircraftRegistry = {
         maxPowerW: 960
       },
       propeller: { diameterIn: 12, pitchIn: 6.5, spinnerDiameterMm: 45 },
-      esc: { model: "Skywing 52A", becVoltageV: 7.4, becCurrentA: 5 },
+      esc: { model: "Skywing 52A", currentLimitA: 52, becVoltageV: 7.4, becCurrentA: 5 },
       battery: { cellCount: 4, nominalVoltageV: 14.8, capacityMahMin: 2200, capacityMahMax: 2600 },
       staticThrustEstimate: { minKgf: 2.0, maxKgf: 2.4, rpmMin: 9500, rpmMax: 10500, status: "unverified estimate; measure with a thrust stand" }
     },
