@@ -29,6 +29,7 @@ export function createRunway(scene) {
     shoulderMaterial
   );
   shoulders.position.set(0, -0.015, -21);
+  shoulders.userData.airfieldSurface = 'rough';
   shoulders.receiveShadow = true;
   group.add(shoulders);
 
@@ -37,6 +38,7 @@ export function createRunway(scene) {
     asphaltMaterial
   );
   asphalt.position.y = 0.075;
+  asphalt.userData.airfieldSurface = 'runway';
   asphalt.receiveShadow = true;
   group.add(asphalt);
 
@@ -75,6 +77,7 @@ export function createRunway(scene) {
   // position is approximate; the sock will be linked to the live wind vector later.
   const windsock = new THREE.Group();
   windsock.name = 'observed red windsock (approximate position)';
+  windsock.userData.isWindsock = true;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 5.2, 8), whiteMaterial);
   pole.position.y = 2.6;
   windsock.add(pole);
@@ -85,6 +88,7 @@ export function createRunway(scene) {
   windsock.add(sock);
   windsock.position.set(-9.5, 0, 22);
   group.add(windsock);
+  group.userData.windsock = windsock;
 
   group.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
   scene.add(group);
