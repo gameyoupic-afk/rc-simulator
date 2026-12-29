@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { createSagotRiEnvironment } from './airfields/SagotRiEnvironment.js';
+import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 
 const host = document.querySelector('#viewport');
@@ -48,7 +49,10 @@ const environment = new DynamicEnvironment({
 // The airfield is assembled from independent terrain, water, road, land-use,
 // vegetation and building layers so each can be replaced with measured GIS data.
 createSagotRiEnvironment(scene);
-createRunway(scene);
+const runwayGroup = createRunway(scene);
+const surfaceQuery = new AirfieldSurfaceQuery(scene);
+window.airfieldSurfaceQuery = surfaceQuery;
+window.sagotAirfield = { scene, runwayGroup, surfaceQuery };
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -103,7 +107,10 @@ addEventListener('resize', () => {
 });
 
 renderer.setAnimationLoop(() => {
-  environment.update();
+  const wind = environment.update();
+  if (runwayGroup.userData.windsock) {
+    runwayGroup.userData.windsock.rotation.y = THREE.MathUtils.degToRad(wind.directionDeg - 133);
+  }
   controls.update();
   renderer.render(scene, camera);
 });
