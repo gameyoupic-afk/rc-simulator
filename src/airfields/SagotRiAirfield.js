@@ -23,10 +23,12 @@ export function createRunway(scene) {
   asphalt.receiveShadow = true;
   group.add(asphalt);
 
-  const paint = new THREE.MeshStandardMaterial({ color: 0xe7e3c8, roughness: 0.8 });
-  const centerLine = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, lengthM - 18), paint);
-  centerLine.position.y = 0.09;
-  group.add(centerLine);
+  const centerPaint = new THREE.MeshStandardMaterial({ color: 0xe2bd35, roughness: 0.8 });
+  for (const x of [-0.13, 0.13]) {
+    const centerLine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.015, lengthM - 18), centerPaint);
+    centerLine.position.set(x, 0.09, 0);
+    group.add(centerLine);
+  }
 
   const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0xe8e8df, roughness: 0.8 });
   for (const x of [-widthM / 2 + 0.45, widthM / 2 - 0.45]) {
@@ -35,14 +37,7 @@ export function createRunway(scene) {
     group.add(edge);
   }
 
-  // Threshold bars are schematic placeholders; replace when exact marking survey is available.
-  for (const z of [-lengthM / 2 + 5, lengthM / 2 - 5]) {
-    for (let i = -3; i <= 3; i++) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.016, 5), edgeMaterial);
-      bar.position.set(i * 1.05, 0.1, z);
-      group.add(bar);
-    }
-  }
+  // Other threshold / taxi markings are intentionally omitted until exact site references are digitized.
 
   group.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
   scene.add(group);
