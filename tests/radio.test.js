@@ -15,6 +15,7 @@ test('USB caps follow calibrated travel before expo, trim, rate and arming',()=>
   const pad={id:'Virtual Monitor Test',index:0,axes:[.5,-1,.25,-.5]};
   const tx=new Transmitter(null,new EventTarget(),()=>[pad]);
   tx.selectDevice(pad);
+  tx.setMode(2);
   tx.settings.rate=50;
   tx.settings.trim.roll=10;
   tx.settings.reverse.yaw=true;
@@ -37,6 +38,7 @@ test('changing mode exchanges vertical channels, cuts output and keeps a custom 
   const pad={id:'Virtual TX16S',index:0,axes:[0,.5,.25,1]};
   const tx=new Transmitter(null,new EventTarget(),()=>[pad]);
   tx.selectDevice(pad);
+  tx.setMode(2);
   tx.settings.axis.roll=0;
   tx.settings.axis.yaw=2;
   tx.setMode(1);

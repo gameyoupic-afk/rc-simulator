@@ -4,7 +4,7 @@ import { Transmitter } from '../src/input/Transmitter.js';
 
 function setup() {
   const target = new EventTarget();
-  const pads = [{ index: 0, id: 'Test USB', axes: [0, -1, 0, 0] }];
+  const pads = [{ index: 0, id: 'Test USB', axes: [0, 0, 0, -1] }];
   const tx = new Transmitter(null, target, () => pads);
   const key = (code, down = true, repeat = false) => target.dispatchEvent(
     Object.assign(new Event(down ? 'keydown' : 'keyup'), { code, repeat }));
@@ -49,18 +49,20 @@ test('touch clamping and clearing never restore a previous keyboard throttle', (
 test('USB throttle needs low stick after selection, reset, cut and disconnect', () => {
   const { tx, pads, key, sample } = setup();
   const pad = pads[0];
+  assert.equal(tx.settings.mode, 1);
   tx.selectDevice(pad);
+  assert.deepEqual(tx.settings.axis, { yaw: 0, pitch: 1, roll: 2, throttle: 3 });
   assert.equal(sample().throttle, 0);
-  pad.axes[1] = 1;
+  pad.axes[3] = 1;
   sample();
-  pad.axes[1] = -1;
+  pad.axes[3] = -1;
   assert.equal(sample().throttle, 1);
   tx.reset();
   assert.equal(sample().throttle, 0);
-  pad.axes[1] = 1;
+  pad.axes[3] = 1;
   sample();
   key('KeyX');
-  pad.axes[1] = -1;
+  pad.axes[3] = -1;
   sample();
   key('KeyX', false);
   assert.equal(sample().throttle, 0);

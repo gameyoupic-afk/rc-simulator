@@ -23,6 +23,8 @@ try {
   await page.waitForTimeout(1300);
   await mkdir('captures',{recursive:true});
   const shot=async name=>page.screenshot({path:'captures/'+tag+name+'.jpg',quality:92});
+  assert.equal(await page.locator('#stick-mode input:checked').inputValue(),'1');
+  assert.equal(await page.locator('#radio [data-mode-label]').textContent(),'MODE 1');
   await shot('');
   console.log(await page.evaluate(()=>{
     const gl=document.querySelector('canvas').getContext('webgl2');
@@ -56,7 +58,7 @@ try {
     await page.click('#sound');
     await page.waitForSelector('#sound[aria-pressed=true]');
     await page.click('#setup');
-    for(const mode of [1,2]){
+    for(const mode of [2,1]){
       await page.click('#stick-mode input[value="'+mode+'"]');
       await page.waitForFunction(mode=>document.querySelector('#radio [data-mode-label]').textContent==='MODE '+mode,mode);
       await page.keyboard.press('Escape');

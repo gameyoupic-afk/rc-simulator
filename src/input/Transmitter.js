@@ -4,7 +4,7 @@ const names = { roll: '에일러론', pitch: '엘리베이터', yaw: '러더', t
 const channels = Object.keys(names);
 const keys = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyX', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
-function profile(mode = 2) {
+function profile(mode) {
   return {
     mode, rate: 90, expo: 25,
     axis: { roll: 2, pitch: mode === 2 ? 3 : 1, yaw: 0, throttle: mode === 2 ? 1 : 3 },
@@ -67,7 +67,7 @@ export class Transmitter {
     this.panel = panel;
     this.pads = pads;
     this.device = null;
-    this.settings = profile(savedMode() ?? 2);
+    this.settings = profile(savedMode() ?? 1);
     this.held = new Set();
     this.taps = new Set();
     this.reset();
