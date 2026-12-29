@@ -1,29 +1,29 @@
-# RC Simulator
+# SAGOT RC · 사곶리 비행장
 
-Three.js 기반 브라우저 RC 비행 시뮬레이터입니다. 특정 기체에 종속되지 않도록 기체(aircraft), 비행장(airfields), 비행 물리(physics), 환경(environment), 렌더링(renderer)을 분리하는 구조로 확장합니다.
+[브라우저에서 비행하기](https://gameyoupic-afk.github.io/rc-simulator/)
 
-## 현재 개발 단계
-- Three.js 기반 3D 기체 뷰어
-- GLB 모델 로더 및 카메라 조작
-- 고성능 렌더러 기본 설정
-- GitHub Pages 정적 배포 구성
+Chrome 등 WebGL 2가 지원되는 브라우저에서 실행한다. ANGEL F3A가 활주로 중앙에서 227°를 향한다. 기본 시점은 기체 가까이에서 시작해 가속하면 뒤로 물러나는 추적 카메라다.
 
-> 현재 버전은 3D 뷰어 기반이며, 비행 물리·조종면 구동·비행장 지형·동적 날씨는 후속 단계에서 구현합니다.
+## 첫 비행
 
-## 실행
-```bash
-python -m http.server 8000
-```
-브라우저에서 http://localhost:8000 을 여십시오.
+W를 눌러 스로틀을 올린다. 대기 속도 55~65 km/h 부근에서 ↓를 약 0.3초 당겼다가 놓는다. 상승하면 S로 출력을 줄이고 ↑와 ↓로 자세를 조절한다. X는 출력 차단, A/D는 러더, ←/→는 롤이다. 바람이 불면 정지 중에도 대기 속도가 표시된다. 고도는 이륙 지점 기준이다.
 
-## 설계 원칙
-- 기체 모델과 비행장 지도는 독립 모듈로 관리합니다.
-- 지형·식생·건물·수로 데이터와 렌더링 코드를 분리합니다.
-- 기체별 형상과 비행 파라미터를 분리합니다.
-- 실제 자료와 모델 사이 차이는 임의로 보정하지 않고 검토 후 반영합니다.
-- 환경은 실제 시간, 태양, 구름, 바람, 강수, 안개 등 동적 변화를 지원하도록 확장합니다.
+| 입력 | 동작 |
+|---|---|
+| 1 / 2 / 3 / 4 | 조종자 추적 / 기체 추적 / FPV / 자유 |
+| 드래그 · 휠 | 추적 방향과 거리, 자유 카메라 회전과 확대 |
+| Space / R | 일시정지 / 재배치와 배터리 초기화 |
+| M / F / H | 소리 / 성능 수치 / 조작법 |
+| 설정 | 시각, 바람, 날씨, 화질, 자동 해상도, USB 송신기 |
 
-## GitHub Pages
-저장소 Settings → Pages에서 Deploy from a branch, `main`, `/ (root)`를 선택해 배포할 수 있습니다.
+터치 화면은 왼쪽 스틱에 스로틀과 러더, 오른쪽에 롤과 피치를 배치한다. USB 송신기는 브라우저에서 인식된 4축 이상 장치를 선택해 보정한다. 초기화 후 스로틀을 최저로 내려야 활성화된다.
 
-GitHub Pages는 정적 호스팅입니다. 브라우저 내 렌더링과 시뮬레이션은 가능하지만 계정 동기화, 클라우드 저장, 멀티플레이에는 별도 백엔드가 필요합니다.
+## 개발
+
+Node.js 22 이상에서 `npm ci`, `npm test`, `npm start` 순서로 실행한다. 주소는 http://127.0.0.1:8173/ 이다. 배포 파일은 정적이며 로컬 Three.js 사본을 포함한다.
+
+- `node tools/browser.mjs local`은 설치된 Chrome과 로컬 파일 응답으로 통합 검사를 수행한다.
+- `node tools/browser.mjs live https://gameyoupic-afk.github.io/rc-simulator/`은 배포본을 직접 읽는다.
+- 캡처는 captures/에 저장한다. `node tools/vendor.js`로 잠금 파일에 맞춰 Three.js 사본을 갱신한다.
+
+[개발 현황](PROGRESS.md) · [구조](ARCHITECTURE.md) · [제약](KNOWN_ISSUES.md) · [로드맵](ROADMAP.md) · [출처](ASSET_LICENSES.md)

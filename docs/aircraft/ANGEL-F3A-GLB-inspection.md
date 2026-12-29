@@ -29,3 +29,9 @@ The raw bounds are useful for inspection framing only. They are not sufficient t
 
 ## Next required model-preparation step
 Separate the monolithic mesh into independently controllable ailerons, elevator, rudder, propeller and landing gear using CAD/source geometry or carefully reviewed geometric segmentation. Avoid automatic cuts that alter the source shape. Preserve an untouched copy of the original GLB.
+
+## Web derivative
+
+The extreme X slices contain wing tips. The negative Z slices show a 0.46 m tailplane and the positive Z end contains the spinner. In the runtime the nose is rotated to local −Z. Scale remains unchanged. A visual rest offset aligns the main wheels and tailwheel; hinges are estimated from the mesh and need comparison with the physical model.
+
+Run `blender -b --factory-startup --python-exit-code 1 --python tools/aircraft_export.py -- "ANGEL F3A.glb" assets/aircraft/angel-web.glb` on the supplied file. Blender 5.3 produced 109,948 triangles, 73,466 exported vertices and a 5,054,364 byte file with a 2048 px texture limit. The full source is kept outside Git.

@@ -1,0 +1,9 @@
+# 에셋 출처
+
+- assets/aircraft/angel-web.glb는 이 프로젝트에 사용자가 제공한 ANGEL F3A.glb의 Blender 5.3 경량화 파생본이다. 원본은 저장소에 포함하지 않는다. 기체 도장, 로고 및 모델에 별도 오픈소스 라이선스를 부여하지 않는다.
+- vendor/three의 Three.js 0.170.0과 애드온은 [MIT](vendor/three/LICENSE)다. 개발 검사에 사용하는 playwright-core는 Apache-2.0이다.
+- assets/terrain/sagot-glo30.bin은 [AWS 공개 데이터](https://registry.opendata.aws/copernicus-dem/)에서 2026-12-29에 받은 Copernicus_DSM_COG_10_N37_00_E126_00_DEM 타일을 발췌·재표본화했다. [이용 조건](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
+
+  produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- 활주로 수치, 지형 앵커와 사진 판독값은 기존 프로젝트와 사용자 인수인계서에서 가져왔다. 원본 항공사진은 배포하지 않는다.
+- 포장 질감, 식생 마스크, 지표와 물결은 코드로 생성한다. 음향은 RPM 고조파와 필터링한 노이즈를 합성한다. 녹음된 사운드와 음악은 포함하지 않는다.

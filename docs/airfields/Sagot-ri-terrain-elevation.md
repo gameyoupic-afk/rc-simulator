@@ -55,7 +55,9 @@ createHeightmapTerrain(scene, {
 - Implemented: Zone 17 provisional 50 m hill relief with the reported 700 × 600 m footprint.
 - Implemented: forest instances now sit on the provisional hill profile.
 - Implemented: reusable height-grid mesh builder for a future validated DEM.
-- Not yet implemented: actual NGII / Copernicus raster download, reprojection, nodata handling from a real source, and replacing the provisional hill.
+- Background only: Copernicus GLO-30 N37 E126. A 321 × 321 grid with 30 m spacing covers ±4.8 km. The local horizontal approximation uses WGS84 curvature at the origin. Source EGM2008 heights were resampled bilinearly to signed little-endian decimetres, north to south. Centre sample ~2.93 m is a DSM value. The renderer subtracts the central sample and blends the outer terrain from 820 to 1100 m. Source buildings and tree canopies can inflate heights.
+- Regenerate with `python tools/crop_dem.py Copernicus_DSM_COG_10_N37_00_E126_00_DEM.tif` using Pillow and NumPy. See [source and attribution](../../ASSET_LICENSES.md).
+- Open: NGII bare-earth raster, detailed alignment and replacing the provisional playable hill.
 - Not yet verified: local DEM elevation at the runway centre, river bank elevations, road crown profiles and ditch cross-sections.
 
 Do not present the current procedural terrain as survey-accurate until a source raster is imported and checked against known control points.
