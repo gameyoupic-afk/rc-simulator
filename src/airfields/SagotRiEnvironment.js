@@ -12,8 +12,8 @@ const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness})
 const reedMaterial=mat(0x8b8750);
 reedMaterial.onBeforeCompile=(shader)=>{
  shader.uniforms.uReedTime={value:0};shader.uniforms.uReedWind={value:new THREE.Vector2(1,0)};shader.uniforms.uReedStrength={value:.025};
- shader.vertexShader='uniform float uReedTime; uniform vec2 uReedWind; uniform float uReedStrength;\\n'+shader.vertexShader;
- shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\n transformed.x += uReedWind.x * sin(uReedTime + position.x * 1.7 + position.z) * uReedStrength * max(transformed.y, 0.0);\\n transformed.z += uReedWind.y * sin(uReedTime + position.x * 1.7 + position.z) * uReedStrength * max(transformed.y, 0.0);');
+ shader.vertexShader='uniform float uReedTime; uniform vec2 uReedWind; uniform float uReedStrength;\n'+shader.vertexShader;
+ shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x += uReedWind.x * sin(uReedTime + position.x * 1.7 + position.z) * uReedStrength * max(transformed.y, 0.0);\n transformed.z += uReedWind.y * sin(uReedTime + position.x * 1.7 + position.z) * uReedStrength * max(transformed.y, 0.0);');
  reedMaterial.userData.reedShader=shader;
 };
 reedMaterial.customProgramCacheKey=()=> 'sagot-reed-wind-v1';
