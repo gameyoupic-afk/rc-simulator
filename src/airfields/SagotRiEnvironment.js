@@ -40,7 +40,7 @@ function forest(parent){
 function buildings(parent){
  const add=(cx,cy,w,d,h,color=0xb6b2a1)=>{const q=p(cx,cy),body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));body.position.set(q.x,h/2-.05,-q.z);body.castShadow=true;parent.add(body);const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.5,.35,d+.5),M.white);roof.position.set(q.x,h+.1,-q.z);parent.add(roof)};
  // Approximate residential footprints, retaining the surveyed cluster locations.
- [[18,8,7,5],[19,9,8,5],[31,6,6,5]].forEach(([z,nx,ny,h])=>{const [cx,cy]=zoneAnchors[z];for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){if((i+j)%3===0&&z!==18)continue;add(cx+(i-(nx-1)/2)*12,cy+(j-(ny-1)/2)*10,6+(i+j)%2,7,h)}});
+ [[18,8,5],[19,9,4],[31,5,5]].forEach(([z,count,h])=>{const [cx,cy]=zoneAnchors[z];for(let i=0;i<count;i++){const col=i%3,row=Math.floor(i/3);add(cx+(col-1)*15,cy+(row-(Math.ceil(count/3)-1)/2)*13,6+(i%2),7,h)}});
  add(865,264,110,45,13,0xd8cfb5);add(845,292,45,30,7,0xe6e4da);
  const q=p(890,240);for(let i=0;i<3;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(7.5,7.5,10,20),M.white);t.position.set(q.x+i*18,5,-q.z-10);parent.add(t)}
  const pipe=new THREE.Mesh(new THREE.BoxGeometry(70,1.1,3),M.blue);pipe.position.set(q.x+12,2,-q.z+18);parent.add(pipe);
