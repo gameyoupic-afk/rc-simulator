@@ -66,7 +66,7 @@ function waterRoads(parent){
  for(const s of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.8,240),M.white);rail.position.set(mid.x+s*4.8,5.5,-mid.z);rail.rotation.y=THREE.MathUtils.degToRad(43);parent.add(rail)}
 }
 function terrain(parent){
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),M.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;ground.name='800m radius base terrain';parent.add(ground);
+ const ground=new THREE.Mesh(new THREE.CircleGeometry(800,128),M.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;ground.name='800m radius base terrain';parent.add(ground);
  const q=p(281,295),hill=new THREE.Mesh(new THREE.ConeGeometry(310,50,48),M.forest);hill.position.set(q.x,25,-q.z);hill.scale.z=.86;hill.receiveShadow=true;parent.add(hill);
  ribbon(parent,[[430,920],[540,810],[650,700],[760,590],[870,470]],5,M.wet,.2,'levee berm');
 }
