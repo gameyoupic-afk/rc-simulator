@@ -49,11 +49,20 @@ export function createRunway(scene) {
     group.add(line);
   }
 
-  // White outer edge markings.
+  // Broken white lane dividers: 3m painted segments with 5.4m gaps.
+  const dashLength = 3, dashGap = 5.4;
+  for (const x of [-3.5, 3.5]) {
+    for (let z = -lengthM / 2 + dashLength / 2; z <= lengthM / 2 - dashLength / 2; z += dashLength + dashGap) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, dashLength), whiteMaterial);
+      dash.position.set(x, 0.145, z);
+      group.add(dash);
+    }
+  }
+  // Solid white edge lines, visible in the field photographs.
   for (const x of [-asphaltWidthM / 2 + 0.18, asphaltWidthM / 2 - 0.18]) {
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, lengthM - 1), whiteMaterial);
-    line.position.set(x, 0.145, 0);
-    group.add(line);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, lengthM - 1), whiteMaterial);
+    edge.position.set(x, 0.145, 0);
+    group.add(edge);
   }
 
   // The south-west approach road crosses the runway near its end.
