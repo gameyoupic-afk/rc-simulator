@@ -95,8 +95,31 @@ function waterRoads(parent){
  ribbon(parent,[[100,714],[268,568],[436,400],[604,254],[772,86]],9.5,M.road,.02,'north-west village-side road');
  ribbon(parent,[[94,635],[180,660],[280,680],[428,726],[540,835],[650,950]],9,M.road,.02,'south-west crossing road and village connection');
  ribbon(parent,[[700,300],[735,260],[770,215],[800,170]],8,M.road,.02,'north access road');
- const mid=p(640,820),deck=new THREE.Mesh(new THREE.BoxGeometry(10,.9,240),M.concrete);deck.position.set(mid.x,4.8,-mid.z);deck.rotation.y=THREE.MathUtils.degToRad(43);deck.castShadow=true;parent.add(deck);
- for(const s of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.8,240),M.white);rail.position.set(mid.x+s*4.8,5.5,-mid.z);rail.rotation.y=THREE.MathUtils.degToRad(43);parent.add(rail)}
+ // Bridge dimensions are report-derived, while this centre point remains an
+ // approximate placement from the annotated aerial image (not a surveyed endpoint).
+ // The report distinguishes 325 m overall length, 240 m deck and about 150 m
+ // over water. The remaining deck and approaches are shown as land-side spans.
+ const mid=p(640,820), bridge=new THREE.Group();
+ bridge.name='Namyang river bridge (approximate placement)';
+ bridge.position.set(mid.x,0,-mid.z);
+ bridge.rotation.y=THREE.MathUtils.degToRad(44.8); // 88.2° to runway axis
+ bridge.userData={source:'survey report dimensions; aerial-photo placement estimate',overallLengthM:325,deckLengthM:240,waterSpanM:150,widthM:9.75,runwayCrossingAngleDeg:88.2,positionConfidence:'approximate'};
+ const makeSpan=(length,localZ,name,height=4.8)=>{
+   const span=new THREE.Mesh(new THREE.BoxGeometry(9.75,.9,length),M.concrete);
+   span.position.set(0,height,localZ);span.name=name;span.castShadow=true;span.receiveShadow=true;bridge.add(span);
+ };
+ // 240 m deck: 45 m land-side deck + 150 m reported water span + 45 m deck.
+ makeSpan(45,-97.5,'bridge deck approach span');
+ makeSpan(150,0,'bridge deck over-water span');
+ makeSpan(45,97.5,'bridge deck approach span');
+ // The report's 325 m overall length leaves 42.5 m of approach at each end.
+ makeSpan(42.5,-141.25,'bridge land approach');
+ makeSpan(42.5,141.25,'bridge land approach');
+ for(const side of [-1,1]){
+   const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.8,240),M.white);
+   rail.position.set(side*4.75,5.5,0);rail.name='bridge deck guardrail';bridge.add(rail);
+ }
+ parent.add(bridge);
 }
 function terrain(parent){
  const ground=new THREE.Mesh(new THREE.CircleGeometry(800,128),M.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;ground.name='800m radius base terrain';ground.userData.airfieldSurface='grass';parent.add(ground);
