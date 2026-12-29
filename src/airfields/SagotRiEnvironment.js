@@ -47,6 +47,19 @@ function hillHeightAt(x,z){
  if(r>=1)return 0;
  return 25*(1+Math.cos(Math.PI*r));
 }
+function riverbankTrees(parent){
+ const groups=[[779,620,90,70,70],[490,887,85,65,65],[1016,603,55,45,42]],rand=rng(1414),d=new THREE.Object3D();
+ const trunkGeo=new THREE.CylinderGeometry(.08,.14,4,6),crownGeo=new THREE.IcosahedronGeometry(1.1,1);
+ for(const g of groups){
+  const q=p(g[0],g[1]),tr=new THREE.InstancedMesh(trunkGeo,M.trunk,g[4]),cr=new THREE.InstancedMesh(crownGeo,M.tree,g[4]);
+  for(let i=0;i<g[4];i++){
+   const x=q.x+(rand()-.5)*g[2],z=-q.z+(rand()-.5)*g[3],h=3+rand()*2;
+   d.position.set(x,h/2,z);d.scale.set(.65,h/4,.65);d.rotation.y=rand()*Math.PI*2;d.updateMatrix();tr.setMatrixAt(i,d.matrix);
+   d.position.set(x,h+.1,z);d.scale.set(1.1+rand()*.6,1.1+rand()*.5,1.1+rand()*.6);d.updateMatrix();cr.setMatrixAt(i,d.matrix);
+  }
+  tr.instanceMatrix.needsUpdate=true;cr.instanceMatrix.needsUpdate=true;tr.castShadow=true;cr.castShadow=true;parent.add(tr,cr);
+ }
+}
 function forest(parent){
  const q=p(281,295),n=1250,rand=rng(17017),tg=new THREE.CylinderGeometry(.12,.2,12,6),cg=new THREE.ConeGeometry(3.2,8,7),tr=new THREE.InstancedMesh(tg,M.trunk,n),cr=new THREE.InstancedMesh(cg,M.forest,n),o=new THREE.Object3D();
  for(let i=0;i<n;i++){const x=q.x+(rand()-.5)*700,z=-q.z+(rand()-.5)*600,h=9+rand()*6,base=hillHeightAt(x,z);o.position.set(x,base+h/2,z);o.scale.setScalar(.7+rand()*.65);o.scale.y=h/12;o.updateMatrix();tr.setMatrixAt(i,o.matrix);o.position.set(x,base+h+2,z);o.scale.set(.8+rand()*.5,.9+rand()*.5,.8+rand()*.5);o.rotation.y=rand()*Math.PI*2;o.updateMatrix();cr.setMatrixAt(i,o.matrix)}
@@ -101,7 +114,7 @@ function terrain(parent){
 }
 export function createSagotRiEnvironment(scene){
  const root=new THREE.Group();root.name='Sagot-ri environment layers';scene.add(root);
- terrain(root);waterRoads(root);fields(root);reeds(root);smallTrees(root);forest(root);buildings(root);
+ terrain(root);waterRoads(root);fields(root);reeds(root);smallTrees(root);riverbankTrees(root);forest(root);buildings(root);
  return root;
 }
 export const SAGOT_ZONE_ANCHORS=zoneAnchors;
