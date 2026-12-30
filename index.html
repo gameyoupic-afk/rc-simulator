@@ -7,14 +7,80 @@
   <title>SAGOT RC · 사곶리 비행장</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/deck.css">
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
   </script>
 </head>
 <body>
 <main id="viewport" aria-label="사곶리 RC 비행장"></main>
-<div id="load">SAGOT RC　 ·　 비행장 준비 중</div>
-<div id="hud">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="wing" viewBox="0 0 72 44"><path fill="currentColor" d="M0 7l28 4 8-10 8 10 28-4-7 8-24 3-5-8-5 8-24-3zm10 12 18 2 8 16 8-16 18-2-6 7-10 1-10 16-10-16-10-1zM32 22l4-6 4 6-4 8z"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M2 6h5m4 0h11M2 12h11m4 0h5M2 18h4m4 0h12"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+  <symbol id="pilot" viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M5 21v-1a7 5 0 0 1 14 0v1M2 9V3h6m8 0h6v6"/></symbol>
+  <symbol id="follow" viewBox="0 0 24 24"><path d="M12 3l2 7 8 3v2l-9-1v4l3 2v1H8v-1l3-2v-4l-9 1v-2l8-3z"/></symbol>
+  <symbol id="sunny" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+  <symbol id="windy" viewBox="0 0 24 24"><path d="M3 8h9a3 3 0 1 0-3-3m-7 7h17a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3"/></symbol>
+  <symbol id="timepiece" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="sticks-icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="15" rx="3"/><path d="M12 6V2M7 13v-3m10 3v-3"/><circle cx="7" cy="13" r="2.7"/><circle cx="17" cy="13" r="2.7"/></symbol>
+  <symbol id="soundwave" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-15v10m5-8v6"/></symbol>
+  <symbol id="keys-icon" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1M9 9h.1m4 0h.1m4 0h.1M6 12h.1M10 12h.1m4 0h.1m4 0h.1M8 15h8"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="spin" viewBox="0 0 24 24"><path d="M6 7C-3 10 1 17 12 17s15-7 6-10m-9 7 3 3-3 3m3-17v7"/></symbol>
+</defs></svg>
+<div id="load" role="status">
+  <div class="splash"><svg class="wings"><use href="#wing"/></svg><b>SAGOT <i>RC</i></b>
+    <em>사곶리 비행장</em>
+  </div>
+  <div class="loading"><div><span id="stage">비행장 준비 중</span><strong id="percent">0%</strong></div>
+  <progress id="ready" aria-label="준비 진행률" value="0" max="100"></progress></div>
+</div>
+<section id="briefing" hidden aria-label="비행 준비">
+  <div class="hangar-top">
+    <div class="wordmark"><svg class="wings"><use href="#wing"/></svg>SAGOT <i>RC</i></div>
+    <div class="hangar-tools">
+      <button id="fullscreen" title="전체 화면" aria-label="전체 화면"><svg class="glyph" aria-hidden="true"><use href="#expand"/></svg></button>
+      <button data-menu="environment"><svg class="glyph" aria-hidden="true"><use href="#tune"/></svg> 설정</button>
+      <button data-menu="guide"><svg class="glyph" aria-hidden="true"><use href="#keys-icon"/></svg> 조작법</button>
+    </div>
+  </div>
+  <div id="orbit-pad" aria-label="기체 둘러보기" tabindex="0" role="group"></div>
+  <div class="plane-note"><div class="overline">SKYWING　 /　 48″</div>
+    <strong>ANGEL F3A</strong>
+    <span>날개폭 1,219 mm　·　1.21 kg　·　4S</span>
+    <span class="spin"><svg class="glyph" aria-hidden="true"><use href="#spin"/></svg> 드래그로 둘러보기</span>
+  </div>
+  <div class="brief-left">
+    <div class="overline site-code">HWASEONG　 /　 KOREA</div>
+    <h1>사곶리 비행장</h1>
+    <div class="field-info"><span id="site-name">경기 화성시</span><span>RWY 047°</span><span>341.5 m</span></div>
+    <div class="pair"><b>시작 시점</b><button id="mode-link" data-menu="controls"><svg class="glyph" aria-hidden="true"><use href="#sticks-icon"/></svg> <span id="home-mode">Mode 1</span> ›</button></div>
+    <div class="choices" aria-label="시작 시점">
+      <button data-camera="1"><svg class="glyph" aria-hidden="true"><use href="#pilot"/></svg> 조종자</button><button data-camera="2"><svg class="glyph" aria-hidden="true"><use href="#follow"/></svg> 추적</button>
+      <button data-camera="3">FPV</button><button data-camera="4">자유</button>
+    </div>
+    <div class="pair"><b>비행 환경</b></div>
+    <div class="weather-row">
+      <label><svg class="glyph" aria-hidden="true"><use href="#timepiece"/></svg><select aria-label="시작 시각" data-pick="time"></select></label>
+      <label><svg class="glyph" aria-hidden="true"><use href="#sunny"/></svg><select aria-label="날씨" data-pick="weather"></select></label>
+    </div>
+    <div id="wind-home">
+      <div id="wind-panel">
+        <div class="pair"><b>풍향 <small>불어오는 방향</small></b><button id="headwind">활주로 정면 047°</button></div>
+        <div class="directions" role="group" aria-label="불어오는 방향"></div>
+        <div class="velocity"><b>풍속</b><input id="wind-speed" type="range" min="0" max="12" step="0.1" value="2.2" aria-label="풍속 m/s"><output for="wind-speed" id="mps"></output>
+        </div>
+        <div class="directions patterns" aria-label="바람 종류"><button id="calm">무풍</button><button data-pattern="steady">일정풍</button><button data-pattern="gust">돌풍</button><button data-pattern="random" title="불규칙한 간격으로 임의 방향에서 짧은 돌풍">똥바람</button></div>
+        <div id="components"></div>
+      </div>
+    </div>
+    <button class="gold" id="launch">비행 시작 <svg class="glyph" aria-hidden="true"><use href="#chev"/></svg></button>
+    <div class="under"><button data-menu="environment" id="map-link">지도 선택</button>
+    <button data-menu="records">비행 배지　<span id="badge-count">0 / 4</span></button></div>
+  </div>
+</section>
+<div id="hud" hidden>
   <header>
     <div class="brand">
       <svg viewBox="0 0 48 40" width="45" fill="currentColor"><path d="M0 14 46 2 30 37l-6-14 13-14-20 11zm16 10 5 2-5 8z"/></svg>
@@ -32,7 +98,7 @@
       <button id="setup" title="비행 설정" aria-label="비행 설정"></button>
     </div>
   </header>
-  <div id="condition"><span id="windIcon">➤</span><b id="wind"></b> m/s <span id="windDir"></span><span id="clock"></span></div>
+  <div id="condition"><div class="wind-dial"><svg id="windIcon" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2 26 17 18 14 18 29 14 29 14 14 6 17Z"/></svg></div><div><b id="wind"></b> m/s <span id="windMode"></span><small id="windDir"></small></div><span id="clock"></span></div>
   <div id="perf" hidden></div>
   <div id="message" hidden role="status"></div>
   <div id="sticks" hidden><div data-stick="0"><i></i></div><div data-stick="1"><i></i></div></div>
@@ -50,10 +116,64 @@
     </div>
   </footer>
 </div>
-<dialog id="panel">
-  <div class="title"><h2 id="title"></h2><button id="close" aria-label="닫기">×</button></div>
-  <div id="guide">
-    <p>활주로에서 W를 눌러 가속한 뒤 대기 속도 약 55~65 km/h에서 ↓를 짧게 당기세요. 수평 비행에서는 S로 출력을 줄이세요.</p>
+<dialog id="panel" aria-labelledby="title">
+  <div class="deck-header">
+    <div class="deck-brand"><svg class="wings"><use href="#wing"/></svg>
+      <div><div class="overline">SAGOT　 /　 RC</div><h2 id="title"></h2></div></div>
+    <div class="tabs"><button data-tab="environment"><svg class="glyph" aria-hidden="true"><use href="#tune"/></svg> 비행 환경</button>
+      <button data-tab="controls"><svg class="glyph" aria-hidden="true"><use href="#sticks-icon"/></svg> 송신기</button>
+      <button data-tab="mix"><svg class="glyph" aria-hidden="true"><use href="#soundwave"/></svg> 소리</button>
+      <button data-tab="guide"><svg class="glyph" aria-hidden="true"><use href="#keys-icon"/></svg> 조작법</button>
+      <button data-tab="records"><svg class="glyph" aria-hidden="true"><use href="#follow"/></svg> 기록</button></div>
+    <button id="close" aria-label="닫기">×</button>
+  </div>
+  <div class="deck-body">
+    <div class="summary">
+      <div class="poster"><img id="still" alt=""><div class="overline">SKYWING　 /　 ANGEL F3A</div><strong>사곶리 비행장</strong></div>
+      <div class="readings"><div>비행 시간<b id="airtime"></b></div><div>최고 고도<b id="peak"></b></div><div>비행 거리<b id="distance"></b></div></div>
+      <div class="badges"></div>
+    </div>
+    <div id="options">
+      <div data-page id="environment">
+        <h3>비행장과 날씨</h3>
+        <div class="grid">
+          <label>비행장 지도<select id="terrain"><option value="classic">기존 지도</option><option value="survey">사곶리 · 39개 지점 검토판</option></select></label>
+          <label>하늘<select id="weather"><option value="clear">맑음</option><option value="cloudy">구름 많음</option><option value="mist">옅은 안개</option></select></label>
+    <label>시각 (한국)<select id="time"><option value="8">아침 08:00</option><option value="14" selected>오후 14:00</option><option value="17">저녁 17:00</option><option value="22">밤 22:00</option><option value="live">실시간</option></select></label>
+
+        </div>
+        <small>지도를 바꾸면 비행 준비 화면으로 돌아갑니다.</small>
+        <div id="wind-menu"></div>
+        <h3>그래픽</h3>
+        <div class="grid">
+          <label>그래픽 품질<select id="quality"><option>Ultra</option><option selected>High</option><option>Medium</option><option>Low</option></select></label>
+    <label>자동 해상도 조정<input id="adaptive" type="checkbox" checked></label>
+          <label>성능 표시<input id="metrics" type="checkbox"></label>
+          <label>준비 화면 배경 흐림<input id="dof" type="checkbox" checked></label>
+        </div>
+        <label>화면 밝기<input id="brightness" type="range" min="60" max="140" value="100"><output for="brightness" id="exposure">100%</output></label>
+        <small id="lens-note">배경 흐림은 Low 품질과 비행 중에는 꺼집니다.</small>
+      </div>
+      <div data-page id="controls" hidden>
+        <fieldset id="stick-mode">
+      <legend>조종 모드</legend>
+      <label><input type="radio" name="stick-mode" value="1"><strong>Mode 1</strong><small>오른쪽 스로틀</small></label>
+      <label><input type="radio" name="stick-mode" value="2"><strong>Mode 2</strong><small>왼쪽 스로틀</small></label>
+    </fieldset>
+        <h3>송신기 표시</h3><div id="radio-options"></div>
+    <h3>조종기</h3><div id="tx"></div>
+      </div>
+      <div data-page id="mix" hidden>
+        <h3>소리 · 조종자 위치 기준</h3>
+    <label>소리 켜기 (M)<input id="audio-enable" type="checkbox" checked></label>
+    <label>기체음 <input id="audio-engine" type="range" value="80"><output id="engine-level" for="audio-engine"></output></label>
+    <label>자연음 <input id="audio-nature" type="range" value="35"><output id="nature-level" for="audio-nature"></output></label>
+        <h3>소리 조합</h3>
+        <div class="presets"><button data-level="80,35">기본</button><button data-level="90,12">조종 집중</button><button data-level="0,55">자연음만</button></div>
+        <p>조종자와 기체 사이의 거리, 회전수에 따라 기체음이 달라집니다. 바람과 새소리는 자연음으로 조절하세요.</p>
+      </div>
+      <div data-page id="guide" hidden>
+        <p>활주로에서 W를 눌러 가속한 뒤 대기 속도 약 55~65 km/h에서 ↓를 짧게 당기세요. 수평 비행에서는 S로 출력을 줄이세요.</p>
     <dl>
       <dt>W / S · X</dt><dd>출력 증가 / 감소 · 차단</dd>
       <dt>↓ / ↑</dt><dd>기수 들기 / 내리기</dd>
@@ -61,33 +181,27 @@
       <dt>A / D</dt><dd>좌우 러더 · 지상 방향</dd>
       <dt>1 / 2 / 3 / 4</dt><dd>조종자 / 추적 / FPV / 자유</dd>
       <dt>드래그 · 휠</dt><dd>추적 각도 · 거리, 자유 시점 이동</dd>
-      <dt>Space / P</dt><dd>재시작 / 일시정지·계속</dd>
+      <dt>Space / P·Esc</dt><dd>재시작 / 일시정지·계속</dd>
       <dt>T</dt><dd>송신기 표시 / 숨김</dd>
       <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
     </dl>
-    <p>터치 기본값은 왼쪽 스틱이 출력과 러더, 오른쪽이 롤과 피치입니다. Mode 1에서는 좌우 세로축이 바뀝니다. USB 송신기는 설정에서 선택하세요.</p>
+    <p>터치 기본값은 Mode 1입니다. 왼쪽은 피치와 러더, 오른쪽은 스로틀과 롤입니다. Mode 2에서는 세로축이 바뀝니다. USB 조종기는 송신기 탭에서 설정하세요.</p>
+    <p>풍향 숫자는 바람이 불어오는 쪽입니다. 화살표는 북쪽을 위로 놓고 바람이 가는 쪽을 가리킵니다. 똥바람은 무작위 방향에서 짧게 불어옵니다.</p>
     <p>반경 800 m 훈련 구역입니다. 지형과 기체 공력에는 추정값이 포함됩니다.</p>
+      </div>
+      <div data-page id="records" hidden>
+        <p id="compact-log"></p><h3>비행 배지</h3>
+        <div class="badges"></div>
+        <div id="milestones"></div>
+        <small>획득한 배지는 이 브라우저에 저장됩니다. 비행 시간과 거리는 이륙 후 공중에서만 누적하며 재시작하면 초기화됩니다.</small>
+      </div>
+    </div>
   </div>
-  <div id="options" hidden>
-    <fieldset id="stick-mode">
-      <legend>조종 모드</legend>
-      <label><input type="radio" name="stick-mode" value="1"><strong>Mode 1</strong><small>오른쪽 스로틀</small></label>
-      <label><input type="radio" name="stick-mode" value="2"><strong>Mode 2</strong><small>왼쪽 스로틀</small></label>
-    </fieldset>
-    <label>비행장 지도<select id="terrain"><option value="classic">기존 지도</option><option value="survey">사곶리 · 39개 지점 검토판</option></select></label>
-    <small>지도를 바꾸면 비행을 처음부터 시작합니다.</small>
-    <label>그래픽 품질<select id="quality"><option>Ultra</option><option selected>High</option><option>Medium</option><option>Low</option></select></label>
-    <label>자동 해상도 조정<input id="adaptive" type="checkbox" checked></label>
-    <label>하늘<select id="weather"><option value="clear">맑음</option><option value="cloudy">구름 많음</option><option value="mist">옅은 안개</option></select></label>
-    <label>시각 (한국)<select id="time"><option value="8">아침 08:00</option><option value="14" selected>오후 14:00</option><option value="17">저녁 17:00</option><option value="22">밤 22:00</option><option value="live">실시간</option></select></label>
-    <label>바람<select id="breeze"><option value="0">무풍</option><option value="1" selected>자연풍</option><option value="2">강풍</option></select></label>
-    <label>성능 표시<input id="metrics" type="checkbox"></label>
-    <h3>소리 · 조종자 위치 기준</h3>
-    <label>소리 켜기 (M)<input id="audio-enable" type="checkbox" checked></label>
-    <label>기체음 <input id="audio-engine" type="range" value="80"><output id="engine-level" for="audio-engine"></output></label>
-    <label>자연음 <input id="audio-nature" type="range" value="35"><output id="nature-level" for="audio-nature"></output></label>
-    <h3>송신기 표시</h3><div id="radio-options"></div>
-    <h3>조종기</h3><div id="tx"></div>
+  <div class="deck-footer">
+    <span>설정은 이 브라우저에 저장됩니다.</span>
+    <button id="back-home">준비 화면으로 초기화</button>
+    <button id="new-flight">재시작</button>
+    <button class="gold" id="continue"></button>
   </div>
 </dialog>
 <script type="module" src="./src/main.js"></script>

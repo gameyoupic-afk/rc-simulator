@@ -25,6 +25,12 @@ try {
   const shot=async name=>page.screenshot({path:'captures/'+tag+name+'.jpg',quality:92});
   assert.equal(await page.locator('#stick-mode input:checked').inputValue(),'1');
   assert.equal(await page.locator('#radio [data-mode-label]').textContent(),'MODE 1');
+  await page.waitForSelector('#launch');
+  await shot('-home');
+  assert.equal(await page.evaluate(()=>window.sagotAirfield.flight.time),0);
+  assert(await page.evaluate(()=>[...document.querySelectorAll('[data-pick]')].every(s=>s.offsetWidth>50)));
+  await page.click('#launch');
+  await page.waitForFunction(()=>!window.sagotAirfield.stats.previewBlur&&window.sagotAirfield.flight.time>0);
   const checkLineup=async()=>assert(await page.evaluate(async()=>{
     const {flight,views,runwayGroup}=window.sagotAirfield;
     const {local}=await import('./src/airfields/SagotRiLayout.js');
@@ -107,6 +113,7 @@ try {
     await page.keyboard.press('p');
     await page.waitForFunction(()=>window.sagotAirfield.audio.master.gain.value<.001);
     assert.equal(await page.locator('#pause').getAttribute('aria-label'),'계속');
+    await shot('-paused');
     await page.keyboard.press('Space');await page.waitForTimeout(200);
     console.log('reset',await page.evaluate(()=>window.sagotAirfield.stats));
     assert(await page.evaluate(()=>window.sagotAirfield.flight.grounded&&window.sagotAirfield.stats.throttle===0));
@@ -156,6 +163,7 @@ try {
     await page.click('#sound');
     await page.waitForSelector('#sound[aria-pressed=true]');
     await page.click('#setup');
+    await page.click('[data-tab="mix"]');
     await page.fill('#audio-nature','22');
     await page.fill('#audio-engine','72');
     assert(await page.evaluate(()=>{
@@ -166,6 +174,7 @@ try {
     await page.fill('#audio-nature','35');
     await page.fill('#audio-engine','80');
     for(const mode of [2,1]){
+      await page.click('[data-tab="controls"]');
       await page.click('#stick-mode input[value="'+mode+'"]');
       await page.waitForFunction(mode=>document.querySelector('#radio [data-mode-label]').textContent==='MODE '+mode,mode);
       await page.keyboard.press('Escape');
@@ -189,6 +198,55 @@ try {
     await page.click('#help');
     assert(await page.locator('#guide').isVisible());
     await page.click('#close');
+    await page.click('#setup');
+    await page.selectOption('#time','14');
+    await page.selectOption('#weather','clear');
+    await page.click('#back-home');
+    await page.waitForSelector('#launch');
+    await page.click('[data-camera="1"]');
+    await page.click('#calm');
+    await page.click('[data-pattern="random"]');
+    await page.fill('#wind-speed','3.5');
+    await page.click('.directions button[title="북풍 0°"]');
+    await page.waitForTimeout(380);
+    await shot('-wind-mobile');
+    await page.setViewportSize({width:1920,height:1080});
+    await page.waitForTimeout(300);
+    await shot('-wind-home');
+    await page.click('#launch');
+    await page.waitForFunction(()=>window.sagotAirfield.stats.wind.burst,null,{timeout:8500});
+    await page.waitForTimeout(135);
+    await shot('-gust');
+    const values=await page.evaluate(()=>{
+      const wind=window.sagotAirfield.stats.wind;
+      const icon=document.querySelector('#windIcon').style.transform;
+      return {wind,icon,display:+document.querySelector('#wind').textContent,
+        mode:window.sagotAirfield.views.mode,elapsed:window.sagotAirfield.flight.time};
+    });
+    console.log('Random wind',values);
+    assert.equal(values.mode,1);
+    assert.equal(values.wind.pattern,'random');
+    assert.equal(values.wind.speedMps,3.5);
+    assert.equal(values.display,+(values.wind.speedMps+values.wind.gustMps).toFixed(1));
+    assert(Math.abs(parseFloat(values.icon.slice(7))-180-values.wind.directionDeg)<.01);
+    await page.keyboard.press('Escape');
+    const stopped=await page.evaluate(()=>window.sagotAirfield.stats.wind);
+    await page.waitForTimeout(250);
+    assert.deepEqual(await page.evaluate(()=>window.sagotAirfield.stats.wind),stopped);
+    await page.click('[data-pattern="steady"]');
+    await page.click('.directions button[title="동풍 90°"]');
+    await page.click('#continue');
+    await page.waitForTimeout(1050);
+    assert(await page.evaluate(()=>{
+      const {runwayGroup,stats}=window.sagotAirfield;
+      const angle=runwayGroup.rotation.y+runwayGroup.userData.windsock.rotation.y;
+      return Math.sin(angle)<-.999 && stats.wind.directionDeg===90 && stats.wind.gustMps===0;
+    }));
+    await page.click('#setup');
+    await page.click('#calm');
+    await page.click('#continue');
+    await page.waitForFunction(()=>document.querySelector('#windDir').textContent==='무풍');
+    assert.equal(await page.locator('#wind').textContent(),'0.0');
   }
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

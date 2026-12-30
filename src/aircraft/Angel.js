@@ -169,6 +169,6 @@ export function createAngel(){
     near.remove(near.children[0]);
     near.add(scene);
     lod.userData.loaded=true;
-  },undefined,error=>console.warn('ANGEL F3A 경량 모델 사용',error));
+  },undefined,error=>{lod.userData.failed=true;console.warn('ANGEL F3A 경량 모델 사용',error);});
   return lod;
 }

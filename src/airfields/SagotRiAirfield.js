@@ -36,17 +36,37 @@ function createWindsock() {
   mast.add(pole,ring,sock);
   const {u,windsockV,windsockRightM}=SAGOT_AIRFIELD.lineup;
   mast.position.set(-windsockV,0.065,u+windsockRightM);
-  mast.userData.update=(time,wind)=>{
+  let bearing,sockSpeed,lag=0;
+  mast.userData.update=(time,wind,dt)=>{
+    const target=-(wind.directionDeg??0)*Math.PI/180;
     const speed=Math.max(0,wind.speedMps+(wind.gustMps ?? 0));
-    const tilt=1.4*Math.exp(-speed*0.62);
-    const flutter=Math.min(1,speed/4);
+    if(bearing===undefined||time===0||dt===undefined){
+      bearing=target;
+      sockSpeed=speed;
+      lag=0;
+      dt=0;
+    }
+    // Let the swivel lead the fabric. Keep the last direction in still air.
+    const difference=Math.atan2(Math.sin(target-bearing),Math.cos(target-bearing));
+    const delta=difference*(1-Math.exp(-dt*Math.min(11,speed*2.4)));
+    bearing+=delta;
+    lag=(lag-delta)*Math.exp(-dt*6);
+    sockSpeed+=(speed-sockSpeed)*(1-Math.exp(-dt*(speed>sockSpeed?8:3.8)));
+    mast.rotation.y=bearing-(mast.parent?.rotation.y??0);
+    const tilt=1.52*Math.exp(-sockSpeed*.48);
+    const flutter=Math.min(1,sockSpeed/4);
     const p=cloth.attributes.position;
     for(let i=0;i<p.count;i++) {
       const t=cloth.attributes.uv.getY(i), d=t*1.65;
       const angle=tilt*(0.66+0.34*t);
-      const wave=flutter*t*Math.sin(time*10-7*t);
-      p.setXYZ(i,rest.getX(i)+0.064*wave,rest.getY(i)-d*Math.sin(angle)+0.031*wave,
-        d*Math.cos(angle));
+      const tangent=angle*Math.min(1,t*5);
+      const wave=flutter*t*(Math.sin(time*10-7*t)+.32*Math.sin(time*17-13*t));
+      const twist=lag*t*.7;
+      const lateral=rest.getX(i)+.064*wave;
+      const forward=d*Math.cos(angle)+rest.getY(i)*Math.sin(tangent);
+      p.setXYZ(i,lateral*Math.cos(twist)+forward*Math.sin(twist),
+        rest.getY(i)*Math.cos(tangent)-d*Math.sin(angle)+.031*wave,
+        forward*Math.cos(twist)-lateral*Math.sin(twist));
     }
     p.needsUpdate=true;
     cloth.computeVertexNormals();

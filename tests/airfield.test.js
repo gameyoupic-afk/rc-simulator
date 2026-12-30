@@ -78,3 +78,18 @@ test('marked lineup faces right from the wetland shoulder with windsock 5 m to t
     for(const wing of [-.61,.61]) assert.equal(sample([u+offset,v+wing]).surface,'runway');
   }
 });
+
+test('windsock follows the downwind vector with inertia across north and freezes on pause',()=>{
+  const mast=runway.userData.windsock;
+  const angle=()=>mast.rotation.y+runway.rotation.y;
+  mast.userData.update(0,{directionDeg:350,speedMps:3});
+  const start=angle();
+  const wind={directionDeg:10,speedMps:3};
+  mast.userData.update(.02,wind,.02);
+  assert.ok(angle()<start&&angle()>start-.35);
+  const paused=angle();
+  mast.userData.update(.02,wind,0);
+  assert.equal(angle(),paused);
+  for(let i=2;i<=100;i++)mast.userData.update(i*.02,wind,.02);
+  assert.ok(Math.abs(Math.sin(angle())+Math.sin(Math.PI/18))<1e-5);
+});

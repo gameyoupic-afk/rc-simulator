@@ -1,3 +1,4 @@
+import {FlightDeck} from './FlightDeck.js';
 import { RadioMonitor } from './radio/RadioMonitor.js';
 const el=id=>document.getElementById(id);
 const icons={
@@ -20,6 +21,7 @@ export class Hud {
     this.radio=new RadioMonitor(el('radio'),el('radio-options'),tx);
     const modes=el('stick-mode');
     tx.onLayoutChange=()=>{
+      el('home-mode').textContent='Mode '+tx.settings.mode;
       modes.disabled=!!tx.sweep;
       for(const control of modes.querySelectorAll('input'))control.checked=+control.value===tx.settings.mode;
     };
@@ -33,14 +35,12 @@ export class Hud {
       buttons.forEach(v=>v.classList.toggle('active',v===b));
     });
     ['pause','reset','sound','help','setup'].forEach(id=>icon(id));
-    const pause=()=>{
-      this.paused=!this.paused;
+    const markPaused=value=>{
+      this.paused=value;
       icon('pause',this.paused?'play':'pause');
       el('pause').setAttribute('aria-label',this.paused?'계속':'일시정지');
       this.clearInput();
     };
-    el('pause').onclick=pause;
-    el('reset').onclick=()=>{if(this.paused)pause();reset();this.clearInput();};
     const sound=el('sound');
     const key='sagot-audio-v1';
     try{
@@ -84,32 +84,10 @@ export class Hud {
     document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.mute();});
     el('quality').onchange=()=>quality(el('quality').value);
     el('metrics').onchange=()=>el('perf').hidden=!el('metrics').checked;
-    for(const id of ['help','setup']) el(id).onclick=()=>{
-      el('title').textContent=id==='help'?'조작법':'비행 설정';
-      el('guide').hidden=id!=='help';
-      el('options').hidden=id!=='setup';
-      this.panel.showModal();
-    };
-    el('close').onclick=()=>this.panel.close();
-    this.panel.onclose=()=>this.clearInput();
-    this.panel.onclick=e=>{
-      const rect=this.panel.getBoundingClientRect();
-      if(e.target!==this.panel)return;
-      if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)this.panel.close();
-    };
-    window.addEventListener('keydown',e=>{
-      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||this.panel.open)return;
-      if(e.code==='KeyT'){this.radio.toggle();return;}
-      const action={KeyP:'pause',Space:'reset',KeyF:'metrics',KeyH:'help',KeyM:'sound'}[e.code];
-      if(action){e.preventDefault();el(action).click();}
-      if(/^Digit[1-4]$/.test(e.code))buttons[+e.code.at(-1)-1].click();
-    });
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&!this.paused&&!this.panel.open)pause();
-    });
+    this.deck=new FlightDeck(this,reset,markPaused);
     this.touchControls();
   }
-  get stopped(){return this.paused||this.panel.open;}
+  get stopped(){return this.deck.home||this.panel.open;}
   clearInput(){
     const keep=this.tx.touch?.throttle??this.tx.throttle;
     this.tx.reset();
@@ -146,6 +124,16 @@ export class Hud {
       };
     }
   }
+  showWind(wind){
+    const speed=Math.max(0,wind.speedMps+wind.gustMps);
+    const from=Math.round(wind.directionDeg)%360;
+    el('wind').textContent=speed.toFixed(1);
+    el('windDir').textContent=speed?compass[Math.round(from/45)%8]+'풍 '+String(from).padStart(3,'0')+'°':'무풍';
+    el('windMode').textContent=speed&&wind.pattern==='random'?'똥바람':'';
+    el('condition').classList.toggle('burst',wind.burst);
+    el('windIcon').style.transform='rotate('+(wind.directionDeg+180)+'deg) scale('+Math.min(1,.63+speed*.054)+')';
+    el('windIcon').style.visibility=speed?'visible':'hidden';
+  }
   show(f,cmd,heading,wind,time,stats){
     const txt=(id,v)=>{el(id).textContent=v;};
     txt('speed',Math.round(f.airspeed*3.6));
@@ -157,9 +145,6 @@ export class Hud {
     el('bar').firstChild.style.width=amount;
     txt('battery','4S　'+Math.round(f.battery*100)+'%');
     txt('clock',time);
-    txt('wind',Math.max(0,wind.speedMps+wind.gustMps).toFixed(1));
-    txt('windDir',compass[Math.round(wind.directionDeg/45)%8]+' '+Math.round(wind.directionDeg)+'°');
-    el('windIcon').style.transform='rotate('+(wind.directionDeg+90)+'deg)';
     txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+' · '+this.tx.label);
     const touch=!el('sticks').hidden;
     const retry=touch?'↻ 재시작':'Space 재시작';
