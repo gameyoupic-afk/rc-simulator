@@ -50,7 +50,7 @@ let survey=null;
 const useClassic=new URLSearchParams(location.search).get('terrain')==='classic';
 if(!useClassic){
   try{
-    const {surveyField}=await import('./airfields/SurveyField.js');
+    const {surveyField}=await import('./airfields/SurveyField.js?runway-reeds');
     survey=await surveyField(scene);
   }catch(e){console.warn('정밀 지형 로딩 실패',e);}
 }
@@ -64,6 +64,11 @@ el('terrain').onchange=()=>{
 };
 const root=survey?.root??createSagotRiEnvironment(scene);
 const runwayGroup=createRunway(scene,!!survey);
+if(survey){
+  const slab=runwayGroup.getObjectByName('Runway asphalt and painted lines');
+  import('./airfields/RunwayScan.js').then(({loadRunwayScan})=>loadRunwayScan(slab.material,lineup.u))
+    .catch(error=>console.warn('Runway textures unavailable',error));
+}
 const sock=runwayGroup.userData.windsock;
 const surfaceQuery=new AirfieldSurfaceQuery(scene);
 const landscape=new Landscape(scene,root,renderer,sun);

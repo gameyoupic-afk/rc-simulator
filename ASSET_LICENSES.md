@@ -1,5 +1,8 @@
 # 에셋 출처
 
+- `assets/terrain/asphalt_02_{diff,nor_gl,rough}_2k.jpg` 세 장은 Rob Tuytel의 [Asphalt 02](https://polyhaven.com/a/asphalt_02) 원본이다. [Poly Haven CC0](https://polyhaven.com/license), 폭 3 m, 2048×2048. 정면 활주로의 색상·법선·거칠기 채널을 셰이더로 혼합한다.
+- `SurveyReeds.js`의 줄기·잎·이삭은 코드에서 생성한다. 사용자 비교 사진은 게임 에셋에 포함하지 않는다.
+
 - assets/aircraft/angel-web.glb는 이 프로젝트에 사용자가 제공한 ANGEL F3A.glb의 Blender 5.3 경량화 파생본이다. 원본은 저장소에 포함하지 않는다. 기체 도장, 로고 및 모델에 별도 오픈소스 라이선스를 부여하지 않는다.
 - vendor/three의 Three.js 0.170.0과 애드온은 [MIT](vendor/three/LICENSE)다. 개발 검사에 사용하는 playwright-core는 Apache-2.0이다.
 - assets/terrain/sagot-glo30.bin은 [AWS 공개 데이터](https://registry.opendata.aws/copernicus-dem/)에서 2026-12-29에 받은 Copernicus_DSM_COG_10_N37_00_E126_00_DEM 타일을 발췌·재표본화했다. [이용 조건](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)

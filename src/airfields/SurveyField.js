@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {surfaceMesh} from './SurveyMesh.js';
 import {village,crossing} from './SurveyStructures.js';
 import {addVerge} from './SurveyVerge.js';
+import {addReeds,replaceCard} from './SurveyReeds.js';
 import {plants} from './SagotRiVegetation.js';
 import {land,standDensity} from './SurveyAtlas.js';
 import {local,world,rng} from './SagotRiLayout.js';
@@ -112,14 +113,22 @@ function populate(root,terrain,buildings){
       cells.get(key).push(item);
     }
     for(const part of cells.values()){
-      const mesh=new THREE.InstancedMesh(geo,material,part.length),boxes=[];
-      part.forEach(([x,y,z,w,h,col],i)=>{
+      const fringe=items===grass||items===reeds;
+      const count=fringe?part.reduce((n,row)=>n+Number(!replaceCard(row)),0):part.length;
+      const mesh=new THREE.InstancedMesh(geo,material,count),boxes=[];
+      let i=0;
+      part.forEach(item=>{
+        const [x,y,z,w,h,col]=item;
         matrix.position.set(x,y,z);matrix.scale.set(w,h,w);
         matrix.rotation.set(.23*(random()-.5),random()*Math.PI,.26*(random()-.5));
+        // Consume the original random sequence even for replaced plants.
+        const brightness=.7+random()*.6;
+        if(fringe&&replaceCard(item))return;
         matrix.updateMatrix();mesh.setMatrixAt(i,matrix.matrix);
-        mesh.setColorAt(i,tint.setHex(col).multiplyScalar(.7+random()*.6));
+        mesh.setColorAt(i++,tint.setHex(col).multiplyScalar(brightness));
         if(items===wood||items===bushes)boxes.push([x,z,w*.49,w*.49,y+h*.89]);
       });
+      if(!count)continue;
       mesh.userData.collisionBoxes=boxes;mesh.name=name;
       mesh.receiveShadow=true;mesh.castShadow=items===wood||items===bushes;
       root.add(mesh);
@@ -138,6 +147,7 @@ export async function surveyField(scene){
   crossing(root);
   const buildings=village(root,terrain);
   populate(root,terrain,buildings);
+  addReeds(root,terrain);
   addVerge(root,terrain);
   scene.add(root);
   const calibration={originX:1317,originY:1335,metresPerDisplayPixel:1/1.433};

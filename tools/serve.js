@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve, sep, extname} from 'node:path';
 const root = process.cwd();
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.glb':'model/gltf-binary','.json':'application/json','.bin':'application/octet-stream','.webp':'image/webp'};
+mime['.jpg']='image/jpeg';
 http.createServer(async (req,res)=>{
   try {
     const url = new URL(req.url,'http://localhost');

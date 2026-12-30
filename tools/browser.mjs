@@ -61,6 +61,10 @@ try {
   }));
   await checkLineup();
   if(!classic){
+    await page.waitForFunction(()=>sagotAirfield.survey?.root.userData.reedTrial?.stems>0 &&
+      sagotAirfield.runwayGroup.getObjectByName('Runway asphalt and painted lines').material.userData.scanReady,
+      null,{timeout:30000});
+    console.log('Front reeds',await page.evaluate(()=>sagotAirfield.survey.root.userData.reedTrial));
     const result=await page.evaluate(async()=>{
       const {survey,surfaceQuery:q,zones}=window.sagotAirfield;
       if(zones.length!==39||document.getElementById('terrain').value!=='survey')throw Error('Wrong survey map');
