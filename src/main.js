@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {AdaptiveResolution} from './core/AdaptiveResolution.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { world } from './airfields/SagotRiLayout.js';
 import { createSagotRiEnvironment, updateSagotVegetationWind, SAGOT_MAP_CALIBRATION } from './airfields/SagotRiEnvironment.js';
@@ -51,7 +52,7 @@ const useClassic=new URLSearchParams(location.search).get('terrain')==='classic'
 if(!useClassic){
   try{
     const {surveyField}=await import('./airfields/SurveyField.js?runway-reeds');
-    survey=await surveyField(scene);
+    survey=await surveyField(scene,new URLSearchParams(location.search).get('trees')!=='original');
   }catch(e){console.warn('정밀 지형 로딩 실패',e);}
 }
 el('terrain').value=survey?'survey':'classic';
@@ -130,18 +131,22 @@ function reset(){
   views.set(views.mode);
 }
 reset();
-let density,maxDensity,minDensity,qualityName;
-function resize(){
+const resolution=new AdaptiveResolution();
+let sampling=false;
+let density,maxDensity,qualityName,resizePending=true;
+function applySize(){
+  resizePending=false;
   camera.aspect=innerWidth/innerHeight;
-  renderer.setPixelRatio(density);
-  renderer.setSize(innerWidth,innerHeight);
+  camera.updateProjectionMatrix();
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,density);
   stats.pixels=renderer.domElement.width+'×'+renderer.domElement.height;
 }
 function quality(name){
   qualityName=name;
   const [ratio,mapSize,vegetation]={Ultra:[2,4096,1],High:[1.5,2048,1],Medium:[1,1024,.65],Low:[.8,0,.38]}[name];
   density=maxDensity=Math.min(devicePixelRatio,ratio);
-  minDensity=maxDensity*.7;
+  resolution.reset();
+  elapsed=frames=0;
   renderer.shadowMap.enabled=sun.castShadow=!!mapSize;
   sun.shadow.map?.dispose();
   sun.shadow.map=null;
@@ -150,10 +155,10 @@ function quality(name){
     if(o.userData.fineVerge)o.userData.enabled=name!=='Low';
     if(o.material?.name==='reeds'&&o.isInstancedMesh) o.count=Math.ceil(o.instanceMatrix.count*vegetation);
   });
-  resize();
+  resizePending=true;
 }
 quality('High');
-addEventListener('resize',resize);
+addEventListener('resize',()=>{resizePending=true;});
 const hud=new Hud({views,tx,audio,reset,quality});
 window.sagotAirfield.radio=hud.radio;
 const deck=hud.deck;
@@ -170,7 +175,9 @@ const now=new Date();
 const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const clock=new Date();
 function frame(ms){
-  if(deck.home&&el('load').hidden){
+  const adaptive=el('adaptive').checked;
+  if(!adaptive&&density!==maxDensity){density=maxDensity;resizePending=true;}
+  if(deck.home&&el('load').hidden&&!resizePending){
     // No flight dynamics in the hangar. Redraw immediately for input and
     // camera moves, but avoid running the full-screen pass on idle frames.
     const key=[showroom.yaw,showroom.pitch,stats.pixels,qualityName,aircraft.userData.loaded,reliefReady,
@@ -188,13 +195,29 @@ function frame(ms){
   previous=ms;
   const active=!hud.stopped&&!flight.crashed;
   if(active) progress+=dt;
+  const eligible=active&&!deck.home&&adaptive&&progress>3&&!document.hidden&&realDt<.5;
+  if(eligible!==sampling){
+    sampling=eligible;
+    resolution.reset();
+    elapsed=frames=0;
+  }
+  frames++;elapsed+=realDt;
+  if(elapsed>=1){
+    stats.fps=Math.round(frames/elapsed);
+    if(eligible){
+      const next=resolution.sample(frames/elapsed,elapsed,density,maxDensity);
+      if(next!==density){density=next;resizePending=true;}
+    }
+    frames=elapsed=0;
+  }
+  // Flush all size changes before the camera and drawing passes of this frame.
+  if(resizePending)applySize();
   const hours=el('time').value;
   // DynamicEnvironment expects wall time at the Korean standard meridian.
   clock.setTime(hours==='live'?Date.now()+9*3600000:now.getTime()+9*3600000);
   if(hours!=='live')clock.setUTCHours(+hours,0,0,progress*1000);
   const wind=windControl.apply(environment.update(clock));
   const [cloud,visibility]=modes[el('weather').value];
-  if(!el('adaptive').checked&&density!==maxDensity){density=maxDensity;resize();}
   if(active){
     cmd=tx.read(dt);
     accumulator+=dt;
@@ -255,15 +278,6 @@ function frame(ms){
       el('load').hidden=true;
       el('briefing').hidden=false;
     }else if(loaded||reliefReady)stage(85,loaded?'원거리 지형 준비 중':'ANGEL F3A 불러오는 중');
-  }
-  frames++;elapsed+=realDt;
-  if(elapsed>=1){
-    stats.fps=Math.round(frames/elapsed);
-    frames=elapsed=0;
-    if(active&&el('adaptive').checked&&progress>3){
-      const next=THREE.MathUtils.clamp(density+(stats.fps<48?-.1:stats.fps>58 ? .035 : 0),minDensity,maxDensity);
-      if(Math.abs(next-density)>.001){density=next;resize();}
-    }
   }
   if(frames%4===0 || el('load').hidden===false){
     forward.set(0,0,-1).applyQuaternion(flight.quaternion);

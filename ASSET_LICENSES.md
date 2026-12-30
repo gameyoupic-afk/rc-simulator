@@ -1,5 +1,9 @@
 # 에셋 출처
 
+- SurveyRange.js의 확대 식생은 프로젝트 코드로 생성한다. 기존 Three.js의 BufferGeometryUtils를 사용한다. 새 외부 사진이나 원본 드론 자료는 아직 포함하지 않았다.
+
+- `SurveyWoodland.js`의 줄기, 큰 가지, 잔가지, 잎 무리 형상과 투명도 텍스처를 프로젝트 코드에서 생성한다. 별도의 나무 모델이나 사진 텍스처는 사용하지 않았다.
+
 - `assets/terrain/asphalt_02_{diff,nor_gl,rough}_2k.jpg` 세 장은 Rob Tuytel의 [Asphalt 02](https://polyhaven.com/a/asphalt_02) 원본이다. [Poly Haven CC0](https://polyhaven.com/license), 폭 3 m, 2048×2048. 정면 활주로의 색상·법선·거칠기 채널을 셰이더로 혼합한다.
 - `SurveyReeds.js`의 줄기·잎·이삭은 코드에서 생성한다. 사용자 비교 사진은 게임 에셋에 포함하지 않는다.
 

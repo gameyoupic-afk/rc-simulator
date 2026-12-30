@@ -74,7 +74,20 @@ try {
       survey.root.traverse(o=>{
         if(o.isInstancedMesh)counts[o.name]=(counts[o.name]||0)+o.count;
       });
-      if(!counts['Marsh reeds']||!counts['Forest canopy'])throw Error('Missing vegetation');
+      const {woodland,reedRange}=survey.root.userData;
+      if(woodland||reedRange){
+        let trees=0,shrubs=0,reeds=0;
+        survey.root.traverse(o=>{
+          if(!o.isLOD)return;
+          const n=o.levels[0].object.count;
+          if(o.name==='Woodland boughs')trees+=n;
+          if(o.name==='Wetland scrub')shrubs+=n;
+          if(o.name==='Reed colony')reeds+=n;
+        });
+        if(!trees||!shrubs||!reeds||trees!==woodland.trees||shrubs!==woodland.shrubs||
+          reeds!==reedRange.banks+reedRange.beds+reedRange.edge+reedRange.understory||
+          counts['Forest canopy']||counts['Marsh reeds'])throw Error('Inconsistent vegetation levels');
+      }else if(!counts['Marsh reeds']||!counts['Forest canopy'])throw Error('Missing vegetation');
       const {world}=await import('./src/airfields/SagotRiLayout.js');
       const {lineup}= (await import('./src/airfields/SagotRiAirfield.js')).SAGOT_AIRFIELD;
       const aligned={1:[-170,0],2:[170,0],9:[lineup.u,lineup.pilotV],10:[lineup.u+5,lineup.windsockV+.15]};

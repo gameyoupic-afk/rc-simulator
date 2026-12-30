@@ -3,15 +3,17 @@ import {surfaceMesh} from './SurveyMesh.js';
 import {village,crossing} from './SurveyStructures.js';
 import {addVerge} from './SurveyVerge.js';
 import {addReeds,replaceCard} from './SurveyReeds.js';
+import {addWoodland,inFrontStand} from './SurveyWoodland.js';
+import {addReedRange,vergeRow} from './SurveyRange.js';
 import {plants} from './SagotRiVegetation.js';
 import {land,standDensity} from './SurveyAtlas.js';
 import {local,world,rng} from './SagotRiLayout.js';
 import {objects,controls,zones,zoneData} from './SurveyData.js';
 
-function populate(root,terrain,buildings){
+function populate(root,terrain,buildings,treeStudy){
   const {ground,kind,water}=terrain;
   const random=rng(65334),matrix=new THREE.Object3D(),tint=new THREE.Color();
-  const wood=[],grass=[],reeds=[],bushes=[];
+  const wood=[],grass=[],reeds=[],bushes=[],stand=[],outer=[],scrub=[];
   function put(list,x,z,h,w,color){
     list.push([x,ground(x,z)-h*.045,z,w,h,color]);
   }
@@ -113,8 +115,20 @@ function populate(root,terrain,buildings){
       cells.get(key).push(item);
     }
     for(const part of cells.values()){
-      const fringe=items===grass||items===reeds;
-      const count=fringe?part.reduce((n,row)=>n+Number(!replaceCard(row)),0):part.length;
+      const remodel=treeStudy&&items===wood;
+      const convert=treeStudy&&items!==grass;
+      const skip=items===grass?row=>replaceCard(row)||treeStudy&&vergeRow(row):
+        items===reeds?replaceCard:null;
+      if(convert){
+        for(const item of part){
+          random();const yaw=random()*Math.PI;random();
+          const light=.7+random()*.6;
+          if(remodel)(inFrontStand(item)?stand:outer).push([...item,yaw,light]);
+          if(items===bushes)scrub.push([...item,yaw,light]);
+        }
+        continue;
+      }
+      const count=skip?part.reduce((n,row)=>n+Number(!skip(row)),0):part.length;
       const mesh=new THREE.InstancedMesh(geo,material,count),boxes=[];
       let i=0;
       part.forEach(item=>{
@@ -123,7 +137,7 @@ function populate(root,terrain,buildings){
         matrix.rotation.set(.23*(random()-.5),random()*Math.PI,.26*(random()-.5));
         // Consume the original random sequence even for replaced plants.
         const brightness=.7+random()*.6;
-        if(fringe&&replaceCard(item))return;
+        if(skip?.(item))return;
         matrix.updateMatrix();mesh.setMatrixAt(i,matrix.matrix);
         mesh.setColorAt(i++,tint.setHex(col).multiplyScalar(brightness));
         if(items===wood||items===bushes)boxes.push([x,z,w*.49,w*.49,y+h*.89]);
@@ -134,9 +148,13 @@ function populate(root,terrain,buildings){
       root.add(mesh);
     }
   }
+  if(treeStudy){
+    addWoodland(root,stand.concat(outer),scrub);
+    addReedRange(root,terrain,reeds);
+  }
 }
 
-export async function surveyField(scene){
+export async function surveyField(scene,treeStudy=false){
   const response=await fetch(new URL('../../assets/terrain/sagot-glo30.bin',import.meta.url));
   if(!response.ok)throw Error('GLO-30 '+response.status);
   const grid=new DataView(await response.arrayBuffer());
@@ -146,7 +164,7 @@ export async function surveyField(scene){
   const terrain=surfaceMesh(root,grid);
   crossing(root);
   const buildings=village(root,terrain);
-  populate(root,terrain,buildings);
+  populate(root,terrain,buildings,treeStudy);
   addReeds(root,terrain);
   addVerge(root,terrain);
   scene.add(root);

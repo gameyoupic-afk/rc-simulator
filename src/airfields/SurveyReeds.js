@@ -107,7 +107,7 @@ export function reedGeometry(type,seed){
   return g;
 }
 
-function surface(){
+export function reedSurface(){
   const mat=new THREE.MeshLambertMaterial({name:'Sagot reed fringe',vertexColors:true,side:THREE.DoubleSide});
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,vegetationUniforms);
@@ -143,7 +143,7 @@ function surface(){
 }
 
 export function addReeds(root,terrain){
-  const rand=rng(38641),pose=new THREE.Object3D(),mat=surface();
+  const rand=rng(38641),pose=new THREE.Object3D(),mat=reedSurface();
   const batches={sedge:[],foliage:[],plume:[],marsh:[]};
   const greens=[0x444e2d,0x5d673b,0x6b753f,0x7b8049,0x968751,0xa88555,0xb09863];
   // Colonies on the dry lip in front of the wetland. Scatter at the perimeter
