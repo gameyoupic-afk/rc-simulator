@@ -41,11 +41,47 @@ export class Hud {
     };
     el('pause').onclick=pause;
     el('reset').onclick=()=>{if(this.paused)pause();reset();this.clearInput();};
-    el('sound').onclick=async()=>{
-      const yes=await audio.toggle();
-      icon('sound',yes?'on':'sound');
-      el('sound').setAttribute('aria-pressed',String(yes));
+    const sound=el('sound');
+    const key='sagot-audio-v1';
+    try{
+      const stored=JSON.parse(localStorage.getItem(key));
+      if(typeof stored?.enabled==='boolean')audio.enabled=stored.enabled;
+      for(const id of ['engine','nature']){
+        if(Number.isFinite(stored?.[id]))audio[id]=Math.min(1,Math.max(0,stored[id]));
+      }
+    }catch{}
+    function reflect(){
+      icon('sound',audio.enabled?'on':'sound');
+      sound.setAttribute('aria-pressed',String(audio.enabled));
+      sound.title=audio.enabled?'소리 끄기 (M)':'소리 켜기 (M)';
+      el('audio-enable').checked=audio.enabled;
+      const {enabled,engine,nature}=audio;
+      try{localStorage.setItem(key,JSON.stringify({enabled,engine,nature}));}catch{}
+    }
+    reflect();
+    sound.onclick=el('audio-enable').onchange=()=>{
+      audio.enabled=!audio.enabled;
+      if(audio.enabled)audio.start();
+      else audio.mute();
+      reflect();
     };
+    for(const id of ['engine','nature']){
+      const slider=el('audio-'+id);
+      slider.value=Math.round(audio[id]*100);
+      slider.oninput=()=>{
+        el(id+'-level').textContent=slider.value+'%';
+        audio[id]=Number(slider.value)/100;
+        reflect();
+      };
+      slider.oninput();
+    }
+    // Start only from browser-recognised gestures. Gamepad axes alone cannot unlock audio.
+    const unlock=e=>{
+      if(e.target.closest?.('#sound')||e.code==='KeyM'||e.repeat)return;
+      if(!audio.ctx||audio.ctx.state==='suspended'||audio.ctx.state==='interrupted')audio.start();
+    };
+    for(const event of ['pointerdown','pointerup','keydown'])window.addEventListener(event,unlock);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.mute();});
     el('quality').onchange=()=>quality(el('quality').value);
     el('metrics').onchange=()=>el('perf').hidden=!el('metrics').checked;
     for(const id of ['help','setup']) el(id).onclick=()=>{

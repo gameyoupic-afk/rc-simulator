@@ -80,6 +80,10 @@
     <label>시각 (한국)<select id="time"><option value="8">아침 08:00</option><option value="14" selected>오후 14:00</option><option value="17">저녁 17:00</option><option value="22">밤 22:00</option><option value="live">실시간</option></select></label>
     <label>바람<select id="breeze"><option value="0">무풍</option><option value="1" selected>자연풍</option><option value="2">강풍</option></select></label>
     <label>성능 표시<input id="metrics" type="checkbox"></label>
+    <h3>소리 · 조종자 위치 기준</h3>
+    <label>소리 켜기 (M)<input id="audio-enable" type="checkbox" checked></label>
+    <label>기체음 <input id="audio-engine" type="range" value="80"><output id="engine-level" for="audio-engine"></output></label>
+    <label>자연음 <input id="audio-nature" type="range" value="35"><output id="nature-level" for="audio-nature"></output></label>
     <h3>송신기 표시</h3><div id="radio-options"></div>
     <h3>조종기</h3><div id="tx"></div>
   </div>

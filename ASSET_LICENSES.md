@@ -6,5 +6,5 @@
 
   produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - 활주로 수치, 지형 앵커와 사진 판독값은 기존 프로젝트와 사용자 인수인계서에서 가져왔다. 원본 항공사진은 배포하지 않는다.
-- 포장 질감, 식생 마스크, 지표와 물결은 코드로 생성한다. 음향은 RPM 고조파와 필터링한 노이즈를 합성한다. 녹음된 사운드와 음악은 포함하지 않는다.
+- 포장 질감, 식생 마스크, 지표와 물결은 코드로 생성한다. 기체음, 새소리와 바람은 직접 작성한 Web Audio 발진기와 필터 노이즈로 합성한다. 녹음된 사운드와 음악은 포함하지 않는다.
 - TX16S MKII 표시는 [RadioMaster 제품 정보](https://radiomasterrc.com/products/tx16s-mark-ii-radio-controller)를 참고해 직접 만든 SVG다. 제품명은 모델 식별용이다. 제조사 사진과 RealFlight의 그래픽은 포함하지 않는다.

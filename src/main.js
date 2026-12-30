@@ -75,16 +75,18 @@ const footprint=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.7),new THREE.Shader
 footprint.rotation.order='YXZ';
 footprint.rotation.x=-Math.PI/2;
 scene.add(footprint);
-const audio=new PropAudio();
 const tx=new Transmitter(el('tx'));
 const views=new Views(camera,renderer.domElement,flight);
+const [rx,rz]=world(1,0);
+const audio=new PropAudio(views.station,{x:rx,z:rz});
 const stats={fps:0};
 window.airfieldSurfaceQuery=surfaceQuery;
-window.sagotAirfield={scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:SAGOT_MAP_CALIBRATION,zones:SAGOT_ZONE_DATA,flight,aircraft,views,stats};
+window.sagotAirfield={scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:SAGOT_MAP_CALIBRATION,zones:SAGOT_ZONE_DATA,flight,aircraft,views,stats,audio};
 
 let accumulator=0,cmd={throttle:0},previous,frames=0,elapsed=0,progress=0;
 function reset(){
   breakup.reset();
+  audio.reset();
   tx.reset();
   cmd={throttle:0};
   accumulator=0;
@@ -177,7 +179,7 @@ function frame(ms){
   updateSagotVegetationWind(progress,wind);
   landscape.shadowRadius=views.mode===4?460:views.mode===1?24:10;
   landscape.update(camera,views.mode===4?views.orbit.target:flight.position,wind,hud.stopped?0:dt,cloud,visibility);
-  audio.update(flight,camera,wind,dt,hud.stopped);
+  audio.update(flight,wind,clock.getUTCHours(),hud.stopped||document.hidden);
   renderer.render(scene,camera);
   frames++;elapsed+=realDt;
   if(elapsed>=1){

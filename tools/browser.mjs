@@ -61,7 +61,14 @@ try {
     await page.keyboard.down('ArrowDown');await page.waitForTimeout(350);await page.keyboard.up('ArrowDown');
     await page.waitForTimeout(650);await shot('-flight');await bench();
     assert(await page.evaluate(()=>!window.sagotAirfield.flight.grounded&&window.sagotAirfield.flight.position.y>2&&!window.sagotAirfield.flight.crashed));
+    console.log('pilot audio',await page.evaluate(()=>{
+      const {audio,flight}=window.sagotAirfield;
+      const distance=audio.station.distanceTo(flight.position);
+      if(distance<30||audio.motor.gain.value<=0||audio.motor.gain.value>.38)throw Error('flight sound level');
+      return {distance,gain:audio.motor.gain.value,pan:audio.stereo.pan.value,cutoff:audio.filter.frequency.value};
+    }));
     await page.keyboard.press('p');
+    await page.waitForFunction(()=>window.sagotAirfield.audio.master.gain.value<.001);
     assert.equal(await page.locator('#pause').getAttribute('aria-label'),'계속');
     await page.keyboard.press('Space');await page.waitForTimeout(200);
     console.log('reset',await page.evaluate(()=>window.sagotAirfield.stats));
@@ -104,9 +111,23 @@ try {
     assert(await page.locator('#radio').isHidden());
     await page.keyboard.press('t');
     assert(await page.locator('#radio').isVisible());
+    // Unlock from a user gesture, then check that the listener stays with the pilot.
+    await page.waitForFunction(()=>window.sagotAirfield.audio.ctx?.state==='running');
+    assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('m');
+    await page.waitForSelector('#sound[aria-pressed=false]');
     await page.click('#sound');
     await page.waitForSelector('#sound[aria-pressed=true]');
     await page.click('#setup');
+    await page.fill('#audio-nature','22');
+    await page.fill('#audio-engine','72');
+    assert(await page.evaluate(()=>{
+      const {audio,views}=window.sagotAirfield;
+      const stored=JSON.parse(localStorage.getItem('sagot-audio-v1'));
+      return audio.station===views.station&&stored.nature===.22&&stored.engine===.72;
+    }));
+    await page.fill('#audio-nature','35');
+    await page.fill('#audio-engine','80');
     for(const mode of [2,1]){
       await page.click('#stick-mode input[value="'+mode+'"]');
       await page.waitForFunction(mode=>document.querySelector('#radio [data-mode-label]').textContent==='MODE '+mode,mode);
