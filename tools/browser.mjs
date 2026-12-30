@@ -25,6 +25,18 @@ try {
   const shot=async name=>page.screenshot({path:'captures/'+tag+name+'.jpg',quality:92});
   assert.equal(await page.locator('#stick-mode input:checked').inputValue(),'1');
   assert.equal(await page.locator('#radio [data-mode-label]').textContent(),'MODE 1');
+  const checkLineup=async()=>assert(await page.evaluate(async()=>{
+    const {flight,views,runwayGroup}=window.sagotAirfield;
+    const {local}=await import('./src/airfields/SagotRiLayout.js');
+    const {SAGOT_AIRFIELD:{lineup}}=await import('./src/airfields/SagotRiAirfield.js');
+    const [u,v]=local(flight.position.x,flight.position.z);
+    const nose=flight.position.clone().set(0,0,-1).applyQuaternion(flight.quaternion);
+    const right=flight.position.clone().sub(views.station).cross(views.up).normalize();
+    const mast=runwayGroup.userData.windsock.getWorldPosition(nose.clone());
+    return Math.abs(u-lineup.u)<.01&&Math.abs(v-lineup.v)<.01&&nose.dot(right)>.99&&
+      local(mast.x,mast.z)[1]<0&&document.querySelector('#heading').textContent==='047';
+  }));
+  await checkLineup();
   await shot('');
   console.log(await page.evaluate(()=>{
     const gl=document.querySelector('canvas').getContext('webgl2');
@@ -53,6 +65,7 @@ try {
     await page.keyboard.press('Space');await page.waitForTimeout(200);
     console.log('reset',await page.evaluate(()=>window.sagotAirfield.stats));
     assert(await page.evaluate(()=>window.sagotAirfield.flight.grounded&&window.sagotAirfield.stats.throttle===0));
+    await checkLineup();
     // Reproduce two approaches against the real runway and loaded ANGEL mesh.
     const descend=sink=>page.evaluate(sink=>{
       const f=window.sagotAirfield.flight;

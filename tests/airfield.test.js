@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { createRunway } from '../src/airfields/SagotRiAirfield.js';
+import { createRunway, SAGOT_AIRFIELD } from '../src/airfields/SagotRiAirfield.js';
 import { createSagotRiEnvironment } from '../src/airfields/SagotRiEnvironment.js';
 import { AirfieldSurfaceQuery } from '../src/airfields/AirfieldSurfaceQuery.js';
-import { axis, world, zone, bridge } from '../src/airfields/SagotRiLayout.js';
+import { axis, world, zone, bridge, local } from '../src/airfields/SagotRiLayout.js';
 
 const scene = new Scene();
 const field = createSagotRiEnvironment(scene);
@@ -63,4 +63,17 @@ test('windsock mouth stays at the pole while the tip extends downwind',()=>{
   sock.userData.update(3,{speedMps:7});
   assert.ok(points.getZ(0)>slack+0.7);
   assert.equal(points.getZ(points.count-1),fixed);
+});
+
+test('marked lineup faces right from the wetland shoulder with windsock opposite',()=>{
+  const {u,v,pilotV,windsockV}=SAGOT_AIRFIELD.lineup;
+  const mast=runway.userData.windsock.getWorldPosition(runway.position.clone());
+  const [along,across]=local(mast.x,mast.z);
+  assert.ok(Math.abs(along-u)<1e-6 && Math.abs(across-windsockV)<1e-6);
+  assert.ok(pilotV>v && v>0 && windsockV<0);
+  assert.equal(sample([u,pilotV]).surface,'rough');
+  assert.equal(sample([u,windsockV]).surface,'obstacle');
+  for(let offset=0;offset<=120;offset+=2) {
+    for(const wing of [-.61,.61]) assert.equal(sample([u+offset,v+wing]).surface,'runway');
+  }
 });

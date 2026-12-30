@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
+import { world } from './airfields/SagotRiLayout.js';
 import { createSagotRiEnvironment, updateSagotVegetationWind, SAGOT_MAP_CALIBRATION } from './airfields/SagotRiEnvironment.js';
 import { SAGOT_ZONE_DATA } from './airfields/SagotRiZoneData.js';
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
@@ -30,7 +31,11 @@ el('viewport').appendChild(renderer.domElement);
 const hemisphere=new THREE.HemisphereLight(0xe8f3ff,0x867760);
 const sun=new THREE.DirectionalLight();
 scene.add(hemisphere,sun);
-const environment=new DynamicEnvironment({...SAGOT_AIRFIELD.origin,sunLight:sun,hemisphereLight:hemisphere,scene});
+const {lineup,runway}=SAGOT_AIRFIELD;
+const [startX,startZ]=world(lineup.u,lineup.v);
+const environment=new DynamicEnvironment({...SAGOT_AIRFIELD.origin,sunLight:sun,hemisphereLight:hemisphere,scene,
+  windFromDeg:runway.headingDeg+8});
+el('runway-heading').textContent=String(runway.headingDeg).padStart(3,'0')+'°';
 const root=createSagotRiEnvironment(scene);
 const runwayGroup=createRunway(scene);
 const sock=runwayGroup.userData.windsock;
@@ -83,7 +88,8 @@ function reset(){
   tx.reset();
   cmd={throttle:0};
   accumulator=0;
-  flight.reset(new THREE.Vector3(0,surfaceQuery.sample(0,0).height,0),227);
+  const ground=surfaceQuery.sample(startX,startZ);
+  flight.reset(new THREE.Vector3(startX,ground.height,startZ),runway.headingDeg);
   views.set(views.mode);
 }
 reset();

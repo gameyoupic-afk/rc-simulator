@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { world } from './airfields/SagotRiLayout.js';
 
 const clamp=THREE.MathUtils.clamp;
@@ -15,7 +16,8 @@ export class Views {
     this.tmp=new THREE.Vector3();
     this.offset=new THREE.Vector3();
     this.up=new THREE.Vector3(0,1,0);
-    const [x,z]=world(0,8.55);
+    const {u,pilotV}=SAGOT_AIRFIELD.lineup;
+    const [x,z]=world(u,pilotV);
     this.station=new THREE.Vector3(x,1.68+.065,z);
     this.set(2);
     canvas.addEventListener('wheel',e=>{
@@ -40,7 +42,7 @@ export class Views {
     this.camera.up.copy(this.up);
     this.drag=null;
     this.orbit.enabled=mode===4;
-    this.angle=-.6;
+    this.angle=1.46;
     this.elevation=.158;
     this.zoom=1;
     this.pan=0;
@@ -59,8 +61,11 @@ export class Views {
     let fov=42;
     if(this.mode===1) {
       c.position.copy(this.station);
-      c.lookAt(p);
-      fov=clamp(245/Math.sqrt(c.position.distanceTo(p)+5),7,38);
+      // Include the opposite windsock above the model during the lineup.
+      const distance=c.position.distanceTo(p);
+      const close=1-THREE.MathUtils.smoothstep(distance,5,12);
+      c.lookAt(tmp.copy(p).addScaledVector(this.up,close*.92));
+      fov=clamp(245/Math.sqrt(distance+5),7,38+close*5);
     }else if(wreck && (this.mode===2 || this.mode===3)){
       // Keep the fragments in frame, including after losing the FPV camera.
       const v=f.impact.velocity;
@@ -80,15 +85,15 @@ export class Views {
       else tmp.set(0,0,-1).applyQuaternion(f.quaternion);
       const yaw=Math.atan2(-tmp.x,-tmp.z)+this.angle*(1-blend)+this.pan;
       const tilt=clamp(this.elevation-Math.asin(clamp(tmp.y,-1,1))*.65,-.85,1.51);
-      const distance=(1.92+blend*2.6)*this.zoom;
+      const distance=(2.1+blend*2.42)*this.zoom;
       offset.setFromSphericalCoords(distance,Math.PI/2-tilt,yaw);
       offset.y=Math.max(.14-p.y+.16,offset.y);
       if(dt>=1 || !this.lastOffset)this.lastOffset=offset.clone();
       else this.lastOffset.lerp(offset,1-Math.exp(-dt*8));
       c.position.copy(p).add(this.lastOffset);
       c.position.y=Math.max(.29,c.position.y);
-      c.lookAt(tmp.copy(p).addScaledVector(this.up,.115+blend*.14));
-      fov=37+blend*12;
+      c.lookAt(tmp.copy(p).addScaledVector(this.up,.32-blend*.065));
+      fov=44+blend*5;
     }else if(this.mode===3){
       c.position.set(0,.115,-.12).applyQuaternion(f.quaternion).add(p);
       c.quaternion.copy(f.quaternion);
@@ -96,6 +101,10 @@ export class Views {
     }else {
       this.orbit.update();
       fov=48;
+    }
+    // Leave room for the camera toolbar on short landscape screens.
+    if(!wreck && (this.mode===1||this.mode===2) && c.aspect>=1 && this.orbit.domElement.clientHeight<=500){
+      fov+=8*(1-THREE.MathUtils.smoothstep(p.distanceTo(this.station),5,12));
     }
     if(c.aspect<1 && this.mode!==3) fov=Math.min(95,fov/c.aspect);
     c.near=this.mode===4?clamp(c.position.y*.004,.07,3):.045;

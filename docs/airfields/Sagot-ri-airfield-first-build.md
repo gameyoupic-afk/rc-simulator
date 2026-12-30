@@ -25,7 +25,12 @@ parcel boundary or corrected orthophoto was available for this pass.
   rendering choices. The procedural asphalt has no third-party texture input.
 - Model contact heights are +0.135 m for asphalt and +0.065 m for shoulders
   in the scene frame. These are provisional offsets, independent of sea level.
-- The windsock mouth is attached to a pole at approximate local (-9.5, 22).
+- The pilot marked the start and indicated a rightward departure in a simulator screenshot.
+  Interpolation between the bridge approach and the previous pole gives a provisional
+  runway-frame start (u, v) of (−63.5, +3.5) m. Start and reset use 047°.
+  The pilot stands on the wetland shoulder at v = +8.55 m and the red windsock
+  is opposite at v = −9.5 m, both at the same u. These are adjustable estimates
+  in SAGOT_AIRFIELD.lineup. The surveyed runway centre and heading stay fixed.
   The narrow end points downwind. Droop and gust response are illustrative.
 
 ## Namyang bridge and channel
