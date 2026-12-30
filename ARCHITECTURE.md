@@ -21,7 +21,7 @@ Breakup.js는 원본 기체의 삼각형을 부위별로 한 번 분류하고 �
 
 ## 39개 지점 지형 검토판
 
-SurveyField가 별도 주소에서 동적으로 로드된다. SurveyAtlas가 직접 그린 벡터 경계에서 색상, 수면·식생 마스크를 만든다. SurveyHeights는 GLO-30 표고와 SurveyData의 보정값을 사용한다. SurveyMesh는 지면과 물을 분리하고 지면 삼각형 보간식을 AirfieldSurfaceQuery에 연결한다. SurveyStructures의 남양교는 차도·아치·교각을 따로 판정한다. 수목과 건물은 단순화된 충돌 상자를 사용한다. 기존 37개 구역은 원래 주소에 보존된다.
+SurveyField가 기본 주소에서 동적으로 로드된다. SurveyAtlas가 직접 그린 벡터 경계에서 색상, 수면·식생 마스크를 만든다. SurveyHeights는 GLO-30 표고와 SurveyData의 보정값을 사용한다. SurveyMesh는 지면과 물을 분리하고 지면 삼각형 보간식을 AirfieldSurfaceQuery에 연결한다. SurveyStructures의 남양교는 차도·아치·교각을 따로 판정한다. 수목과 건물은 단순화된 충돌 상자를 사용한다. 기존 37개 구역은 ?terrain=classic에서 불러온다. SurveyData.zoneData는 39개 구역의 표식 좌표와 실제 높이 표본 좌표를 분리한다.
 
 ## 비행 준비와 일시정지
 

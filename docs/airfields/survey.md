@@ -1,6 +1,6 @@
 # 사곶리 지형 검토판
 
-[검토판 열기](https://gameyoupic-afk.github.io/rc-simulator/?terrain=survey) · [기존 지도](https://gameyoupic-afk.github.io/rc-simulator/)
+[검토판 열기](https://gameyoupic-afk.github.io/rc-simulator/?terrain=survey) · [기존 지도](https://gameyoupic-afk.github.io/rc-simulator/?terrain=classic)
 
 ## 높이 산정
 
@@ -86,3 +86,9 @@
 ## 검증
 
 `node tools/browser.mjs survey http://127.0.0.1:8173/?terrain=survey`로 지면, 포장면, 수면, 교량 상판과 활주로를 점검한다. 0.16 m 허용 오차는 메시 보간을 포함한 내부 검증 기준이다. 실제 지형과의 거리 오차나 고도 정확도를 의미하지 않는다.
+
+## 구역별 자료와 게임 적용 범위
+
+SurveyData.js의 zoneData가 1~39번 자료와 H·S 번호의 관계를 보관한다. 1~9, 20, 22, 26, 27, 38, 39번은 사용자의 유형 확인을 우선했다. 개별 경계·규모·건물 배치와 관측되지 않은 높이는 근삿값이다. H00~02, H09~10과 H48은 활주로와 주변의 별도 기준점이다. 지도 번호 표식은 구역을 가리키며 실제 수면 위 표본은 H 기준점을 사용한다.
+
+1~3번은 수면 높이와 갈대 군락을 함께 표현한다. 6·8·22번의 굴곡과 수로는 지도와 설명을 종합한 추정이다. 27→4→5→7 수로 위로 활주로가 지나가는 부분은 포장 충돌면을 우선한다. 수문·교각·아치의 상세 단면과 수위, 계절에 따른 갈대의 높이와 색, 건물 외장과 원거리 필지는 현장 대조가 필요하다.

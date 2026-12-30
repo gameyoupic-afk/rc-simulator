@@ -6,7 +6,7 @@ Chrome 등 WebGL 2가 지원되는 브라우저에서 실행한다. ANGEL F3A는
 
 [39개 지점 지형 검토판에서 비행하기](https://gameyoupic-afk.github.io/rc-simulator/?terrain=survey) · [높이와 추정 근거](docs/airfields/survey.md)
 
-비행 설정의 비행장 지도에서 기존 지도와 검토판을 전환할 수 있다. 지도를 바꾸면 비행이 초기화된다. ANGEL은 로딩이 끝나면 모든 거리에서 같은 모델을 쓴다.
+로컬 기본 지도는 39개 지점 검토판이다. 준비 화면의 지도 선택에서 기존 지도(?terrain=classic)로 전환할 수 있다. 지도를 바꾸면 비행이 초기화된다. ANGEL은 로딩이 끝나면 모든 거리에서 같은 모델을 쓴다.
 
 ## 비행 준비
 

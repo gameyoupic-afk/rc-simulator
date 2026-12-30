@@ -47,7 +47,7 @@ el('runway-heading').textContent=String(runway.headingDeg).padStart(3,'0')+'°';
 const windControl=new WindControl(runway.headingDeg);
 stage(30,'사곶리 지형 구성 중');
 let survey=null;
-if(new URLSearchParams(location.search).get('terrain')==='survey'){
+if(new URLSearchParams(location.search).get('terrain')!=='classic'){
   try{
     const {surveyField}=await import('./airfields/SurveyField.js');
     survey=await surveyField(scene);
@@ -56,8 +56,7 @@ if(new URLSearchParams(location.search).get('terrain')==='survey'){
 el('terrain').value=survey?'survey':'classic';
 el('terrain').onchange=()=>{
   const next=new URL(location.href);
-  if(el('terrain').value==='survey')next.searchParams.set('terrain','survey');
-  else next.searchParams.delete('terrain');
+  next.searchParams.set('terrain',el('terrain').value);
   location.assign(next);
 };
 const root=survey?.root??createSagotRiEnvironment(scene);

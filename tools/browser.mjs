@@ -44,11 +44,17 @@ try {
       local(mast.x,mast.z)[1]<0&&document.querySelector('#heading').textContent==='047';
   }));
   await checkLineup();
-  if(new URL(url).searchParams.get('terrain')==='survey'){
+  if(new URL(url).searchParams.get('terrain')!=='classic'){
     const result=await page.evaluate(async()=>{
       const {survey,surfaceQuery:q,zones}=window.sagotAirfield;
       if(zones.length!==39||document.getElementById('terrain').value!=='survey')throw Error('Wrong survey map');
       if(!survey)throw Error('Survey failed to load');
+      if(!zones.every((zone,i)=>zone.id===i+1&&zone.heights.length&&zone.note))throw Error('Missing site data');
+      const counts={};
+      survey.root.traverse(o=>{
+        if(o.isInstancedMesh)counts[o.name]=(counts[o.name]||0)+o.count;
+      });
+      if(!counts['Marsh reeds']||!counts['Forest canopy'])throw Error('Missing vegetation');
       const {world}=await import('./src/airfields/SagotRiLayout.js');
       const {lineup}= (await import('./src/airfields/SagotRiAirfield.js')).SAGOT_AIRFIELD;
       const aligned={1:[-170,0],2:[170,0],9:[lineup.u,lineup.pilotV],10:[lineup.u+5,lineup.windsockV+.15]};
