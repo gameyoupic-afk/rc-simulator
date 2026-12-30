@@ -10,7 +10,7 @@ export const SAGOT_AIRFIELD = Object.freeze({
   runway: { lengthM: 341.5, asphaltWidthM: 14, shoulderWidthM: 3, headingDeg: 47, surface: 'asphalt' },
   // User-marked simulator view, approximate metres along 047° and toward
   // the wetland. The runway origin and survey calibration remain unchanged.
-  lineup: Object.freeze({ u:-63.5, v:3.5, pilotV:8.55, windsockV:-9.5 }),
+  lineup: Object.freeze({ u:-63.5, v:3.5, pilotV:8.55, windsockV:-9.5, windsockRightM:5 }),
   site: { radiusM: 800, approximateElevationM: 3 }
 });
 
@@ -34,8 +34,8 @@ function createWindsock() {
   sock.name='Windsock cloth';
   sock.position.copy(ring.position);
   mast.add(pole,ring,sock);
-  const {u,windsockV}=SAGOT_AIRFIELD.lineup;
-  mast.position.set(-windsockV,0.065,u);
+  const {u,windsockV,windsockRightM}=SAGOT_AIRFIELD.lineup;
+  mast.position.set(-windsockV,0.065,u+windsockRightM);
   mast.userData.update=(time,wind)=>{
     const speed=Math.max(0,wind.speedMps+(wind.gustMps ?? 0));
     const tilt=1.4*Math.exp(-speed*0.62);

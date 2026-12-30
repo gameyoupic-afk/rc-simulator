@@ -29,7 +29,7 @@ parcel boundary or corrected orthophoto was available for this pass.
   Interpolation between the bridge approach and the previous pole gives a provisional
   runway-frame start (u, v) of (−63.5, +3.5) m. Start and reset use 047°.
   The pilot stands on the wetland shoulder at v = +8.55 m and the red windsock
-  is opposite at v = −9.5 m, both at the same u. These are adjustable estimates
+  is on the far shoulder at (−58.5, −9.5) m, 5 m to the pilot’s right as requested. These are adjustable estimates
   in SAGOT_AIRFIELD.lineup. The surveyed runway centre and heading stay fixed.
   The narrow end points downwind. Droop and gust response are illustrative.
 

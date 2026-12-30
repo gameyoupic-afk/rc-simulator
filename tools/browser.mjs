@@ -34,6 +34,7 @@ try {
     const right=flight.position.clone().sub(views.station).cross(views.up).normalize();
     const mast=runwayGroup.userData.windsock.getWorldPosition(nose.clone());
     return Math.abs(u-lineup.u)<.01&&Math.abs(v-lineup.v)<.01&&nose.dot(right)>.99&&
+      Math.abs(mast.clone().sub(flight.position).dot(right)-5)<.01&&
       local(mast.x,mast.z)[1]<0&&document.querySelector('#heading').textContent==='047';
   }));
   await checkLineup();

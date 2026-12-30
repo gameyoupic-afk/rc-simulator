@@ -65,14 +65,15 @@ test('windsock mouth stays at the pole while the tip extends downwind',()=>{
   assert.equal(points.getZ(points.count-1),fixed);
 });
 
-test('marked lineup faces right from the wetland shoulder with windsock opposite',()=>{
+test('marked lineup faces right from the wetland shoulder with windsock 5 m to the right opposite the pilot',()=>{
   const {u,v,pilotV,windsockV}=SAGOT_AIRFIELD.lineup;
   const mast=runway.userData.windsock.getWorldPosition(runway.position.clone());
   const [along,across]=local(mast.x,mast.z);
-  assert.ok(Math.abs(along-u)<1e-6 && Math.abs(across-windsockV)<1e-6);
+  assert.ok(Math.abs(along-u-5)<1e-6 && Math.abs(across-windsockV)<1e-6);
   assert.ok(pilotV>v && v>0 && windsockV<0);
   assert.equal(sample([u,pilotV]).surface,'rough');
-  assert.equal(sample([u,windsockV]).surface,'obstacle');
+  assert.equal(sample([u,windsockV]).surface,'rough');
+  assert.equal(sample([u+5,windsockV]).surface,'obstacle');
   for(let offset=0;offset<=120;offset+=2) {
     for(const wing of [-.61,.61]) assert.equal(sample([u+offset,v+wing]).surface,'runway');
   }
