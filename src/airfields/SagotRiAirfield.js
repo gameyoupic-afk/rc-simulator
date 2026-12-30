@@ -56,7 +56,7 @@ function createWindsock() {
   return mast;
 }
 
-export function createRunway(scene) {
+export function createRunway(scene,survey=false) {
   const {runway}=SAGOT_AIRFIELD;
   const {lengthM,asphaltWidthM,shoulderWidthM,headingDeg}=runway;
   const group = new THREE.Group();
@@ -73,9 +73,9 @@ export function createRunway(scene) {
   // Extend the side walls to the surrounding plain while retaining the old
   // contact heights of +0.065 m at the shoulders and +0.135 m at the asphalt.
   const width=asphaltWidthM+shoulderWidthM*2;
-  slab('Runway shoulders',width,0.24,lengthM+42,0,-0.055,-21,
+  slab('Runway shoulders',width,0.24,lengthM+42,0,survey?-.185:-0.055,-21,
     pavement('shoulder',0x958d7c,runway),'rough');
-  slab('Runway asphalt and painted lines',asphaltWidthM,0.12,lengthM,0,0.075,0,
+  slab('Runway asphalt and painted lines',asphaltWidthM,survey ? .25 : 0.12,lengthM,0,survey ? .01 : 0.075,0,
     pavement('runway',0x505152,runway),'runway');
 
   // Flush concrete edging, provisional section. The grooves are visual only.
@@ -89,6 +89,7 @@ export function createRunway(scene) {
     pavement('crossroad',0x5b5a57,runway),'road');
 
   const windsock=createWindsock();
+  if(survey)windsock.position.y=-.065;
   group.add(windsock);
   group.userData.windsock=windsock;
   group.traverse(o=>{if(o.isMesh) o.receiveShadow=true;});

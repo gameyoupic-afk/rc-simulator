@@ -38,6 +38,33 @@ try {
       local(mast.x,mast.z)[1]<0&&document.querySelector('#heading').textContent==='047';
   }));
   await checkLineup();
+  if(new URL(url).searchParams.get('terrain')==='survey'){
+    const result=await page.evaluate(async()=>{
+      const {survey,surfaceQuery:q,zones}=window.sagotAirfield;
+      if(zones.length!==39||document.getElementById('terrain').value!=='survey')throw Error('Wrong survey map');
+      if(!survey)throw Error('Survey failed to load');
+      const {world}=await import('./src/airfields/SagotRiLayout.js');
+      const {lineup}= (await import('./src/airfields/SagotRiAirfield.js')).SAGOT_AIRFIELD;
+      const aligned={1:[-170,0],2:[170,0],9:[lineup.u,lineup.pilotV],10:[lineup.u+5,lineup.windsockV+.15]};
+      const terrain=survey.root.userData.sampleTerrain;
+      const mismatch=[];
+      survey.controls.forEach(([x,z,h],id)=>{
+        if(aligned[id])[x,z]=world(...aligned[id]);
+        const s=id<=2||id===9||id===10?q.sample(x,z):
+          id===5?q.sample(x,z,4):terrain(x,z);
+        if(!Number.isFinite(s.height)||Math.abs(s.height-.135-h)>.16)mismatch.push([id,h,s.height]);
+        if([3,6,14,15,16,17,18,19,34].includes(id)&&s.surface!=='water')mismatch.push([id,s.surface]);
+      });
+      for(let u=-170;u<=170;u+=2)for(const v of [-6.95,0,6.95]){
+        if(q.sample(...world(u,v)).surface!=='runway')mismatch.push([u,v]);
+      }
+      return {points:survey.controls.length,underBridge:q.sample(97,370,0).surface,
+        paddy:terrain(-454,77).surface,mismatch};
+    });
+    console.log('Survey checks',result);
+    assert.equal(result.points,49);assert.equal(result.underBridge,'water');
+    assert.notEqual(result.paddy,'water');assert.deepEqual(result.mismatch,[]);
+  }
   await page.evaluate(async()=>{
     const {aircraft}=window.sagotAirfield;
     const {PerspectiveCamera}=await import('three');

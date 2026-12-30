@@ -37,10 +37,13 @@ function groundOcclusion(root) {
   return t;
 }
 
-export async function addRelief(scene,ground) {
-  const response=await fetch(new URL('../../assets/terrain/sagot-glo30.bin',import.meta.url));
-  if(!response.ok) throw Error('GLO-30 '+response.status);
-  const grid=new DataView(await response.arrayBuffer());
+export async function addRelief(scene,ground,surveyGrid) {
+  let grid=surveyGrid;
+  if(!grid){
+    const response=await fetch(new URL('../../assets/terrain/sagot-glo30.bin',import.meta.url));
+    if(!response.ok) throw Error('GLO-30 '+response.status);
+    grid=new DataView(await response.arrayBuffer());
+  }
   const size=321, middle=160;
   if(grid.byteLength!==size*size*2) throw Error('Invalid GLO-30 tile');
   const color=new THREE.Color(),wood=new THREE.Color(0x304630);
@@ -54,7 +57,7 @@ export async function addRelief(scene,ground) {
   material.onBeforeCompile=ground.onBeforeCompile;
   material.customProgramCacheKey=ground.customProgramCacheKey;
   const sample=(x,z)=>grid.getInt16(((middle+z)*size+middle+x)*2,true)/10;
-  for(const stride of [1,2,4]){
+  for(const stride of (surveyGrid?[2,4]:[1,2,4])){
     const values=[],colors=[],spacing=stride*30;
     for(let j=-40;j<=40;j++)for(let i=-40;i<=40;i++){
       const x=i*stride,z=j*stride;
@@ -68,6 +71,12 @@ export async function addRelief(scene,ground) {
       const mix=THREE.MathUtils.smoothstep(distance,820,1100);
       values.push(hole?null:THREE.MathUtils.lerp(-.27,h-reference,mix));
       color.setHex(h<.1?0x526e72:0x7d844b).lerp(wood,THREE.MathUtils.smoothstep(h,4,29)).lerp(ground.color,1-mix);
+      if(surveyGrid){
+        // Continue the river as distant colour on the existing coarse DSM only.
+        const a=x*30,b=z*30;
+        const edge=a>0?b+444+(a-1200)*.54:a+734+(b-1200)*.84;
+        if((a>=1200||b>=1200)&&Math.abs(edge)<(a>0?109:115)&&h<6)color.setHex(0x566e5b);
+      }
       colors.push(color.r,color.g,color.b);
     }
     const mesh=createHeightmapTerrain(relief,{
@@ -90,12 +99,12 @@ export async function addRelief(scene,ground) {
   }
 }
 
-const clouds = `
+const clouds = survey => `
   // Suppress the white horizon flare in low-elevation views.
   float blue=smoothstep(-.015,.32,direction.y);
   vec3 clearSky=mix(vec3(.64,.77,.91),vec3(.046,.215,.51),sqrt(blue));
   retColor=mix(retColor*vec3(.39,.52,.72),clearSky,.71*smoothstep(.05,.34,vSunDirection.y));
-  vec2 uvCloud = direction.xz / max(direction.y + 0.045,0.045) * 0.024 + drift * 0.000025;
+  vec2 uvCloud = direction.xz / max(direction.y + 0.045,0.045) * ${survey?'0.010':'0.024'} + drift * 0.000025;
   vec2 p = uvCloud;
   float cloud=0.;
   float weight=0.52;
@@ -104,8 +113,8 @@ const clouds = `
     p=mat2(1.68,1.22,-1.22,1.68)*p;
     weight*=0.5;
   }
-  float a=smoothstep(.43,.73,cloud+cover)*smoothstep(.015,.19,direction.y);
-  vec3 lightCloud=mix(vec3(0.55,0.64,0.75),vec3(2.4,2.39,2.3),smoothstep(.49,.74,cloud));
+  float a=smoothstep(.43,.73,cloud+cover${survey?'+.22*(texture2D(grain,uvCloud*.22).r-.45)':''})*smoothstep(.015,.19,direction.y);
+  vec3 lightCloud=mix(vec3(${survey?'0.38,0.46,0.55':'0.55,0.64,0.75'}),vec3(2.4,2.39,2.3),smoothstep(.49,.74,cloud));
   lightCloud*=mix(vec3(1.0,0.51,0.23),vec3(1.),smoothstep(.015,.36,vSunDirection.y));
   retColor=mix(retColor,lightCloud,a);
   retColor=mix(vec3(.54,.65,.73),retColor,smoothstep(-.04,.13,direction.y));
@@ -120,7 +129,14 @@ const landscape = `
   float blades=texture2D(grain,q/6.).r;
   diffuseColor.rgb *= .48+.53*broad.g+.24*mid.b+.25*detail.g+.15*blades;
   diffuseColor.rgb += (mid.r+detail.r-1.)*vec3(.033,.012,-.004);
-  diffuseColor.rgb *= 1.-texture2D(groundShade,q/1536.+.5).r;
+  float bound=max(abs(q.x),abs(q.y));
+  diffuseColor.rgb *= 1.-texture2D(groundShade,q/1536.+.5).r*(1.-smoothstep(738.,767.,bound));
+  #ifdef SURVEY_SOIL
+    float pasture=clamp((diffuseColor.g-diffuseColor.b)*10.,0.,1.);
+    float patches=texture2D(grain,q/1550.+broad.rg*.0017).g;
+    diffuseColor.rgb*=mix(vec3(.86,.87,.88),vec3(.68,.76,.73)+.36*(patches-.5),pasture);
+    diffuseColor.rgb+=vec3(.024,.016,.008)*(patches-.55);
+  #endif
   #ifdef CULTIVATED
     vec2 row=vec2(dot(q,vec2(.73135,-.682)),dot(q,vec2(.682,.73135)));
     float space=abs(fract(row.y*.9+detail.g*.035)-.5);
@@ -134,7 +150,12 @@ const ripple = `
   vec3 worldNormal=normalize(vec3(waves.x*.135,1.,waves.y*.17));
   normal = mat3(viewMatrix)*worldNormal;
   float fresnel=pow(1.-clamp(dot(normalize(cameraPosition-vField),worldNormal),0.,1.),4.);
-  diffuseColor.rgb=mix(vec3(.043,.125,.112),vec3(.34,.50,.64),fresnel);
+  #ifdef SURVEY_CHANNEL
+    vec3 river=mix(vec3(.065,.101,.049),vec3(.135,.186,.11),texture2D(grain,vField.xz/8500.).g);
+    diffuseColor.rgb=mix(river,vec3(.31,.43,.54),fresnel);
+  #else
+    diffuseColor.rgb=mix(vec3(.043,.125,.112),vec3(.34,.50,.64),fresnel);
+  #endif
 `;
 
 export class Landscape {
@@ -152,8 +173,9 @@ export class Landscape {
     uniforms.rayleigh.value=1.55;
     uniforms.mieCoefficient.value=.005;
     uniforms.mieDirectionalG.value=.8;
+    const cloudLayer=clouds(!!root.userData.sampleTerrain);
     sky.material.fragmentShader='uniform sampler2D grain; uniform vec2 drift; uniform float cover;\n'+
-      sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor',clouds+'\ngl_FragColor = vec4( retColor');
+      sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor',cloudLayer+'\ngl_FragColor = vec4( retColor');
     scene.add(sky);
     const seen=new Set();
     root.traverse(o=>{
@@ -162,6 +184,8 @@ export class Landscape {
       seen.add(m);
       const water=m.name==='water';
       if(m.name==='rice'||m.name==='field')m.defines={CULTIVATED:1};
+      if(!water&&m.map)m.defines={SURVEY_SOIL:1};
+      if(water&&m.alphaMap)m.defines={SURVEY_CHANNEL:1};
       if(water) {m.roughness=.19;m.metalness=.22;}
       m.customProgramCacheKey=()=>water?'sagot-water':'sagot-land';
       m.onBeforeCompile=shader=>{

@@ -36,12 +36,26 @@ const [startX,startZ]=world(lineup.u,lineup.v);
 const environment=new DynamicEnvironment({...SAGOT_AIRFIELD.origin,sunLight:sun,hemisphereLight:hemisphere,scene,
   windFromDeg:runway.headingDeg+8});
 el('runway-heading').textContent=String(runway.headingDeg).padStart(3,'0')+'°';
-const root=createSagotRiEnvironment(scene);
-const runwayGroup=createRunway(scene);
+let survey=null;
+if(new URLSearchParams(location.search).get('terrain')==='survey'){
+  try{
+    const {surveyField}=await import('./airfields/SurveyField.js');
+    survey=await surveyField(scene);
+  }catch(e){console.warn('정밀 지형 로딩 실패',e);}
+}
+el('terrain').value=survey?'survey':'classic';
+el('terrain').onchange=()=>{
+  const next=new URL(location.href);
+  if(el('terrain').value==='survey')next.searchParams.set('terrain','survey');
+  else next.searchParams.delete('terrain');
+  location.assign(next);
+};
+const root=survey?.root??createSagotRiEnvironment(scene);
+const runwayGroup=createRunway(scene,!!survey);
 const sock=runwayGroup.userData.windsock;
 const surfaceQuery=new AirfieldSurfaceQuery(scene);
 const landscape=new Landscape(scene,root,renderer,sun);
-addRelief(scene,root.getObjectByName('800m radius base terrain').material).catch(e=>console.warn('원거리 지형 로딩 실패',e));
+addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius base terrain').material,survey?.grid).catch(e=>console.warn('원거리 지형 로딩 실패',e));
 
 const breakup=new Breakup(scene,surfaceQuery);
 const aircraft=createAngel();
@@ -77,11 +91,12 @@ footprint.rotation.x=-Math.PI/2;
 scene.add(footprint);
 const tx=new Transmitter(el('tx'));
 const views=new Views(camera,renderer.domElement,flight);
+if(survey)views.station.y-=.13;
 const [rx,rz]=world(1,0);
 const audio=new PropAudio(views.station,{x:rx,z:rz});
 const stats={fps:0};
 window.airfieldSurfaceQuery=surfaceQuery;
-window.sagotAirfield={scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:SAGOT_MAP_CALIBRATION,zones:SAGOT_ZONE_DATA,flight,aircraft,views,stats,audio};
+window.sagotAirfield={survey,scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:survey?.calibration??SAGOT_MAP_CALIBRATION,zones:survey?.zoneData??SAGOT_ZONE_DATA,flight,aircraft,views,stats,audio};
 
 let accumulator=0,cmd={throttle:0},previous,frames=0,elapsed=0,progress=0;
 function reset(){

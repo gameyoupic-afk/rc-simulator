@@ -38,8 +38,10 @@ export class AirfieldSurfaceQuery {
     this.cells.clear();
     this.large.length=0;
     this.surfaces.length=0;
+    this.terrain=null;
     this.scene.updateMatrixWorld(true);
     this.scene.traverse(object=>{
+      if(object.userData.sampleTerrain)this.terrain=object;
       if(!object.isMesh) return;
       if(object.userData.airfieldSurface) {
         this.surfaces.push(object);
@@ -58,6 +60,10 @@ export class AirfieldSurfaceQuery {
     raycaster.far=maxDepth;
     hits.length=0;
     let nearest=null, height=startHeight-maxDepth;
+    const field=this.terrain?.userData.sampleTerrain(x,z);
+    if(field&&field.height<=startHeight&&field.height>height){
+      height=field.height;nearest=this.terrain;
+    }
     const entries=this.cells.get(key(cell(x),cell(z)));
     for(const entry of this.large.length ? this.large.concat(entries ?? []) : entries ?? []) {
       const {box,object,proxy}=entry;
@@ -83,10 +89,10 @@ export class AirfieldSurfaceQuery {
     if(!nearest) return {hit:false,surface:'unknown',height:null,point:null};
     return {
       hit:true,
-      surface:nearest.userData.airfieldSurface ?? 'obstacle',
+      surface:nearest===this.terrain?field.surface:nearest.userData.airfieldSurface ?? 'obstacle',
       height,
       point:new THREE.Vector3(x,height,z),
-      normal:normal ? normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(nearest.matrixWorld))
+      normal:nearest===this.terrain?field.normal:normal ? normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(nearest.matrixWorld))
                     : new THREE.Vector3(0,1,0),
       object:nearest
     };

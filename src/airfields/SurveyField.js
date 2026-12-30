@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+import {surfaceMesh} from './SurveyMesh.js';
+import {village,crossing} from './SurveyStructures.js';
+import {plants} from './SagotRiVegetation.js';
+import {land} from './SurveyAtlas.js';
+import {local,world,rng} from './SagotRiLayout.js';
+import {objects,controls,zones} from './SurveyData.js';
+
+function populate(root,terrain,buildings){
+  const {ground,kind,water}=terrain;
+  const random=rng(65334),matrix=new THREE.Object3D(),tint=new THREE.Color();
+  const wood=[],grass=[],reeds=[],bushes=[];
+  function put(list,x,z,h,w,color){
+    list.push([x,ground(x,z)-h*.045,z,w,h,color]);
+  }
+  const forest=[0x435d32,0x495a26,0x596832,0x67743a,0x455e37,0x34482a];
+  const clear=(u,v)=>Math.abs(v)<13&&Math.abs(u)<216||Math.abs(u+192)<7&&Math.abs(v)<48;
+  for(let i=0;i<31500;i++){
+    const x=-995+1050*random(),z=-795+940*random();
+    if(kind(x,z)!==land.forest||kind(x+3,z)!==land.forest||kind(x,z+3)!==land.forest||water(x,z))continue;
+    if(buildings.some(([a,b,w,d])=>Math.abs(x-a)<w/2+4&&Math.abs(z-b)<d/2+4))continue;
+    const h=objects[5]+5*(random()-.5);
+    const variety=Math.min(.99,random()*.58+.21+.12*Math.sin(x*.055)+.09*Math.cos(z*.08));
+    put(wood,x,z,h,h*(.64+random()*.52),forest[Math.floor(6*variety)]);
+  }
+  // Ribbon-shaped wetland clusters vary in density without a regular planting grid.
+  for(let i=0;i<132000;i++){
+    const u=random()*2200-1080,v=random()*720-176;
+    if(clear(u,v)||Math.abs(u+190-(v-182)*.055)<9&&v>30&&v<495)continue;
+    const [x,z]=world(u,v),id=kind(x,z);
+    if(water(x,z))continue;
+    if(id===land.bank){
+      const h=objects[10]+random()-.5;
+      if(random()<.25+.12*Math.sin(x*.11+z*.12))put(bushes,x,z,h*(1.4+random()*1.2),h*(1.8+random()*2.2),0x516230);
+      else put(reeds,x,z,h,3+random()*5,random()<.55?0x978443:0x828044);
+    }else if(id===land.scrub){
+      put(bushes,x,z,.84+random()*.52,1.6+random()*2.8,0x667234);
+    }
+  }
+  for(let i=0;i<33000;i++){
+    const u=random()*422-155,v=-16-random()*147;
+    const [x,z]=world(u,v),id=kind(x,z);
+    if(id===land.reed||id===land.lowReed)put(reeds,x,z,(id===land.reed?2:1)*(.84+.34*random()),1.8+random()*2.4,random()<.4?0xb79c59:0x978646);
+  }
+  for(let i=0;i<11700;i++){
+    const u=random()*366-194,v=(10.46+random()**2*6.9)*(random()<.5?1:-1);
+    if(Math.abs(u+192)<7)continue;
+    const [x,z]=world(u,v);
+    if(water(x,z)||kind(x,z)>=land.gravel)continue;
+    put(grass,x,z,.16+random()**2*.58,.48+random()*.86,random()<.51?0xaf9b58:0x848135);
+  }
+  const trees=plants(true,true),blades=plants(false);
+  for(const [items,[geo,material],name] of [[wood,trees,'Forest canopy'],[bushes,trees,'Shrub cover'],[grass,blades,'Short verge'],[reeds,blades,'Marsh reeds']]){
+    // Split by location so the pilot frustum and small shadow camera discard whole stands.
+    const cells=new Map();
+    for(const item of items){
+      const key=Math.floor(item[0]/320)+':'+Math.floor(item[2]/320);
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push(item);
+    }
+    for(const part of cells.values()){
+      const mesh=new THREE.InstancedMesh(geo,material,part.length),boxes=[];
+      part.forEach(([x,y,z,w,h,col],i)=>{
+        matrix.position.set(x,y,z);matrix.scale.set(w,h,w);
+        matrix.rotation.set(.23*(random()-.5),random()*Math.PI,.26*(random()-.5));
+        matrix.updateMatrix();mesh.setMatrixAt(i,matrix.matrix);
+        mesh.setColorAt(i,tint.setHex(col).multiplyScalar(.7+random()*.6));
+        if(items===wood||items===bushes)boxes.push([x,z,w*.49,w*.49,y+h*.89]);
+      });
+      mesh.userData.collisionBoxes=boxes;mesh.name=name;
+      mesh.receiveShadow=true;mesh.castShadow=items===wood||items===bushes;
+      root.add(mesh);
+    }
+  }
+}
+
+export async function surveyField(scene){
+  const response=await fetch(new URL('../../assets/terrain/sagot-glo30.bin',import.meta.url));
+  if(!response.ok)throw Error('GLO-30 '+response.status);
+  const grid=new DataView(await response.arrayBuffer());
+  if(grid.byteLength!==321*321*2)throw Error('Invalid GLO-30 tile');
+  const root=new THREE.Group();
+  root.name='Sagot • 39 / survey review';
+  const terrain=surfaceMesh(root,grid);
+  crossing(root);
+  const buildings=village(root,terrain);
+  populate(root,terrain,buildings);
+  scene.add(root);
+  const calibration={originX:1317,originY:1335,metresPerDisplayPixel:1/1.433};
+  const zoneData=zones.slice(1).map(([x,z,label],i)=>({id:i+1,x,z,label,source:'review map'}));
+  return {root,grid,controls,zones,calibration,zoneData};
+}

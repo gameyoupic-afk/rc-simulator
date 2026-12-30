@@ -11,7 +11,7 @@ export function updateSagotVegetationWind(seconds,wind={}) {
 
 // Seeded cutouts with a shaded crown, twig gaps, tapering leaves and seed heads.
 // The same deterministic texture works in WebGL and in headless geometry checks.
-function mask(tree) {
+function mask(tree,dense) {
   const n=256, data=new Uint8Array(n*n*4), rand=rng(tree ? 339 : 558);
   // Keep colour at transparent texels to avoid dark outlines on filtered leaves.
   for(let i=0;i<data.length;i+=4) {
@@ -29,7 +29,30 @@ function mask(tree) {
         data[o+3]=255;
       }
   }
-  if(tree) {
+  if(tree&&dense){
+    // Branched crown with irregular clumps. Keep fine gaps on the sunlit rim.
+    for(let i=0;i<166;i++)dab(128+3*Math.sin(i*.04),i,4.1-i*.021,123,true);
+    const clumps=[];
+    for(let i=0;i<84;i++){
+      const angle=rand()*Math.PI*2,r=Math.sqrt(rand());
+      const x=128+Math.cos(angle)*r*(78+rand()*20);
+      const y=143+Math.sin(angle)*r*85;
+      const size=13+rand()*17;
+      const branch=32+rand()*32;
+      for(let k=0;k<92;k++){
+        const t=k/92;
+        dab(128+(x-128)*t,branch+(y-branch)*t*t,1.9-1.6*t,93,true);
+      }
+      clumps.push([x,y,size,.44+rand()*.4+y*.001]);
+    }
+    for(const [x,y,r,v] of clumps){
+      for(let i=0;i<75;i++){
+        const t=rand()*Math.PI*2,l=Math.sqrt(rand()),px=x+Math.cos(t)*r*l,py=y+Math.sin(t)*r*l*.79;
+        const shade=(102+51*l+85*Math.sin(t)*l+rand()*51)*v;
+        for(let k=0;k<11;k++)dab(px+rand()*11-5,py+rand()*9-5,.62+rand()*2,shade*(.81+.43*rand()));
+      }
+    }
+  }else if(tree) {
     for(let i=0;i<150;i++) dab(128,i,4.8-i*0.024,130,true);
     for(let k=0;k<91;k++) {
       const a=rand()*Math.PI*2, r=Math.sqrt(rand());
@@ -61,9 +84,9 @@ function mask(tree) {
   return texture;
 }
 
-function plants(tree) {
+export function plants(tree,dense=false) {
   const m=new THREE.MeshLambertMaterial({
-    name:tree?'canopy':'reeds',map:mask(tree),side:THREE.DoubleSide,
+    name:tree?'canopy':'reeds',map:mask(tree,dense),side:THREE.DoubleSide,
     alphaTest:tree ? 0.42 : 0.31, forceSinglePass:true
   });
   m.onBeforeCompile=shader=>{
@@ -95,6 +118,17 @@ function plants(tree) {
     pos.push(-x,0,-z,x,0,z,x,1,z,-x,1,-z);
     uv.push(0,0,1,0,1,1,0,1);
     idx.push(j,j+1,j+2,j,j+2,j+3);
+  }
+  if(dense){
+    // Inclined crown layers retain coverage as the camera passes overhead.
+    for(const [rise,size,tilt] of [[.62,.90,.16],[.79,.68,-.14]]){
+      const j=pos.length/3;
+      for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        pos.push(a*size*.5,rise+a*tilt,b*size*.5);
+        uv.push(.5+a*.5,.55+b*.45);
+      }
+      idx.push(j,j+2,j+1,j,j+3,j+2);
+    }
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
