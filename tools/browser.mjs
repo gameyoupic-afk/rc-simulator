@@ -38,6 +38,16 @@ try {
       local(mast.x,mast.z)[1]<0&&document.querySelector('#heading').textContent==='047';
   }));
   await checkLineup();
+  await page.evaluate(async()=>{
+    const {aircraft}=window.sagotAirfield;
+    const {PerspectiveCamera}=await import('three');
+    const cam=new PerspectiveCamera();
+    for(const distance of [45,65,150,350,800,50]){
+      cam.position.copy(aircraft.position);cam.position.z+=distance;
+      cam.updateMatrixWorld();aircraft.update(cam);
+      if(aircraft.getCurrentLevel()!==0)throw Error('ANGEL changed geometry at '+distance+' m');
+    }
+  });
   await shot('');
   console.log(await page.evaluate(()=>{
     const gl=document.querySelector('canvas').getContext('webgl2');

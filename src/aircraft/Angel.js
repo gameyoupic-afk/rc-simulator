@@ -2,7 +2,7 @@ import { aircraftRegistry, defaultAircraftId } from '../config/aircraft.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Long-shot silhouette, with the registration and colors of the supplied scan.
+// Loading and network-error fallback only. Never swap out a loaded scan.
 function silhouette() {
   const group=new THREE.Group();
   const paint=new THREE.MeshStandardMaterial({color:0xf1efe8});
@@ -134,10 +134,10 @@ function propDisc(){
 
 export function createAngel(){
   const lod=new THREE.LOD();
-  const proxy=silhouette(),near=new THREE.Group();
+  const near=new THREE.Group();
   lod.addLevel(near,0);
-  lod.addLevel(proxy,55,.15);
-  near.add(proxy.clone());
+  // Breakup reads level zero. One aircraft stays affordable even at full pilot zoom.
+  near.add(silhouette());
   const blur=propDisc();
   blur.position.copy(hub);
   blur.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),shaft);
