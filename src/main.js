@@ -259,7 +259,9 @@ function frame(ms){
   if(!deck.home)hud.showWind(wind);
   const lens=deck.home?showroom.frame(flight.position):camera;
   const free=!deck.home&&views.mode===4;
-  landscape.shadowRadius=deck.home?9:free?460:views.mode===1?24:10;
+  const nearGround=1-THREE.MathUtils.smoothstep(flight.position.y,1,12);
+  const orbitSpan=free?THREE.MathUtils.clamp(lens.position.distanceTo(views.orbit.target)*.85,18,460):0;
+  landscape.shadowRadius=deck.home?9:free?orbitSpan:views.mode===1?24:10+12*nearGround;
   landscape.update(lens,free?views.orbit.target:flight.position,wind,hud.panel.open?0:dt,cloud,visibility);
   audio.update(flight,wind,clock.getUTCHours(),hud.panel.open||document.hidden);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;

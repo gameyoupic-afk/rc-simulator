@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createHeightmapTerrain } from '../airfields/HeightmapTerrain.js';
 import { rng } from '../airfields/SagotRiLayout.js';
+import {rootShade,dryThatch,vergeFloor} from './VergeFloor.js';
 
 // Tileable noise shared by the sky, fields and water. Mips filter distant ripples.
 function noiseMap() {
@@ -142,6 +143,7 @@ const landscape = `
     vec3 earth=mix(vec3(.073,.079,.027),vec3(.18,.133,.074),dusty);
     diffuseColor.rgb=mix(diffuseColor.rgb,earth*(.41+.85*mid.b+.36*detail.b),
       max(dusty,strip*(.16+.42*patches)));
+    ${vergeFloor}
   #endif
   #ifdef CULTIVATED
     vec2 row=vec2(dot(q,vec2(.73135,-.682)),dot(q,vec2(.682,.73135)));
@@ -189,10 +191,16 @@ const ripple = `
 export class Landscape {
   constructor(scene,root,renderer,sun) {
     this.verge=root.children.filter(m=>m.userData.fineVerge);
+    this.windCasters=[];
+    root.traverse(m=>{if(m.userData.windShadow)this.windCasters.push(m);});
     this.sun=sun;
     this.scene=scene;
     this.renderer=renderer;
     this.shared={groundShade:{value:groundOcclusion(root)},grain:{value:noiseMap()},drift:{value:new THREE.Vector2()},cover:{value:0}};
+    if(root.userData.sampleTerrain){
+      this.shared.rootShade={value:rootShade(root)};
+      this.shared.thatch={value:dryThatch()};
+    }
     const sky=this.sky=new Sky();
     sky.scale.setScalar(10000);
     sky.renderOrder=999;
@@ -222,7 +230,7 @@ export class Landscape {
         shader.vertexShader='varying vec3 vField;\n'+shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\nvField=(modelMatrix*vec4(position,1.)).xyz;');
         const key=water?'#include <normal_fragment_maps>':'#include <color_fragment>';
-        shader.fragmentShader='uniform sampler2D grain; uniform sampler2D groundShade; uniform vec2 drift; varying vec3 vField;\n'+
+        shader.fragmentShader='uniform sampler2D grain; uniform sampler2D groundShade; uniform sampler2D rootShade; uniform sampler2D thatch; uniform vec2 drift; varying vec3 vField;\n'+
           shader.fragmentShader.replace(key,key+(water?ripple:landscape));
       };
     });
@@ -239,7 +247,7 @@ export class Landscape {
     const {sun,sky,scene}=this;
     for(const m of this.verge){
       const distance=m.boundingSphere.distanceToPoint(camera.position);
-      m.visible=m.userData.enabled&&distance<65;
+      m.visible=m.userData.enabled&&distance<(m.userData.detailRange??65);
     }
     const sunDirection=this.direction.copy(sun.position).normalize();
     sky.material.uniforms.sunPosition.value.copy(sunDirection).multiplyScalar(400000);
@@ -254,6 +262,12 @@ export class Landscape {
     scene.fog.density=1.65/visibility;
     sun.intensity*=1.4-Math.max(0,cloud);
     const span=this.shadowRadius??32;
+    // Avoid rasterising subpixel blades into the overview's kilometre-wide map.
+    const fine=sun.castShadow&&span<=32&&sunDirection.y>.015;
+    if(fine!==this.fine){
+      for(const mesh of this.windCasters)mesh.castShadow=fine;
+      this.fine=fine;
+    }
     const sc=sun.shadow.camera;
     if(sc.right!==span) {
       Object.assign(sc,{left:-span,right:span,bottom:-span,top:span,near:Math.max(20,700-span*1.45),far:700+span*1.45});

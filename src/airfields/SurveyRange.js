@@ -4,6 +4,7 @@ import {world,local,rng} from './SagotRiLayout.js';
 import {land,standDensity} from './SurveyAtlas.js';
 import {SAGOT_AIRFIELD} from './SagotRiAirfield.js';
 import {reedGeometry,reedSurface,replaceCard} from './SurveyReeds.js';
+import {shadePlant} from './PlantLighting.js';
 
 // Use the surveyed roots and bank clusters, then fill the patchy dry margins.
 // The original photo sector is already populated by addReeds. Each entry here
@@ -124,7 +125,7 @@ export function addReedRange(root,terrain,reeds){
     for(const [level,mesh] of meshes.entries()){
       mesh.instanceMatrix=base.instanceMatrix;mesh.instanceColor=base.instanceColor;
       mesh.position.copy(lod.position).negate();
-      mesh.name='Wetland stems';mesh.receiveShadow=true;
+      mesh.name='Wetland stems';shadePlant(mesh);
       mesh.computeBoundingSphere();mesh.boundingSphere.radius+=1.5;
       lod.addLevel(mesh,[0,82,235][level],level?.13:0);
     }

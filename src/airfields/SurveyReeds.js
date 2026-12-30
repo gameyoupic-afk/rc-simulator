@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {world,local,rng} from './SagotRiLayout.js';
 import {SAGOT_AIRFIELD} from './SagotRiAirfield.js';
-import {vegetationUniforms} from './SagotRiVegetation.js';
+import {plantSurface,shadePlant} from './PlantLighting.js';
 import {land,standDensity} from './SurveyAtlas.js';
 
 // The reviewed ground-level camera. Distances are in local runway metres.
@@ -21,7 +21,7 @@ const {sin,cos,pow}=Math;
 // hollow-looking triangular stalks, bowed lanceolate leaves and branching panicles.
 // No opacity masks. Heights, colours and species mixture are visual estimates.
 export function reedGeometry(type,seed){
-  const rand=rng(seed),pos=[],color=[],silk=[],index=[];
+  const rand=rng(seed),awns=rng(seed+7231),pos=[],color=[],silk=[],index=[];
   const bloom=type==='plume',short=type==='sedge',far=type==='marsh';
   const vertex=(x,y,z,c,f=0)=>{
     pos.push(x,y,z);
@@ -55,18 +55,18 @@ export function reedGeometry(type,seed){
     for(let l=0;l<leaves;l++){
       const b=a+3.01*l+rand()*.67,dx=cos(b),dz=sin(b);
       const t0=leaves===1?0:.06+.68*l/leaves;
-      const w=(short ? .03:far ? .019:.018)*(.63+.66*rand());
+      const w=(short ? .016:far ? .016:.014)*(.63+.66*rand());
       const out=(short ? .47:far ? .19:.29)*(.6+rand());
       const rise=leaves===1?h:(.19+.19*rand())*(1.-.54*t0);
       const fall=(short ? .24:far ? .07:.19)*rand();
-      const base=silk.length,steps=far?2:short?3:4;
+      const base=silk.length,steps=far?2:short?5:6;
       for(let k=0;k<=steps;k++){
         const t=k/steps,s=out*pow(t,1.65),y=h*t0+rise*(1.65*t-.65*t*t)-fall*t*t*t;
         const u=X(t0)+dx*s,v=Z(t0)+dz*s;
         const radius=w*(1-t)*(.69+1.47*t);
         const c=light*(.13+.94*Math.min(1,y*1.36)+.28*t);
         if(k===steps){vertex(u,y,v,c);break;}
-        const twist=b+.8*t;
+        const twist=b+(.68+1.16*sin(a*3.7))*t;
         const ex=sin(twist)*radius,ez=cos(twist)*radius;
         vertex(u-ex,y-radius*.23,v+ez,c*.83);
         vertex(u+ex,y+radius*.23,v-ez,c*1.1);
@@ -78,7 +78,8 @@ export function reedGeometry(type,seed){
     if(!bloom)continue;
     // Seed sprays attach directly to a continuous curved axis.
     const angle=a+.3,dx=cos(angle),dz=sin(angle);
-    const head=t=>[X(1)+dx*(.052*t+.061*t*t),h+.27*t-.069*t*t,Z(1)+dz*(.052*t+.061*t*t)];
+    const sweep=.032+.1*awns(),rise=.21+.10*awns();
+    const head=t=>[X(1)+dx*(.052*t+sweep*t*t),h+rise*t-.069*t*t,Z(1)+dz*(.052*t+sweep*t*t)];
     const spine=silk.length;
     for(let k=0;k<=17;k++){
       const [sx,sy,sz]=head(k/17),w=.0055-.003*k/17;
@@ -96,6 +97,16 @@ export function reedGeometry(type,seed){
       vertex((sx+ex)/2+cos(b)*spread*.6+w*sin(b),sy+.027,(sz+ez)/2+sin(b)*spread*.6-w*cos(b),lum,.94);
       vertex(ex+cos(b)*spread,ey,ez+sin(b)*spread,lum*1.3,1);
       index.push(i,i+1,i+2,i+2,i+1,i+3);
+      // Fine awns diverge from the main seed axis with a pale translucent tip.
+      for(let j=0;j<3;j++){
+        const q=b+(awns()-.5)*1.9,r=spread*(.71+.83*awns());
+        const tx=ex+cos(q)*r,tz=ez+sin(q)*r,ty=ey+.019*awns();
+        const c=lum*(.86+.49*awns()),radius=.0014+.0026*awns();
+        const m=vertex(sx,sy,sz,c*.53,.81);
+        vertex((sx+tx)*.5+sin(q)*radius,(sy+ty)*.5,(sz+tz)*.5-cos(q)*radius,c,.94);
+        vertex(tx,ty,tz,c*1.45,1);
+        index.push(m,m+1,m+2);
+      }
     }
   }
   const g=new THREE.BufferGeometry();
@@ -107,40 +118,7 @@ export function reedGeometry(type,seed){
   return g;
 }
 
-export function reedSurface(){
-  const mat=new THREE.MeshLambertMaterial({name:'Sagot reed fringe',vertexColors:true,side:THREE.DoubleSide});
-  mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,vegetationUniforms);
-    shader.vertexShader=`
-      uniform float vegetationTime;
-      uniform vec2 vegetationWind;
-      attribute float silk;
-    `+shader.vertexShader.replace('#include <color_vertex>',`
-      #include <color_vertex>
-      vColor.rgb=mix(vColor.rgb,vec3(.61,.49,.32)*color.r,silk);
-      // The leaf canopy occludes light in the lower part of each colony.
-      vColor.rgb*=.64+.40*smoothstep(.04,.68,position.y);
-    `).replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      vec2 root=instanceMatrix[3].xz;
-      vec2 flow=vegetationWind;
-      float phase=dot(root,flow/max(.01,length(flow)));
-      float pulse=.93+.36*sin(vegetationTime*2.6-phase*.81)
-                     +.14*sin(vegetationTime*5.1+dot(root,vec2(1.6,.86))+position.x*3.);
-      float h=length(instanceMatrix[1].xyz);
-      float flex=position.y*position.y*h*pulse;
-      vec2 axis=instanceMatrix[0].xz, sideAxis=instanceMatrix[2].xz;
-      transformed.xz+=flex*vec2(dot(flow,axis)/dot(axis,axis),dot(flow,sideAxis)/dot(sideAxis,sideAxis));
-      transformed.y-=.46*position.y*dot(flow,flow)*flex/h;
-    `);
-    // Average the slender leaf normals towards the sky for diffuse transmission.
-    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
-      #include <normal_fragment_begin>
-      normal=normalize(normal*.32+mat3(viewMatrix)*vec3(0.,1.,0.));
-    `);
-  };
-  return mat;
-}
+export function reedSurface(){return plantSurface(true);}
 
 export function addReeds(root,terrain){
   const rand=rng(38641),pose=new THREE.Object3D(),mat=reedSurface();
@@ -199,7 +177,7 @@ export function addReeds(root,terrain){
       pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
       mesh.setColorAt(i,new THREE.Color(color).multiplyScalar(b));
     });
-    mesh.receiveShadow=true;
+    shadePlant(mesh);
     mesh.computeBoundingSphere();mesh.boundingSphere.radius+=1.2;
     root.add(mesh);
     stats.groups[type]=rows.length;
