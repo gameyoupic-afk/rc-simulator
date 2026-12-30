@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {makeAtlas,waterLevels,extent,land} from './SurveyAtlas.js';
 import {makeHeights} from './SurveyHeights.js';
+import {reliefBed,appendReaches} from './SurveyRiver.js';
 import {datum} from './SurveyData.js';
 import {local} from './SagotRiLayout.js';
 
@@ -34,8 +35,9 @@ export function surfaceMesh(root,grid){
     if(Math.abs(x)===extent||Math.abs(z)===extent){
       const blend=(a,b,c)=>a+(b-a)*c;
       const sx=Math.floor(x/60)*60,sz=Math.floor(z/60)*60;
-      h=blend(blend(raw(sx,sz),raw(sx+60,sz),(x-sx)/60),
-        blend(raw(sx,sz+60),raw(sx+60,sz+60),(x-sx)/60),(z-sz)/60)-datum;
+      const rim=(a,b)=>reliefBed(a,b,raw(a,b)-datum);
+      h=blend(blend(rim(sx,sz),rim(sx+60,sz),(x-sx)/60),
+        blend(rim(sx,sz+60),rim(sx+60,sz+60),(x-sx)/60),(z-sz)/60);
     }
     heights[k]=h;
   }
@@ -77,6 +79,7 @@ export function surfaceMesh(root,grid){
     tile.name='Survey terrain';tile.receiveShadow=true;
     root.add(tile);
   }
+  appendReaches(verts,uv,faces);
   const waterGeo=geo(verts,uv,faces);
   waterGeo.computeVertexNormals();
   const river=new THREE.Mesh(waterGeo,waterMat);

@@ -173,6 +173,25 @@ export function makeAtlas(){
   for(let k=0;k<labels.length;k++){
     if(labels[k]===129||labels[k]===land.bank)labels[k]=raw[4*k+1]>127?129:land.bank;
   }
+  // Encode shallow margins in unused blue values below the reed codes.
+  // Preserve the exact wet/dry and height channels consumed by physics.
+  // Two chamfer sweeps give a continuous distance along curved shorelines.
+  // Work in the spare blue bytes, keeping the other water/plant codes intact.
+  const open=k=>labels[k]===129||labels[k]===131;
+  const dist=k=>open(k)?raw[4*k+2]:0;
+  for(let k=0;k<labels.length;k++)if(open(k))raw[4*k+2]=100;
+  for(const dir of [1,-1]){
+    const row=dir*n;
+    for(let j=1;j<n-1;j++){
+      let k=dir>0?j*n+1:(n-j)*n-2;
+      for(let i=1;i<n-1;i++,k+=dir){
+        if(!open(k))continue;
+        raw[4*k+2]=Math.min(dist(k),dist(k-dir)+7,dist(k-row)+7,
+          dist(k-row-dir)+10,dist(k-row+dir)+10);
+      }
+    }
+  }
+  for(let k=0;k<labels.length;k++)if(open(k))raw[4*k+2]=100-dist(k);
   mask.putImageData(pixels,0,0);
   const at=(x,z)=>((Math.max(0,Math.min(n-1,Math.floor(z*scale+n/2))))*n+Math.max(0,Math.min(n-1,Math.floor(x*scale+n/2))));
   const wet=(x,z)=>{

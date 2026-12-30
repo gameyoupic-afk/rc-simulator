@@ -32,10 +32,33 @@ function populate(root,terrain,buildings){
     if(water(x,z))continue;
     if(id===land.bank){
       const h=objects[10]+random()-.5;
-      if(random()<.25+.12*Math.sin(x*.11+z*.12))put(bushes,x,z,h*(1.4+random()*1.2),h*(1.8+random()*2.2),0x516230);
-      else put(reeds,x,z,h,3+random()*5,random()<.55?0x978443:0x828044);
+      const clump=standDensity(x*.56,z*.56);
+      const chance=random(),width=random(),tone=random();
+      if(chance<.04+.41*clump*clump)put(bushes,x,z,h,h*(1.25+width),tone<.6?0x758139:0x61743c);
+      else put(reeds,x,z,h,2.7+width*3.3,clump>.66?0x909344:tone<.55?0xb09053:0x968652);
     }else if(id===land.scrub){
       put(bushes,x,z,.84+random()*.52,1.6+random()*2.8,0x667234);
+    }
+  }
+  // Trace the open edges, planting broken lines of reeds in the shallows.
+  const bank=rng(2241);
+  for(let i=0;i<132000;i++){
+    const u=bank()*2300-1150,v=bank()*565-28;
+    if(clear(u,v)||Math.abs(u+190-(v-182)*.055)<10&&v>30&&v<495)continue;
+    const [x,z]=world(u,v),w=water(x,z);
+    if((w!==1&&w!==3)||kind(x,z)<128)continue;
+    const near=w===1?land.bank:land.scrub;
+    const d=1.5+bank()*3.7;
+    if(kind(x-d,z)!==near&&kind(x+d,z)!==near&&kind(x,z-d)!==near&&kind(x,z+d)!==near)continue;
+    const density=standDensity(x,z);
+    if(bank()>density+.13)continue;
+    const h=(w===1?1.48:.54)+bank()*.94;
+    put(reeds,x,z,h,h*(.83+bank()*.62),density>.65?0x78813b:0xad9052);
+    // Grow small colonies around the same roots instead of isolated wide cards.
+    for(let j=0;j<4;j++){
+      const a=x+bank()*3-1.5,b=z+bank()*3-1.5;
+      if(water(a,b)!==w||kind(a,b)<128)continue;
+      put(reeds,a,b,h*(.71+.35*bank()),h*(.74+.56*bank()),bank()<.6?0x82904d:0xab935b);
     }
   }
   for(let i=0;i<56000;i++){

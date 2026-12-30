@@ -1,3 +1,4 @@
+import {reliefBed} from '../airfields/SurveyRiver.js';
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createHeightmapTerrain } from '../airfields/HeightmapTerrain.js';
@@ -57,26 +58,22 @@ export async function addRelief(scene,ground,surveyGrid) {
   material.onBeforeCompile=ground.onBeforeCompile;
   material.customProgramCacheKey=ground.customProgramCacheKey;
   const sample=(x,z)=>grid.getInt16(((middle+z)*size+middle+x)*2,true)/10;
+  const reliefSample=(x,z)=>surveyGrid?reference+reliefBed(x*30,z*30,sample(x,z)-reference):sample(x,z);
   for(const stride of (surveyGrid?[2,4]:[1,2,4])){
     const values=[],colors=[],spacing=stride*30;
     for(let j=-40;j<=40;j++)for(let i=-40;i<=40;i++){
       const x=i*stride,z=j*stride;
       const distance=Math.hypot(x,z)*30;
       const hole=stride===1?distance<745:Math.max(Math.abs(i),Math.abs(j))<20;
-      let h=sample(x,z);
+      let h=reliefSample(x,z);
       if(stride<4){
-        if(Math.abs(i)===40 && j%2)h=(sample(x,z-stride)+sample(x,z+stride))/2;
-        if(Math.abs(j)===40 && i%2)h=(sample(x-stride,z)+sample(x+stride,z))/2;
+        if(Math.abs(i)===40 && j%2)h=(reliefSample(x,z-stride)+reliefSample(x,z+stride))/2;
+        if(Math.abs(j)===40 && i%2)h=(reliefSample(x-stride,z)+reliefSample(x+stride,z))/2;
       }
       const mix=THREE.MathUtils.smoothstep(distance,820,1100);
       values.push(hole?null:THREE.MathUtils.lerp(-.27,h-reference,mix));
       color.setHex(h<.1?0x526e72:0x7d844b).lerp(wood,THREE.MathUtils.smoothstep(h,4,29)).lerp(ground.color,1-mix);
-      if(surveyGrid){
-        // Continue the river as distant colour on the existing coarse DSM only.
-        const a=x*30,b=z*30;
-        const edge=a>0?b+444+(a-1200)*.54:a+734+(b-1200)*.84;
-        if((a>=1200||b>=1200)&&Math.abs(edge)<(a>0?109:115)&&h<6)color.setHex(0x566e5b);
-      }
+      if(surveyGrid&&h<1.3)color.setHex(0x56603c);
       colors.push(color.r,color.g,color.b);
     }
     const mesh=createHeightmapTerrain(relief,{
@@ -161,10 +158,18 @@ const ripple = `
   float fresnel=pow(1.-clamp(dot(normalize(cameraPosition-vField),worldNormal),0.,1.),4.);
   #ifdef SURVEY_CHANNEL
     vec3 river=mix(vec3(.065,.101,.049),vec3(.135,.186,.11),texture2D(grain,vField.xz/8500.).g);
-    diffuseColor.rgb=mix(river,vec3(.31,.43,.54),fresnel);
+    float swell=texture2D(grain,vField.xz/1900.+drift*.00014).r;
+    river*=.87+.23*swell;
+    diffuseColor.rgb=mix(river,vec3(.29,.40,.49),fresnel);
     // Dense reed beds still cover the water when individual blades become
     // subpixel. Match the openings and height classes in SurveyField.
     vec2 label=texture2D(alphaMap,vAlphaMapUv).rb*255.;
+    if(label.g<=105.){
+      float edge=smoothstep(4.,96.,label.g+(swell-.5)*17.);
+      vec3 shallows=mix(vec3(.055,.077,.027),vec3(.108,.096,.052),swell);
+      diffuseColor.rgb=mix(diffuseColor.rgb,shallows,edge*(.85-.21*fresnel));
+      roughnessFactor+=edge*.21;
+    }
     if(abs(label.r-96.)<2. && label.g>110.){
       float low=step(185.,label.g);
       float density=clamp((label.g-120.-70.*low)/60.,0.,1.);
