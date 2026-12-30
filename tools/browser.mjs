@@ -26,6 +26,11 @@ try {
   assert.equal(await page.locator('#stick-mode input:checked').inputValue(),'1');
   assert.equal(await page.locator('#radio [data-mode-label]').textContent(),'MODE 1');
   await page.waitForSelector('#launch');
+  const classic=new URL(url).searchParams.get('terrain')==='classic';
+  assert.equal(await page.locator('#terrain').inputValue(),classic?'classic':'survey');
+  const mapName=await page.locator('#terrain option:checked').textContent();
+  assert.equal((await page.locator('#map-link').textContent()).trim(),mapName+'　›');
+  assert.equal(await page.evaluate(()=>!!window.sagotAirfield.survey),!classic);
   await shot('-home');
   assert.equal(await page.evaluate(()=>window.sagotAirfield.flight.time),0);
   assert(await page.evaluate(()=>[...document.querySelectorAll('[data-pick]')].every(s=>s.offsetWidth>50)));
@@ -44,7 +49,7 @@ try {
       local(mast.x,mast.z)[1]<0&&document.querySelector('#heading').textContent==='047';
   }));
   await checkLineup();
-  if(new URL(url).searchParams.get('terrain')!=='classic'){
+  if(!classic){
     const result=await page.evaluate(async()=>{
       const {survey,surfaceQuery:q,zones}=window.sagotAirfield;
       if(zones.length!==39||document.getElementById('terrain').value!=='survey')throw Error('Wrong survey map');

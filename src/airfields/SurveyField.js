@@ -133,7 +133,7 @@ export async function surveyField(scene){
   const grid=new DataView(await response.arrayBuffer());
   if(grid.byteLength!==321*321*2)throw Error('Invalid GLO-30 tile');
   const root=new THREE.Group();
-  root.name='Sagot • 39 / survey review';
+  root.name='Sagot • 39 / airfield';
   const terrain=surfaceMesh(root,grid);
   crossing(root);
   const buildings=village(root,terrain);

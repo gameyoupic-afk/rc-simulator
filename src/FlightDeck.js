@@ -87,7 +87,7 @@ export class FlightDeck {
       }
       sync();
     }
-    el('map-link').textContent=(el('terrain').value==='survey'?'39개 지점 검토판':'기존 지도')+'　›';
+    el('map-link').setAttribute('aria-controls','terrain');
     const full=el('fullscreen');
     full.hidden=!document.fullscreenEnabled;
     full.onclick=async()=>{

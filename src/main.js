@@ -47,13 +47,16 @@ el('runway-heading').textContent=String(runway.headingDeg).padStart(3,'0')+'°';
 const windControl=new WindControl(runway.headingDeg);
 stage(30,'사곶리 지형 구성 중');
 let survey=null;
-if(new URLSearchParams(location.search).get('terrain')!=='classic'){
+const useClassic=new URLSearchParams(location.search).get('terrain')==='classic';
+if(!useClassic){
   try{
     const {surveyField}=await import('./airfields/SurveyField.js');
     survey=await surveyField(scene);
   }catch(e){console.warn('정밀 지형 로딩 실패',e);}
 }
 el('terrain').value=survey?'survey':'classic';
+const mapLabel=el('terrain').selectedOptions[0].textContent;
+el('map-link').textContent=(!survey&&!useClassic?'정밀 지도 로딩 실패 · ':'')+mapLabel+'　›';
 el('terrain').onchange=()=>{
   const next=new URL(location.href);
   next.searchParams.set('terrain',el('terrain').value);

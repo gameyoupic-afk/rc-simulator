@@ -1,10 +1,10 @@
-# 사곶리 지형 검토판
+# 사곶리 정밀 지도
 
-[검토판 열기](https://gameyoupic-afk.github.io/rc-simulator/?terrain=survey) · [기존 지도](https://gameyoupic-afk.github.io/rc-simulator/?terrain=classic)
+[기본 지도 열기](https://gameyoupic-afk.github.io/rc-simulator/) · [기존 지도](https://gameyoupic-afk.github.io/rc-simulator/?terrain=classic)
 
 ## 높이 산정
 
-기준 자료는 사용자가 제공한 구역 번호 지도 전체 2, 현장 설명, H01~H32 답변과 저장소의 Copernicus GLO-30이다. 원본 위성사진을 배포하지 않는다. 검토판의 좌표는 200 m 격자를 기준으로 읽었다. 활주로 중앙 H00을 상대 높이 0 m로 두고 게임에서는 포장면 Y = 0.135 m에 맞춘다. 지면 높이와 식생 높이를 구분한다.
+기준 자료는 사용자가 제공한 구역 번호 지도 전체 2, 현장 설명, H01~H32 답변과 저장소의 Copernicus GLO-30이다. 원본 위성사진을 배포하지 않는다. 정밀 지도의 좌표는 200 m 격자를 기준으로 읽었다. 활주로 중앙 H00을 상대 높이 0 m로 두고 게임에서는 포장면 Y = 0.135 m에 맞춘다. 지면 높이와 식생 높이를 구분한다.
 
 - 17번은 숲 전체이고 39번 삼각점은 해발 96.4 m다. H08의 상대 높이는 약 +93 m, 지도상 위치는 X −630 m, 북쪽 325 m로 오차 약 ±20 m다. 이를 통해 H00의 정밀 해발고도를 확정할 수 없다.
 - 30 m DSM은 수목·건물을 포함한다. 산림 수관 편향을 추정해 줄이고, 각 높이 기준점과의 차이를 주변에 부드럽게 반영했다. 주택 단지 위쪽 끝은 해발 약 20 m라는 설명을 바탕으로 위치를 임시 배치했다.
