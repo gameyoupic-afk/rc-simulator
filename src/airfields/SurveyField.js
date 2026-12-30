@@ -37,10 +37,14 @@ function populate(root,terrain,buildings){
       put(bushes,x,z,.84+random()*.52,1.6+random()*2.8,0x667234);
     }
   }
-  for(let i=0;i<33000;i++){
+  for(let i=0;i<56000;i++){
     const u=random()*422-155,v=-16-random()*147;
     const [x,z]=world(u,v),id=kind(x,z);
-    if(id===land.reed||id===land.lowReed)put(reeds,x,z,(id===land.reed?2:1)*(.84+.34*random()),1.8+random()*2.4,random()<.4?0xb79c59:0x978646);
+    if(id!==land.reed&&id!==land.lowReed)continue;
+    const stand=Math.sin(.23*u+.046*v)+Math.cos(.31*v)+.55*Math.sin(.44*(u-v));
+    if(stand< -1.45||random()>.72+.17*stand)continue;
+    const h=(id===land.reed?2:1)*(.88+.22*random()+.06*stand);
+    put(reeds,x,z,h,1.9+random()*2.2,stand<-.55?0x808445:random()<.48?0xb49555:0xa18e45);
   }
   for(let i=0;i<11700;i++){
     const u=random()*366-194,v=(10.46+random()**2*6.9)*(random()<.5?1:-1);

@@ -59,7 +59,7 @@ try {
         const s=id<=2||id===9||id===10?q.sample(x,z):
           id===5?q.sample(x,z,4):terrain(x,z);
         if(!Number.isFinite(s.height)||Math.abs(s.height-.135-h)>.16)mismatch.push([id,h,s.height]);
-        if([3,6,14,15,16,17,18,19,34].includes(id)&&s.surface!=='water')mismatch.push([id,s.surface]);
+        if([3,6,11,12,13,14,15,16,17,18,19,34].includes(id)&&s.surface!=='water')mismatch.push([id,s.surface]);
       });
       for(let u=-170;u<=170;u+=2)for(const v of [-6.95,0,6.95]){
         if(q.sample(...world(u,v)).surface!=='runway')mismatch.push([u,v]);

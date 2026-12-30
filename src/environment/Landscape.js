@@ -153,6 +153,20 @@ const ripple = `
   #ifdef SURVEY_CHANNEL
     vec3 river=mix(vec3(.065,.101,.049),vec3(.135,.186,.11),texture2D(grain,vField.xz/8500.).g);
     diffuseColor.rgb=mix(river,vec3(.31,.43,.54),fresnel);
+    // Dense reed beds still cover the water when individual blades become
+    // subpixel. Match the openings and height classes in SurveyField.
+    vec2 label=texture2D(alphaMap,vAlphaMapUv).rb*255.;
+    if(abs(label.r-96.)<2. && label.g>25.){
+      vec2 p=mat2(.73135,.682,-.682,.73135)*vField.xz;
+      float stand=sin(.23*p.x+.046*p.y)+cos(.31*p.y)+.55*sin(.44*(p.x-p.y));
+      float detail=texture2D(grain,vField.xz/552.).r;
+      float cover=smoothstep(-1.7,-.16,stand+.8*detail);
+      vec3 tips=mix(vec3(.33,.24,.078),vec3(.17,.182,.054),step(35.,label.g));
+      tips*=.58+.56*detail+.14*stand;
+      float blend=cover*smoothstep(25.,115.,distance(cameraPosition,vField));
+      diffuseColor.rgb=mix(diffuseColor.rgb,tips,blend);
+      roughnessFactor=mix(roughnessFactor,.96,blend);
+    }
   #else
     diffuseColor.rgb=mix(vec3(.043,.125,.112),vec3(.34,.50,.64),fresnel);
   #endif
@@ -213,7 +227,7 @@ export class Landscape {
     sky.position.copy(camera.position);
     this.shared.cover.value=cloud;
     const dir=wind.directionDeg*Math.PI/180;
-    const distance=dt*wind.speedMps;
+    const distance=dt*Math.max(0,wind.speedMps+wind.gustMps);
     this.shared.drift.value.x+=distance*Math.sin(dir);
     this.shared.drift.value.y-=distance*Math.cos(dir);
     const daylight=THREE.MathUtils.smoothstep(sunDirection.y,-.12,.14);
