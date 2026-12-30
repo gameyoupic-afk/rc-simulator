@@ -156,13 +156,13 @@ const ripple = `
     // Dense reed beds still cover the water when individual blades become
     // subpixel. Match the openings and height classes in SurveyField.
     vec2 label=texture2D(alphaMap,vAlphaMapUv).rb*255.;
-    if(abs(label.r-96.)<2. && label.g>25.){
-      vec2 p=mat2(.73135,.682,-.682,.73135)*vField.xz;
-      float stand=sin(.23*p.x+.046*p.y)+cos(.31*p.y)+.55*sin(.44*(p.x-p.y));
-      float detail=texture2D(grain,vField.xz/552.).r;
-      float cover=smoothstep(-1.7,-.16,stand+.8*detail);
-      vec3 tips=mix(vec3(.33,.24,.078),vec3(.17,.182,.054),step(35.,label.g));
-      tips*=.58+.56*detail+.14*stand;
+    if(abs(label.r-96.)<2. && label.g>110.){
+      float low=step(185.,label.g);
+      float density=clamp((label.g-120.-70.*low)/60.,0.,1.);
+      float detail=texture2D(grain,vField.xz/518.).r;
+      float cover=smoothstep(.12,.66,density);
+      vec3 tips=mix(vec3(.33,.24,.078),vec3(.17,.182,.054),low);
+      tips*=.55+.5*detail+.33*density;
       float blend=cover*smoothstep(25.,115.,distance(cameraPosition,vField));
       diffuseColor.rgb=mix(diffuseColor.rgb,tips,blend);
       roughnessFactor=mix(roughnessFactor,.96,blend);

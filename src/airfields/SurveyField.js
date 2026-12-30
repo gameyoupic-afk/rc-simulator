@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import {surfaceMesh} from './SurveyMesh.js';
 import {village,crossing} from './SurveyStructures.js';
 import {plants} from './SagotRiVegetation.js';
-import {land} from './SurveyAtlas.js';
+import {land,standDensity} from './SurveyAtlas.js';
 import {local,world,rng} from './SagotRiLayout.js';
-import {objects,controls,zones} from './SurveyData.js';
+import {objects,controls,zones,zoneData} from './SurveyData.js';
 
 function populate(root,terrain,buildings){
   const {ground,kind,water}=terrain;
@@ -41,8 +41,9 @@ function populate(root,terrain,buildings){
     const u=random()*422-155,v=-16-random()*147;
     const [x,z]=world(u,v),id=kind(x,z);
     if(id!==land.reed&&id!==land.lowReed)continue;
-    const stand=Math.sin(.23*u+.046*v)+Math.cos(.31*v)+.55*Math.sin(.44*(u-v));
-    if(stand< -1.45||random()>.72+.17*stand)continue;
+    const coverage=standDensity(x,z);
+    if(random()>coverage)continue;
+    const stand=coverage*2-1;
     const h=(id===land.reed?2:1)*(.88+.22*random()+.06*stand);
     put(reeds,x,z,h,1.9+random()*2.2,stand<-.55?0x808445:random()<.48?0xb49555:0xa18e45);
   }
@@ -52,6 +53,29 @@ function populate(root,terrain,buildings){
     const [x,z]=world(u,v);
     if(water(x,z)||kind(x,z)>=land.gravel)continue;
     put(grass,x,z,.16+random()**2*.58,.48+random()*.86,random()<.51?0xaf9b58:0x848135);
+  }
+  // Small growth on the upper scrub, pond island and the triangular grass field.
+  // Use independent scatter so new parcels cannot shift the existing forest.
+  const fill=rng(2876);
+  for(const [x0,z0,sx,sz,count] of [[250,-620,290,310,3800],[455,-320,78,62,520]]){
+    for(let i=0;i<count;i++){
+      const x=x0+sx*(fill()-.5),z=z0+sz*(fill()-.5);
+      if(kind(x,z)!==land.scrub||water(x,z))continue;
+      const h=z0===-620 ? .5+fill():.85+.3*fill();
+      put(bushes,x,z,h,1.6+h*.95,fill()<.5?0x798342:0x627238);
+    }
+  }
+  for(const [x0,z0,sx,sz,tag,base,variation,count] of [
+    [110,-350,280,320,land.short,.16,.08,9000],
+    [300,650,540,440,land.meadow,.3,.5,13000],
+    [-380,340,640,600,land.lot,.2,.3,13000]
+  ]){
+    for(let i=0;i<count;i++){
+      const x=x0+sx*(fill()-.5),z=z0+sz*(fill()-.5);
+      if(kind(x,z)!==tag||water(x,z))continue;
+      const h=base+variation*fill();
+      put(grass,x,z,h,.65+h*2.8,fill()<.5?0xa69450:0x859447);
+    }
   }
   const trees=plants(true,true),blades=plants(false);
   for(const [items,[geo,material],name] of [[wood,trees,'Forest canopy'],[bushes,trees,'Shrub cover'],[grass,blades,'Short verge'],[reeds,blades,'Marsh reeds']]){
@@ -91,6 +115,5 @@ export async function surveyField(scene){
   populate(root,terrain,buildings);
   scene.add(root);
   const calibration={originX:1317,originY:1335,metresPerDisplayPixel:1/1.433};
-  const zoneData=zones.slice(1).map(([x,z,label],i)=>({id:i+1,x,z,label,source:'review map'}));
   return {root,grid,controls,zones,calibration,zoneData};
 }

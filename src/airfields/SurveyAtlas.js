@@ -4,8 +4,24 @@ import {rng} from './SagotRiLayout.js';
 // Original vector tracing in the resized reference grid. No satellite pixels.
 // Shared registration for albedo, planting exclusions, drainage and collisions.
 export const extent=1200;
-export const land={forest:10,scrub:20,reed:30,lowReed:40,bank:50,paddy:60,gravel:70,road:80,levee:90,pad:100};
+export const land={short:1,meadow:2,lot:3,forest:10,scrub:20,reed:30,lowReed:40,bank:50,paddy:60,gravel:70,road:80,levee:90,pad:100};
 export const waterLevels=[null,-2,-1.5,-1,-1.25,-.78,1.2];
+// A deterministic moisture field drives both distant colour and reed stems.
+export function standDensity(x,z){
+  const seed=(a,b)=>{
+    let h=Math.imul(a,7125411)^Math.imul(b,96217);
+    h=Math.imul(h^(h>>>16),0x45d9f3b);
+    return ((h^(h>>>16))>>>0)/4294967296;
+  };
+  const noise=(x,z)=>{
+    const a=Math.floor(x),b=Math.floor(z),u=x-a,v=z-b;
+    const s=u*u*(3-2*u),t=v*v*(3-2*v);
+    return (seed(a,b)*(1-s)+seed(a+1,b)*s)*(1-t)+(seed(a,b+1)*(1-s)+seed(a+1,b+1)*s)*t;
+  };
+  const u=.73*x-.68*z,v=.68*x+.73*z;
+  const moisture=.46*noise(u/24,v/13)+.34*noise(u/9,v/6)+.2*noise(u/3,v/1.8);
+  return Math.min(1,Math.max(0,(moisture-.28)*3.4));
+}
 export function makeAtlas(){
   const n=3072,scale=n/(2*extent),r=rng(757),unit=1.433;
   function layer(){
@@ -53,16 +69,20 @@ export function makeAtlas(){
   const farmland=['#757e40','#8d8846','#927541','#656f38','#929051','#747a3e','#aaa264'];
   const rough=['#807944','#918554','#958851','#817e4a','#98905e','#73753e'];
   area('M-500 -500H3200V3200H-500Z','#828547');
-  plots('M-500 -500H3200V3200H-500Z',2320,1570,-6,182,366,farmland);
+  plots('M-500 -500H3200V3200H-500Z',2320,1570,-6,182,480,farmland);
   const lots='M-450 1534L290 1532L564 1606L972 1335L1305 1707L638 2358L71 3100H-450Z';
-  area(lots,'#ac9c6b');
+  area(lots,'#97885f',land.lot);
   plots(lots,438,2177,-45,143,121,rough);
   // Lot 35 runs to the south levee and the diagonal access road.
-  area('M1104 2659L1617 2030L2033 2458L2073 2568L1619 2618Z','#707d3d');
+  area('M1104 2659L1617 2030L2033 2458L2073 2568L1619 2618Z','#707d3d',land.meadow);
   lane('M1881 1743L2132 1713L3080 1610M2280 1448L2340 2036L2401 2516M2421 1353L2489 1900L2554 2458M1240 2530L1700 2538L2088 2495L3100 2240',11);
   lane('M-200 1400L644 2358M76 2685L203 2457L435 2184L835 1817L1125 1526',11.5);
   const forest='M-450 328L49 288L298 320L372 430L449 331L619 241L823 205L1011 257Q1112 272 1230 223L1321 241L1371 285Q1409 443 1379 537L1240 579L1127 519L1067 557L1115 731Q1073 842 1112 975L1038 1062L969 1034L883 1232L815 1263L728 1193L540 1287Q450 1470 281 1436L230 1244L147 1148L-450 1480Z';
   area(forest,'#42512e',land.forest);
+  paint.save();
+  paint.clip(new Path2D(forest));
+  draw(paint,new Path2D(forest),'#3243218e',16);
+  paint.restore();
   // Alluvial lowland on the village side is not part of the reclaimed fields.
   area('M1274 712L1514 534L1731 737L1906 890L1295 1682L968 1336Q1241 1121 1274 712Z','#647441');
   area('M1108 683L1148 579L1296 586L1205 740L1233 929L1143 1066L1006 1028L1094 969Z','#708241');
@@ -71,11 +91,16 @@ export function makeAtlas(){
   area('M1510 578L1545 326L1761 8L2013 283L1893 409L1700 739Z','#6c743e',land.scrub);
   area('M1721 705L1901 399L2054 377L2164 529L2007 666L1912 579Z','#ae9163');
   area('M2043 760L2189 574L2321 740L2110 855Z','#c49e65');
-  area('M1324 763L1526 579L1698 736L1612 954L1488 1106L1334 980Z','#919751');
+  area('M1324 763L1526 579L1698 736L1612 954L1488 1106L1334 980Z','#919751',land.short);
   area('M919 1013L971 1018L1026 1056L982 1099Z','#9a593c');
-  for(let i=0;i<4;i++)area('M'+(873+39*i)+' '+(1280-63*i)+'q15 -46 48 -65l78 30l-52 61Z',farmland[i],land.paddy);
+  function rice(d,x,y,angle,width,length){
+    area(d,'#867348',land.paddy);
+    plots(d,x,y,angle,width,length,['#8e974c','#737c3c','#a39b56','#8c9146']);
+    draw(paint,new Path2D(d),'#c5af79',3);
+  }
+  rice('M884 1293Q908 1214 932 1180L1065 1050Q1081 1037 1137 1079Q1142 1134 1054 1192L959 1295Q929 1321 884 1293Z',907,1290,-49,88,153);
   for(let i=0;i<4;i++)area('M'+(1054+i*19)+' '+(555+i*23)+'q75 -46 152 3l-8 22q-59 -33 -141 2Z',farmland[i+1],land.paddy);
-  area('M580 1448L718 1397Q752 1401 712 1444L610 1493Z','#91a550',land.paddy);
+  rice('M584 1445L703 1394Q755 1389 715 1430L612 1489Q596 1490 584 1445Z',601,1470,-25,76,57);
   area('M515 1675Q602 1655 634 1546L721 1465L938 1360L1056 1480L683 1822Z','#637340',land.scrub);
   // 22: shallow flood hollows. Their exact shorelines are estimated.
   water('M607 1622Q632 1614 647 1586T697 1554Q735 1558 714 1572L680 1586Q664 1611 631 1638Z M781 1540Q766 1522 808 1506T841 1518Q833 1526 807 1529Z M862 1465Q881 1433 922 1437Q950 1460 912 1478L869 1473Z M740 1650Q722 1624 756 1616Q780 1613 781 1631L768 1649Z M858 1568Q890 1569 901 1548L937 1533Q958 1555 922 1561L886 1583Z',5);
@@ -84,12 +109,25 @@ export function makeAtlas(){
   water('M-400 -198L316 108L893 176Q983 208 1042 198T1168 197C1266 167 1326 139 1436 168L1533 167',3,30);
   area('M1042 220L1170 209L1266 176L1354 178L1399 208L1382 265L1263 230L1046 262Z','#a99f79',land.pad);
   lane('M1060 246L1169 232L1285 198L1382 222L1388 289L1460 267L1683 -20',8);
-  lane('M1392 288L1407 480Q1409 547 1346 562L1188 711L1196 960L1139 1062L932 1288',8);
+  lane('M1392 288L1407 480Q1409 547 1346 562L1188 711L1196 960L1139 1062L1081 1031L930 1166L875 1308L830 1339',8);
   lane('M-12 1271L189 1452L410 1539L550 1459L801 1345L936 1336M66 1486L387 1558L563 1472M430 1518L492 1457L567 1452M553 1257L621 1408M632 1220L711 1378M716 1196L792 1342M388 1554L404 1605');
   lane('M-450 1820L-15 1650C192 1576 307 1562 430 1630Q557 1706 606 1588Q642 1495 769 1436L949 1342Q1152 1203 1206 1020C1271 893 1193 746 1296 681C1425 598 1476 583 1453 425C1434 319 1510 245 1581 154L1820 -212',13,land.road);
   lane('M1560 -260L2010 291L2364 795M1992 270L2059 207L2466 204L3048 110',18,land.road);
   area('M1731 728L1912 568L2012 668L1831 847Z','#a19f91',land.pad);
   lane('M1112 1520L1511 1130L1717 732L1902 561L2042 401M1717 731L1839 862L2165 566L2249 652M1827 863L1860 914L1978 792L2106 855L2318 733',10);
+  // Boundaries and construction tracks interpreted from the annotated map.
+  for(const d of [
+    'M1768 663L1905 421L1991 458L2078 403',
+    'M1873 508L1904 554L2015 634L2121 545L2056 453L1913 566',
+    'M2063 756L2190 662L2233 680L2113 786',
+    'M1317 757Q1441 675 1484 661L1630 751L1545 957L1486 1033',
+    'M642 1381L752 1344L819 1318M534 1291L713 1210',
+    'M1612 169L1553 236L1459 283L1390 290'
+  ]){
+    const path=new Path2D(d);
+    draw(paint,path,'#d8c19d8c',6);
+    draw(paint,path,'#88744c99',2);
+  }
   // Floodplain, through channel and embankments. Extend well past the flight limit.
   area('M-85 3180L1268 1711L1754 1279L2337 810L3210 400V980L2160 1550L1901 1753L1632 2023L1355 2306L700 3180Z','#65703a',land.bank);
   water('M130 3150L791 2425Q941 2268 1032 2174L1256 1940L1387 1799Q1498 1662 1718 1488L1916 1299Q1990 1228 2182 1114L2387 998L3200 530V868L2382 1296L2197 1370Q2090 1434 1918 1604L1796 1709Q1701 1790 1543 1947L1361 2148Q1232 2242 1087 2415L490 3150Z',1);
@@ -116,6 +154,10 @@ export function makeAtlas(){
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const k=j*n+i,o=k*4;
     const plant=raw[o+2];
+    if(raw[o+1]>245&&(plant===land.reed||plant===land.lowReed)){
+      const coverage=standDensity((i+.5-n/2)/scale,(j+.5-n/2)/scale);
+      raw[o+2]=(plant===land.reed?120:190)+Math.round(coverage*60);
+    }
     labels[k]=raw[o+1]>245&&(plant===land.reed||plant===land.lowReed)?plant:raw[o+1]<128?raw[o+2]:128+Math.min(6,Math.round(raw[o]*255/raw[o+1]/32));
   }
   for(let j=5;j<n-5;j++){
