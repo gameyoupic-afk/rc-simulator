@@ -150,6 +150,7 @@ function quality(name){
 quality('High');
 addEventListener('resize',resize);
 const hud=new Hud({views,tx,audio,reset,quality});
+window.sagotAirfield.radio=hud.radio;
 const deck=hud.deck;
 const showroom=new Showroom(renderer,el('orbit-pad'));
 if(!showroom.samples){

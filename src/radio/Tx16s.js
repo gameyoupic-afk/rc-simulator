@@ -85,6 +85,7 @@ function faceplate() {
 
 export const tx16s = {
   name:'RadioMaster TX16S MKII',
+  load3D:()=>import('./Tx16sModel.js').then(m=>m.loadTx16s()),
   faceplate,
   centers:[[117,192],[363,192]],
   travel:39

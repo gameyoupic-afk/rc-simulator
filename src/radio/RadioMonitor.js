@@ -1,6 +1,6 @@
 import { tx16s } from './Tx16s.js';
 
-// New faceplates register their SVG factory, gimbal centres and travel here.
+// The SVG keeps the sticks usable during loading and on graphics failure.
 // Profiles are visual only. USB channel mapping belongs to Transmitter.
 export const radioModels = new Map([['tx16s-mkii', tx16s]]);
 
@@ -56,7 +56,13 @@ export class RadioMonitor {
     this.host.dataset.side=prefs.side;
     this.host.dataset.size=prefs.size;
     const model=radioModels.get(prefs.model);
-    if(model===this.model)return;
+    if(model===this.model){
+      this.loadModel();
+      return;
+    }
+    this.view?.dispose();
+    this.view=null;
+    this.loading=null;
     this.model=model;
     this.host.setAttribute('aria-label',model.name+' 스틱 위치');
     this.host.innerHTML=model.faceplate();
@@ -68,7 +74,35 @@ export class RadioMonitor {
       stem:find('[data-stem="'+i+'"]')
     }));
     this.lcd={input:find('[data-input]'),mode:find('[data-mode-label]'),power:find('[data-throttle]'),bar:find('[data-meter]')};
+    this.resetDisplay();
+    this.loadModel();
+  }
+  resetDisplay(){
     this.previous=[];
+    this.source=this.currentMode=this.power=null;
+  }
+  loadModel(){
+    const model=this.model;
+    if(this.host.hidden||!model.load3D||this.loading||this.view)return;
+    const task=this.loading=model.load3D();
+    task.then(view=>{
+      if(task!==this.loading){view.dispose();return;}
+      this.view=view;
+      const svg=this.host.querySelector('svg');
+      view.canvas.addEventListener('webglcontextlost',()=>{
+        if(this.view!==view)return;
+        view.canvas.hidden=true;
+        svg.style.display='';
+        this.resetDisplay();
+      });
+      view.canvas.addEventListener('webglcontextrestored',()=>{
+        if(this.view!==view)return;
+        view.canvas.hidden=false;
+        svg.style.display='none';
+      });
+      this.host.append(view.canvas);
+      svg.style.display='none';
+    }).catch(error=>console.warn('TX16S 3D 로딩 실패, 기본 표시 사용',error));
   }
   toggle(){
     const side=this.controls.side;
@@ -84,6 +118,12 @@ export class RadioMonitor {
     const usb=tx.device&&!tx.touch;
     const mode=tx.settings.mode;
     const values=sticks(usb?tx.stickInput:cmd,mode);
+    const source=tx.touch?'TOUCH':usb?(tx.armed?'USB':'USB HOLD'):'KEY';
+    const power=Math.round(cmd.throttle*100);
+    if(this.view&&!this.view.canvas.hidden){
+      this.view.update(values,source,mode,power);
+      return;
+    }
     for(let i=0;i<2;i++){
       const x=Math.round(values[i*2]*this.model.travel*10)/10;
       const y=Math.round(values[i*2+1]*this.model.travel*10)/10;
@@ -97,8 +137,7 @@ export class RadioMonitor {
       this.previous[i*2]=x;
       this.previous[i*2+1]=y;
     }
-    const source=tx.touch?'TOUCH':usb?(tx.armed?'USB':'USB HOLD'):'KEY';
-    const power=Math.round(cmd.throttle*100);
+
     if(this.source!==source)this.lcd.input.textContent=this.source=source;
     if(this.currentMode!==mode){
       this.currentMode=mode;

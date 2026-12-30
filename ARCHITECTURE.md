@@ -11,7 +11,9 @@
 
 ## 송신기 표시
 
-src/radio/RadioMonitor.js의 radioModels에 ID와 모델 정의를 등록한다. Tx16s.js의 faceplate(), centers, travel과 같은 형식을 사용한다. SVG는 data-gimbals와 LCD 필드, tx-steel 그라디언트를 제공한다. 설정 선택지는 이 목록에서 생성한다. 외형 등록은 USB 매핑에 영향을 주지 않는다. Transmitter.settings.mode를 터치, USB와 표시가 공유한다. 매 프레임 입력을 읽은 직후 변경된 스틱과 LCD만 갱신한다.
+src/radio/RadioMonitor.js의 radioModels에 ID와 모델 정의를 등록한다. Tx16s.js의 load3D()는 Tx16sModel.js를 동적으로 불러온다. 표시를 꺼 둔 경우 첫 표시까지 로딩을 미룬다. 3D 초기화 전이나 파일 및 그래픽 오류 시 기존 faceplate(), centers, travel 기반 SVG를 사용한다. 스틱 좌표는 기존 sticks()가 계산하며 USB 축과 기체 입력 로직에는 영향을 주지 않는다.
+
+TX16S는 별도의 작은 투명 WebGL 캔버스에 정면 직교 투영한다. 모델의 gimbal_L/R은 X축, 그 자식 stick_L/R은 Y축을 회전한다. 최대 ±30°는 화면 표시용 추정치다. LCD는 현재 입력 장치, 모드와 출력으로 CanvasTexture를 갱신한다. 스틱이나 LCD가 변경될 때만 다시 그린다.
 
 ## 착륙과 충돌
 

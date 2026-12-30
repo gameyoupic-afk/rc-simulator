@@ -24,7 +24,18 @@ try {
   await mkdir('captures',{recursive:true});
   const shot=async name=>page.screenshot({path:'captures/'+tag+name+'.jpg',quality:92});
   assert.equal(await page.locator('#stick-mode input:checked').inputValue(),'1');
-  assert.equal(await page.locator('#radio [data-mode-label]').textContent(),'MODE 1');
+  await page.waitForSelector('#radio canvas[aria-label*="MODE 1"]',{state:'attached',timeout:14000});
+  const verifyRadio=async(mode,throttle)=>{
+    await page.waitForFunction(({mode,throttle})=>{
+      const radio=window.sagotAirfield.radio.view;
+      if(!radio||radio.canvas.hidden||!radio.canvas.getAttribute('aria-label')?.includes('MODE '+mode+' / THR '+throttle+'%'))return false;
+      const left=radio.root.getObjectByName('gimbal_L').rotation.x;
+      const right=radio.root.getObjectByName('gimbal_R').rotation.x;
+      const [power,pitch]=mode===1?[right,left]:[left,right];
+      return Math.abs(pitch)<.001&&Math.abs(power-(1-throttle/50)*Math.PI/6)<.001;
+    },{mode,throttle},{timeout:4000});
+  };
+  await verifyRadio(1,0);
   await page.waitForSelector('#launch');
   const classic=new URL(url).searchParams.get('terrain')==='classic';
   assert.equal(await page.locator('#terrain').inputValue(),classic?'classic':'survey');
@@ -113,7 +124,7 @@ try {
     }
     await page.keyboard.down('w');await page.waitForTimeout(3300);await page.keyboard.up('w');
     await page.keyboard.down('ArrowDown');await page.waitForTimeout(350);await page.keyboard.up('ArrowDown');
-    await page.waitForTimeout(650);await shot('-flight');await bench();
+    await page.waitForTimeout(650);await verifyRadio(1,100);await shot('-flight');await bench();
     assert(await page.evaluate(()=>!window.sagotAirfield.flight.grounded&&window.sagotAirfield.flight.position.y>2&&!window.sagotAirfield.flight.crashed));
     console.log('pilot audio',await page.evaluate(()=>{
       const {audio,flight}=window.sagotAirfield;
@@ -187,9 +198,9 @@ try {
     for(const mode of [2,1]){
       await page.click('[data-tab="controls"]');
       await page.click('#stick-mode input[value="'+mode+'"]');
-      await page.waitForFunction(mode=>document.querySelector('#radio [data-mode-label]').textContent==='MODE '+mode,mode);
+      await verifyRadio(mode,0);
       await page.keyboard.press('Escape');
-      await page.waitForFunction(mode=>document.querySelector('#radio [data-cap="'+(2-mode)+'"]').getAttribute('transform')==='translate(0 39)',mode);
+      await verifyRadio(mode,0);
       await page.click('#setup');
     }
     for(const value of ['Low','Medium','Ultra','High']){
