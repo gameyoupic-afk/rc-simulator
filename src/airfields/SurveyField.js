@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {surfaceMesh} from './SurveyMesh.js';
 import {village,crossing} from './SurveyStructures.js';
+import {addVerge} from './SurveyVerge.js';
 import {plants} from './SagotRiVegetation.js';
 import {land,standDensity} from './SurveyAtlas.js';
 import {local,world,rng} from './SagotRiLayout.js';
@@ -52,7 +53,8 @@ function populate(root,terrain,buildings){
     if(Math.abs(u+192)<7)continue;
     const [x,z]=world(u,v);
     if(water(x,z)||kind(x,z)>=land.gravel)continue;
-    put(grass,x,z,.16+random()**2*.58,.48+random()*.86,random()<.51?0xaf9b58:0x848135);
+    const h=.16+random()**2*.52;
+    put(grass,x,z,h,Math.min(h*2.1,.44+random()*.65),random()<.51?0x999352:0x818336);
   }
   // Small growth on the upper scrub, pond island and the triangular grass field.
   // Use independent scatter so new parcels cannot shift the existing forest.
@@ -113,6 +115,7 @@ export async function surveyField(scene){
   crossing(root);
   const buildings=village(root,terrain);
   populate(root,terrain,buildings);
+  addVerge(root,terrain);
   scene.add(root);
   const calibration={originX:1317,originY:1335,metresPerDisplayPixel:1/1.433};
   return {root,grid,controls,zones,calibration,zoneData};

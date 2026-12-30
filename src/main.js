@@ -139,6 +139,7 @@ function quality(name){
   sun.shadow.map=null;
   sun.shadow.mapSize.set(mapSize,mapSize);
   root.traverse(o=>{
+    if(o.userData.fineVerge)o.userData.enabled=name!=='Low';
     if(o.material?.name==='reeds'&&o.isInstancedMesh) o.count=Math.ceil(o.instanceMatrix.count*vegetation);
   });
   resize();

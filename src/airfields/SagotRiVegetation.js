@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { zone, world, local, hillHeight, rng, onRoad, wetlands, channel, bridge } from './SagotRiLayout.js';
 
 const time = {value:0}, gust = {value:new THREE.Vector2()};
+export const vegetationUniforms={vegetationTime:time,vegetationWind:gust};
 export function updateSagotVegetationWind(seconds,wind={}) {
   time.value=seconds;
   const d=(wind.directionDeg ?? 235)*Math.PI/180;
@@ -90,8 +91,7 @@ export function plants(tree,dense=false) {
     alphaTest:tree ? 0.42 : 0.31, forceSinglePass:true
   });
   m.onBeforeCompile=shader=>{
-    shader.uniforms.vegetationTime=time;
-    shader.uniforms.vegetationWind=gust;
+    Object.assign(shader.uniforms,vegetationUniforms);
     shader.vertexShader='uniform float vegetationTime; uniform vec2 vegetationWind;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>

@@ -89,6 +89,28 @@ const finish=`
     vec3 pigment = mix(vec3(0.86,0.56,0.055),vec3(0.83,0.82,0.74),white);
     diffuseColor.rgb=mix(diffuseColor.rgb,pigment*(0.86+0.22*stone+0.20*toneVariation),paint*vPaving.y);
   #endif
+  #ifdef SAGOT_SURVEY
+    // Dark deposits collect against the face of the 20 cm raised kerb.
+    #ifdef SAGOT_CURB
+      float spall = smoothstep(.63,.82,grit.g*.44+stain.g*.56);
+      diffuseColor.rgb *= (.69+.3*vPaving.y) * (1.-spall*.26);
+    #endif
+    #ifdef SAGOT_SHOULDER
+      float s=abs(p.x)-halfWidth;
+      float damp=1.-smoothstep(.16,.32+.56*stain.b,s);
+      float margin=s-(shoulderWidth-.40)+.52*(weather.g-.5)+.84*(stain.b-.5);
+      float sand=smoothstep(-.72,.13,margin+.15*grit.g);
+      float verge=smoothstep(.05,.59,margin+.36*(grit.g-.5));
+      float gritShadow=smoothstep(.61,.88,grit.g)*(.24+.56*weather.b);
+      vec3 dust=mix(vec3(.193,.144,.085),vec3(.104,.098,.048),verge);
+      diffuseColor.rgb=mix(diffuseColor.rgb,dust*(.88+stone),.87*sand);
+      diffuseColor.rgb*=1.-.32*damp-.35*gritShadow;
+    #endif
+    #ifdef SAGOT_RUNWAY
+      float weathering=smoothstep(.54,.88,grit.g*.25+weather.g*.45+stain.b*.3);
+      diffuseColor.rgb*=1.-.45*weathering*paint;
+    #endif
+  #endif
   #ifdef SAGOT_CURB
     float joint = paintBand(mod(p.y+0.5,1.0)-0.5,0.005,pixel.y);
     diffuseColor.rgb *= 1.0-0.57*joint;
@@ -101,16 +123,18 @@ const finish=`
 `;
 
 let tile;
-export function pavement(kind,color,runway) {
+export function pavement(kind,color,runway,survey=false) {
   tile ??= makePavementTile();
   const material=new THREE.MeshStandardMaterial({
     name:'Sagot '+kind, color, roughness:0.94, bumpMap:tile,
     bumpScale:kind==='shoulder'?0.32:0.18
   });
   material.defines={...material.defines,['SAGOT_'+kind.toUpperCase()]:1};
-  material.customProgramCacheKey=()=>'sagot-paving-v1-'+kind;
+  if(survey)material.defines.SAGOT_SURVEY=1;
+  material.customProgramCacheKey=()=>'sagot-paving-v2-'+kind+'-'+survey;
   material.onBeforeCompile=shader=>{
     shader.uniforms.halfWidth={value:runway.asphaltWidthM/2};
+    shader.uniforms.shoulderWidth={value:runway.shoulderWidthM};
     shader.uniforms.halfLength={value:runway.lengthM/2};
     shader.vertexShader='varying vec3 vPaving;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
@@ -121,7 +145,7 @@ export function pavement(kind,color,runway) {
         vBumpMapUv=position.xz*0.62;
       #endif
     `);
-    shader.fragmentShader='uniform float halfWidth; uniform float halfLength;\n'+helpers+
+    shader.fragmentShader='uniform float halfWidth; uniform float halfLength; uniform float shoulderWidth;\n'+helpers+
       shader.fragmentShader.replace('#include <map_fragment>',finish)
         .replace('#include <roughnessmap_fragment>',`
           float roughnessFactor=clamp(roughness + (grit.g-0.5)*0.19 - 0.28*wear - 0.13*paint,0.55,1.0);

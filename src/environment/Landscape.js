@@ -136,6 +136,15 @@ const landscape = `
     float patches=texture2D(grain,q/1550.+broad.rg*.0017).g;
     diffuseColor.rgb*=mix(vec3(.86,.87,.88),vec3(.68,.76,.73)+.36*(patches-.5),pasture);
     diffuseColor.rgb+=vec3(.024,.016,.008)*(patches-.55);
+    // Match the gravel and the damp green fringes of the approved runway.
+    vec2 uvStrip=mat2(.731354,.681998,-.681998,.731354)*q;
+    float vergeD=abs(uvStrip.y)-10.;
+    float endFade=1.-smoothstep(171.,176.,abs(uvStrip.x));
+    float dusty=endFade*(1.-smoothstep(.03,1.78,vergeD+1.2*(mid.r-.5)+.35*(detail.g-.5)));
+    float strip=endFade*(1.-smoothstep(12.,22.,vergeD));
+    vec3 earth=mix(vec3(.073,.079,.027),vec3(.18,.133,.074),dusty);
+    diffuseColor.rgb=mix(diffuseColor.rgb,earth*(.41+.85*mid.b+.36*detail.b),
+      max(dusty,strip*(.16+.42*patches)));
   #endif
   #ifdef CULTIVATED
     vec2 row=vec2(dot(q,vec2(.73135,-.682)),dot(q,vec2(.682,.73135)));
@@ -174,6 +183,7 @@ const ripple = `
 
 export class Landscape {
   constructor(scene,root,renderer,sun) {
+    this.verge=root.children.filter(m=>m.userData.fineVerge);
     this.sun=sun;
     this.scene=scene;
     this.renderer=renderer;
@@ -222,6 +232,10 @@ export class Landscape {
 
   update(camera,focus,wind,dt,cloud,visibility) {
     const {sun,sky,scene}=this;
+    for(const m of this.verge){
+      const distance=m.boundingSphere.distanceToPoint(camera.position);
+      m.visible=m.userData.enabled&&distance<65;
+    }
     const sunDirection=this.direction.copy(sun.position).normalize();
     sky.material.uniforms.sunPosition.value.copy(sunDirection).multiplyScalar(400000);
     sky.position.copy(camera.position);

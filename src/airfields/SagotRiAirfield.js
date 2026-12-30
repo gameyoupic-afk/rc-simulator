@@ -94,19 +94,20 @@ export function createRunway(scene,survey=false) {
   // contact heights of +0.065 m at the shoulders and +0.135 m at the asphalt.
   const width=asphaltWidthM+shoulderWidthM*2;
   slab('Runway shoulders',width,0.24,lengthM+42,0,survey?-.185:-0.055,-21,
-    pavement('shoulder',0x958d7c,runway),'rough');
+    pavement('shoulder',0x958d7c,runway,survey),'rough');
   slab('Runway asphalt and painted lines',asphaltWidthM,survey ? .25 : 0.12,lengthM,0,survey ? .01 : 0.075,0,
-    pavement('runway',0x505152,runway),'runway');
+    pavement('runway',0x505152,runway,survey),'runway');
 
   // Flush concrete edging, provisional section. The grooves are visual only.
-  const curb=pavement('curb',0xb7b3a7,runway);
+  const curb=pavement('curb',0xb7b3a7,runway,survey);
+  const depth=survey ? .22:.095;
   for(const side of [-1,1]) {
-    slab('Concrete edging',0.16,0.095,lengthM,side*(asphaltWidthM/2+0.08),0.0875,0,curb,'concrete');
+    slab('Concrete edging',.16,depth,lengthM,side*(asphaltWidthM/2+.08),.135-depth/2,0,curb,'concrete');
   }
   // Local X already crosses the runway. The 88.2° report angle belongs to
   // the Namyang bridge and does not define this transverse approach.
   slab('South-west crossroad',92,0.32,9,0,-0.025,-(lengthM/2+21),
-    pavement('crossroad',0x5b5a57,runway),'road');
+    pavement('crossroad',0x5b5a57,runway,survey),'road');
 
   const windsock=createWindsock();
   if(survey)windsock.position.y=-.065;
