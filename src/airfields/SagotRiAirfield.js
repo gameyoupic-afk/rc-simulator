@@ -5,7 +5,7 @@ import { pavement } from './SagotRiPavement.js';
 // The local +Z runway axis is rotated to the surveyed 047-degree heading.
 export const SAGOT_AIRFIELD = Object.freeze({
   id: 'sagot-ri-rc-airfield',
-  name: 'Sagot-ri RC Airfield',
+  name: 'Bluesky RC 비행장',
   origin: { latitude: 37.151573, longitude: 126.742989 },
   runway: { lengthM: 341.5, asphaltWidthM: 14, shoulderWidthM: 3, headingDeg: 47, surface: 'asphalt' },
   // User-marked simulator view, approximate metres along 047° and toward

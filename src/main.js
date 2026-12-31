@@ -9,6 +9,7 @@ import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 import { Landscape, addRelief } from './environment/Landscape.js';
 import { FlightDynamics, FLIGHT_STEP } from './core/FlightDynamics.js';
 import { Breakup } from './aircraft/Breakup.js';
+import { AircraftShadow } from './aircraft/AircraftShadow.js';
 import { createAngel } from './aircraft/Angel.js';
 import { Transmitter } from './input/Transmitter.js';
 import { Views } from './Views.js';
@@ -46,7 +47,7 @@ const [startX,startZ]=world(lineup.u,lineup.v);
 const environment=new DynamicEnvironment({...SAGOT_AIRFIELD.origin,sunLight:sun,hemisphereLight:hemisphere,scene});
 el('runway-heading').textContent=String(runway.headingDeg).padStart(3,'0')+'°';
 const windControl=new WindControl(runway.headingDeg);
-stage(30,'사곶리 지형 구성 중');
+stage(30,'Bluesky RC 비행장 준비 중');
 let survey=null;
 const useClassic=new URLSearchParams(location.search).get('terrain')==='classic';
 if(!useClassic){
@@ -81,34 +82,7 @@ const breakup=new Breakup(scene,surfaceQuery);
 const aircraft=createAngel();
 scene.add(aircraft);
 const flight=new FlightDynamics(surfaceQuery);
-// Sub-centimetre contact darkening is below the directional shadow texel size.
-const footprint=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.7),new THREE.ShaderMaterial({
-  uniforms:{strength:{value:0}},transparent:true,depthWrite:false,
-  vertexShader:`
-    varying vec2 plane;
-    #include <common>
-    #include <logdepthbuf_pars_vertex>
-    void main(){
-      plane=(uv-.5)*vec2(1.5,1.7);
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      #include <logdepthbuf_vertex>
-    }`,
-  fragmentShader:`
-    uniform float strength;
-    varying vec2 plane;
-    #include <logdepthbuf_pars_fragment>
-    void main(){
-      #include <logdepthbuf_fragment>
-      vec2 gear=(vec2(abs(plane.x),plane.y)-vec2(.137,.127))*vec2(38.,21.);
-      vec2 tail=(plane-vec2(0.,-.644))*vec2(66.,40.);
-      vec2 fuselage=plane*vec2(5.4,2.8);
-      float shadow=.8*exp(-dot(gear,gear))+.58*exp(-dot(tail,tail))+.25*exp(-dot(fuselage,fuselage));
-      gl_FragColor=vec4(.015,.019,.028,strength*shadow);
-    }`
-}));
-footprint.rotation.order='YXZ';
-footprint.rotation.x=-Math.PI/2;
-scene.add(footprint);
+const aircraftShadow=new AircraftShadow(root,runwayGroup);
 const tx=new Transmitter(el('tx'));
 const views=new Views(camera,renderer.domElement,flight);
 if(survey)views.station.y-=.13;
@@ -151,6 +125,7 @@ function quality(name){
   sun.shadow.map?.dispose();
   sun.shadow.map=null;
   sun.shadow.mapSize.set(mapSize,mapSize);
+  aircraftShadow.quality(name);
   root.traverse(o=>{
     if(o.userData.fineVerge)o.userData.enabled=name!=='Low';
     if(o.material?.name==='reeds'&&o.isInstancedMesh) o.count=Math.ceil(o.instanceMatrix.count*vegetation);
@@ -239,19 +214,11 @@ function frame(ms){
   aircraft.rotateX(sag);
   aircraft.position.y-=sag*.15;
   aircraft.visible=deck.home||views.mode!==3;
-  footprint.visible=flight.surface?.surface==='runway'&&flight.agl<.48;
-  if(footprint.visible){
-    footprint.position.copy(flight.position);
-    footprint.position.y=flight.surface.height+.0015;
-    forward.set(0,0,-1).applyQuaternion(flight.quaternion);
-    footprint.rotation.y=Math.atan2(-forward.x,-forward.z);
-    footprint.material.uniforms.strength.value=1-THREE.MathUtils.smoothstep(flight.agl,.17,.48);
-  }
   aircraft.userData.update?.(active?dt:0,flight.rpm,flight.servos);
   if(flight.impact){
     if(!breakup.active)breakup.start(aircraft,flight.impact);
     breakup.update(hud.stopped?0:dt);
-    aircraft.visible=footprint.visible=false;
+    aircraft.visible=false;
   }
   if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
   sock.userData.update(windControl.cycle.time,wind,hud.stopped?0:dt);
@@ -263,6 +230,7 @@ function frame(ms){
   const orbitSpan=free?THREE.MathUtils.clamp(lens.position.distanceTo(views.orbit.target)*.85,18,460):0;
   landscape.shadowRadius=deck.home?9:free?orbitSpan:views.mode===1?24:10+12*nearGround;
   landscape.update(lens,free?views.orbit.target:flight.position,wind,hud.panel.open?0:dt,cloud,visibility);
+  aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(flight,wind,clock.getUTCHours(),hud.panel.open||document.hidden);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
   if(deck.home)showroom.render(scene,qualityName!=='Low'&&el('dof').checked);

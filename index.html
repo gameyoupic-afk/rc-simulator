@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#141b20">
-  <title>SAGOT RC · 사곶리 비행장</title>
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#0469a4">
+  <title>Bluesky RC · 푸른하늘로 RC비행</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2396d6ff' d='M1 1h14v14H1z'/%3E%3Cpath fill='%236baadd' d='M17 1h14v14H17z'/%3E%3Cpath fill='%234064ad' d='M1 17h14v14H1z'/%3E%3Cpath fill='%2313223b' d='M17 17h14v14H17z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./src/style.css">
   <link rel="stylesheet" href="./src/deck.css">
   <script type="importmap">
@@ -13,9 +13,27 @@
   </script>
 </head>
 <body>
-<main id="viewport" aria-label="사곶리 RC 비행장"></main>
+<main id="viewport" aria-label="Bluesky RC 비행장"></main>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <symbol id="wing" viewBox="0 0 72 44"><path fill="currentColor" d="M0 7l28 4 8-10 8 10 28-4-7 8-24 3-5-8-5 8-24-3zm10 12 18 2 8 16 8-16 18-2-6 7-10 1-10 16-10-16-10-1zM32 22l4-6 4 6-4 8z"/></symbol>
+  <!-- Sample only the club's two lines of lettering. The original banner stays intact. -->
+  <clipPath id="club-letters">
+    <path d="M352 220H992V319H352ZM356 329H619V384H356Z"/>
+  </clipPath>
+  <filter id="club-ink" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="352" y="220" width="648" height="166">
+    <feColorMatrix values="0 0 0 0 .94
+                           0 0 0 0 .98
+                           0 0 0 0 1
+                           0 -1.42 0 1.2 0"/>
+  </filter>
+  <g id="club-mark">
+    <path fill="#91cef3" d="M625 323h79v58h-79z"/>
+    <path fill="#6baadd" d="M723 323h79v58h-79z"/>
+    <path fill="#4869b2" d="M819 323h79v58h-79z"/>
+    <path fill="#152945" stroke="#7697bc" stroke-width="2" d="M917 324h78v56h-78z"/>
+    <image href="./assets/club/bluesky-rc.jpg" width="1080" height="398" clip-path="url(#club-letters)" filter="url(#club-ink)"/>
+    <!-- The descender of the y crosses the second swatch. -->
+    <path fill="#effaff" d="M757 317h18.5l-9 23h-17z"/>
+  </g>
   <symbol id="chev" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   <symbol id="tune" viewBox="0 0 24 24"><path d="M2 6h5m4 0h11M2 12h11m4 0h5M2 18h4m4 0h12"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
   <symbol id="pilot" viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M5 21v-1a7 5 0 0 1 14 0v1M2 9V3h6m8 0h6v6"/></symbol>
@@ -30,15 +48,12 @@
   <symbol id="spin" viewBox="0 0 24 24"><path d="M6 7C-3 10 1 17 12 17s15-7 6-10m-9 7 3 3-3 3m3-17v7"/></symbol>
 </defs></svg>
 <div id="load" role="status">
-  <div class="splash"><svg class="wings"><use href="#wing"/></svg><b>SAGOT <i>RC</i></b>
-    <em>사곶리 비행장</em>
-  </div>
+  <svg class="club-logo splash" role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg>
   <div class="loading"><div><span id="stage">비행장 준비 중</span><strong id="percent">0%</strong></div>
   <progress id="ready" aria-label="준비 진행률" value="0" max="100"></progress></div>
 </div>
 <section id="briefing" hidden aria-label="비행 준비">
   <div class="hangar-top">
-    <div class="wordmark"><svg class="wings"><use href="#wing"/></svg>SAGOT <i>RC</i></div>
     <div class="hangar-tools">
       <button id="fullscreen" title="전체 화면" aria-label="전체 화면"><svg class="glyph" aria-hidden="true"><use href="#expand"/></svg></button>
       <button data-menu="environment"><svg class="glyph" aria-hidden="true"><use href="#tune"/></svg> 설정</button>
@@ -52,8 +67,7 @@
     <span class="spin"><svg class="glyph" aria-hidden="true"><use href="#spin"/></svg> 드래그로 둘러보기</span>
   </div>
   <div class="brief-left">
-    <div class="overline site-code">HWASEONG　 /　 KOREA</div>
-    <h1>사곶리 비행장</h1>
+    <h1><svg class="club-logo" role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg></h1>
     <div class="field-info"><span id="site-name">경기 화성시</span><span>RWY 047°</span><span>341.5 m</span></div>
     <div class="pair"><b>시작 시점</b><button id="mode-link" data-menu="controls"><svg class="glyph" aria-hidden="true"><use href="#sticks-icon"/></svg> <span id="home-mode">Mode 1</span> ›</button></div>
     <div class="choices" aria-label="시작 시점">
@@ -75,7 +89,7 @@
         <div id="components"></div>
       </div>
     </div>
-    <button class="gold" id="launch">비행 시작 <svg class="glyph" aria-hidden="true"><use href="#chev"/></svg></button>
+    <button class="primary" id="launch">비행 시작 <svg class="glyph" aria-hidden="true"><use href="#chev"/></svg></button>
     <div class="under"><button data-menu="environment" id="map-link">지도 선택</button>
     <button data-menu="records">비행 배지　<span id="badge-count">0 / 4</span></button></div>
   </div>
@@ -83,8 +97,8 @@
 <div id="hud" hidden>
   <header>
     <div class="brand">
-      <svg viewBox="0 0 48 40" width="45" fill="currentColor"><path d="M0 14 46 2 30 37l-6-14 13-14-20 11zm16 10 5 2-5 8z"/></svg>
-      <div><strong>SAGOT <i>RC</i></strong><small>사곶리 비행장　·　RWY <span id="runway-heading">047°</span></small></div>
+      <svg class="club-logo" role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg>
+      <small>RWY <span id="runway-heading">047°</span></small>
     </div>
     <nav id="camera" class="glass" aria-label="카메라">
       <button data-view="1">조종자</button><button data-view="2" class="active">추적</button>
@@ -118,8 +132,8 @@
 </div>
 <dialog id="panel" aria-labelledby="title">
   <div class="deck-header">
-    <div class="deck-brand"><svg class="wings"><use href="#wing"/></svg>
-      <div><div class="overline">SAGOT　 /　 RC</div><h2 id="title"></h2></div></div>
+    <div class="deck-brand"><svg class="club-logo" role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg>
+      <h2 id="title"></h2></div>
     <div class="tabs"><button data-tab="environment"><svg class="glyph" aria-hidden="true"><use href="#tune"/></svg> 비행 환경</button>
       <button data-tab="controls"><svg class="glyph" aria-hidden="true"><use href="#sticks-icon"/></svg> 송신기</button>
       <button data-tab="mix"><svg class="glyph" aria-hidden="true"><use href="#soundwave"/></svg> 소리</button>
@@ -129,7 +143,7 @@
   </div>
   <div class="deck-body">
     <div class="summary">
-      <div class="poster"><img id="still" alt=""><div class="overline">SKYWING　 /　 ANGEL F3A</div><strong>사곶리 비행장</strong></div>
+      <div class="poster"><img id="still" alt=""><div class="overline">SKYWING　 /　 ANGEL F3A</div><strong>Bluesky RC 비행장</strong></div>
       <div class="readings"><div>비행 시간<b id="airtime"></b></div><div>최고 고도<b id="peak"></b></div><div>비행 거리<b id="distance"></b></div></div>
       <div class="badges"></div>
     </div>
@@ -201,7 +215,7 @@
     <span>설정은 이 브라우저에 저장됩니다.</span>
     <button id="back-home">준비 화면으로 초기화</button>
     <button id="new-flight">재시작</button>
-    <button class="gold" id="continue"></button>
+    <button class="primary" id="continue"></button>
   </div>
 </dialog>
 <script type="module" src="./src/main.js?runway-reeds"></script>

@@ -1,4 +1,6 @@
-# SAGOT RC · 사곶리 비행장
+# Bluesky RC · 푸른하늘로 RC비행
+
+![Bluesky RC 모임 로고](./assets/club/bluesky-rc.jpg)
 
 [브라우저에서 비행하기](https://gameyoupic-afk.github.io/rc-simulator/)
 

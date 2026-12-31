@@ -139,6 +139,7 @@ export function createAngel(){
   // Breakup reads level zero. One aircraft stays affordable even at full pilot zoom.
   near.add(silhouette());
   const blur=propDisc();
+  blur.userData.propCoverage=true;
   blur.position.copy(hub);
   blur.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),shaft);
   let rotor,controls;

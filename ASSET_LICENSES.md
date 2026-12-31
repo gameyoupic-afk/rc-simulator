@@ -1,5 +1,7 @@
 # 에셋 출처
 
+- `assets/club/bluesky-rc.jpg`는 모임에서 사용하는 구름 배경, Bluesky RC 로고, 손글씨와 네 가지 색상 견본이 담긴 사용자 제공 이미지다. 사용자가 이 시뮬레이터에서 이름과 디자인을 사용하도록 요청했다. 원본 JPEG를 그대로 보존하고 index.html의 SVG에서 영문과 한글을 밝은 색으로 표시한다. 네모 네 개와 그 위에 겹치는 y의 끝부분은 원본을 참고해 SVG로 그렸다. 별도의 재사용 허가는 확인되지 않았다.
+
 - VergeFloor.js의 토양 입자와 마른 풀 텍스처, SurveyVerge.js의 풀잎, SurveyReeds.js의 가는 이삭은 직접 작성한 생성 코드로 만든다. 새 외부 원본과 드론 촬영물은 사용하지 않았다.
 
 - SurveyRange.js의 확대 식생은 프로젝트 코드로 생성한다. 기존 Three.js의 BufferGeometryUtils를 사용한다. 새 외부 사진이나 원본 드론 자료는 아직 포함하지 않았다.
