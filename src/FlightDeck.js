@@ -1,10 +1,11 @@
+import {preferences} from './cloud/Preferences.js';
 const el=id=>document.getElementById(id);
 const all=selector=>document.querySelectorAll(selector);
 function read(key){
-  try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
+  try{return JSON.parse(preferences.getItem(key));}catch{return null;}
 }
 function save(key,value){
-  try{localStorage.setItem(key,JSON.stringify(value));}catch{}
+  try{preferences.setItem(key,JSON.stringify(value));}catch{}
 }
 
 const badges=[
@@ -160,6 +161,7 @@ export class FlightDeck {
     for(const b of all('[data-menu]'))b.onclick=()=>open(b.dataset.menu);
     for(const b of all('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
     window.addEventListener('keydown',e=>{
+      if(el('cloud-dialog').open)return;
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!el('load').hidden)return;
       if(panel.open){
         if(e.code==='KeyP'&&!this.home)close();

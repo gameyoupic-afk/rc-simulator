@@ -1,3 +1,4 @@
+import {preferences} from '../cloud/Preferences.js';
 import { tx16s } from './Tx16s.js';
 
 // The SVG keeps the sticks usable during loading and on graphics failure.
@@ -31,7 +32,7 @@ export class RadioMonitor {
     this.tx=tx;
     this.controls={};
     let saved={};
-    try { saved=JSON.parse(localStorage.getItem(storageKey))||{}; } catch { /* session preferences */ }
+    try { saved=JSON.parse(preferences.getItem(storageKey))||{}; } catch { /* session preferences */ }
     const add=(key,title,choices,fallback)=>{
       const row=document.createElement('label');
       row.textContent=title;
@@ -52,7 +53,7 @@ export class RadioMonitor {
   }
   apply(){
     const prefs=Object.fromEntries(Object.entries(this.controls).map(([key,c])=>[key,c.value]));
-    try {localStorage.setItem(storageKey,JSON.stringify(prefs));} catch { /* storage optional */ }
+    try {preferences.setItem(storageKey,JSON.stringify(prefs));} catch { /* storage optional */ }
     this.host.hidden=!this.previewing&&prefs.side==='off';
     this.host.dataset.side=prefs.side;
     this.host.dataset.size=prefs.size;

@@ -1,3 +1,4 @@
+import {preferences} from '../cloud/Preferences.js';
 export const bearings=['북','북동','동','남동','남','남서','서','북서'];
 export function components(from,speed,heading){
   const offset=(from-heading)*Math.PI/180;
@@ -56,7 +57,7 @@ export class WindControl {
     const speed=el('wind-speed');
     this.pattern='gust';
     try{
-      const saved=JSON.parse(localStorage.getItem('sagot.wind'));
+      const saved=JSON.parse(preferences.getItem('sagot.wind'));
       if(saved&&Number.isFinite(saved.speed)&&saved.speed>=0&&saved.speed<=12&&
         (saved.from===heading||bearings.some((_,i)=>i*45===saved.from))){
         speed.value=saved.speed;
@@ -99,7 +100,7 @@ export class WindControl {
     if(Math.abs(head)>=.05)parts.push((head>0?'맞바람 ':'뒷바람 ')+Math.abs(head).toFixed(1));
     if(Math.abs(right)>=.05)parts.push((right>0?'우측풍 ':'좌측풍 ')+Math.abs(right).toFixed(1));
     el('components').textContent=speed?parts.join('　·　')+' m/s'+(pattern==='random'?' + 무작위 돌풍':pattern==='gust'?' (기본풍)':''):'무풍　·　풍속을 올리면 선택한 풍향이 적용됩니다';
-    try{localStorage.setItem('sagot.wind',JSON.stringify({from,speed,pattern}));}catch{}
+    try{preferences.setItem('sagot.wind',JSON.stringify({from,speed,pattern}));}catch{}
   }
 
   apply(wind,dt=0){

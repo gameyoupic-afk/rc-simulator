@@ -1,3 +1,4 @@
+import {preferences} from '../cloud/Preferences.js';
 import { StickCalibration } from './StickCalibration.js';
 
 const clamp = (v, min = -1, max = 1) => Math.max(min, Math.min(max, v));
@@ -17,7 +18,7 @@ function profile(mode) {
 const modeKey = 'sagot.stickMode';
 function savedMode() {
   try {
-    const mode = Number(localStorage.getItem(modeKey));
+    const mode = Number(preferences.getItem(modeKey));
     return mode === 1 || mode === 2 ? mode : null;
   } catch { return null; }
 }
@@ -112,7 +113,7 @@ export class Transmitter {
   setMode(mode) {
     if (this.sweep || ![1,2].includes(mode)) return;
     changeLayout(this.settings, mode);
-    try { localStorage.setItem(modeKey, String(mode)); } catch { /* session only */ }
+    try { preferences.setItem(modeKey, String(mode)); } catch { /* session only */ }
     if (this.device) this.save();
     else this.reset();
     this.renderSettings();
@@ -127,7 +128,7 @@ export class Transmitter {
     if (pad) {
       this.storageKey = 'sagot.tx.v1.' + pad.id;
       try {
-        const saved = JSON.parse(localStorage.getItem(this.storageKey));
+        const saved = JSON.parse(preferences.getItem(this.storageKey));
         if (saved && channels.every(key => Number.isInteger(saved.axis[key]) && saved.axis[key] < pad.axes.length)
           && saved.reverse && saved.trim && saved.calibration) this.settings = saved;
       } catch { /* Device preferences are optional in private browsing. */ }
@@ -138,7 +139,7 @@ export class Transmitter {
 
   save() {
     this.reset();
-    try { localStorage.setItem(this.storageKey, JSON.stringify(this.settings)); } catch { /* Session only. */ }
+    try { preferences.setItem(this.storageKey, JSON.stringify(this.settings)); } catch { /* Session only. */ }
   }
 
   read(dt) {

@@ -1,3 +1,4 @@
+import {preferences} from './cloud/Preferences.js';
 import {FlightDeck} from './FlightDeck.js';
 import { RadioMonitor } from './radio/RadioMonitor.js';
 const el=id=>document.getElementById(id);
@@ -48,7 +49,7 @@ export class Hud {
     const sound=el('sound');
     const key='sagot-audio-v1';
     try{
-      const stored=JSON.parse(localStorage.getItem(key));
+      const stored=JSON.parse(preferences.getItem(key));
       if(typeof stored?.enabled==='boolean')audio.enabled=stored.enabled;
       for(const id of ['engine','nature']){
         if(Number.isFinite(stored?.[id]))audio[id]=Math.min(1,Math.max(0,stored[id]));
@@ -60,7 +61,7 @@ export class Hud {
       sound.title=audio.enabled?'소리 끄기 (M)':'소리 켜기 (M)';
       el('audio-enable').checked=audio.enabled;
       const {enabled,engine,nature}=audio;
-      try{localStorage.setItem(key,JSON.stringify({enabled,engine,nature}));}catch{}
+      try{preferences.setItem(key,JSON.stringify({enabled,engine,nature}));}catch{}
     }
     reflect();
     sound.onclick=el('audio-enable').onchange=()=>{

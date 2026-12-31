@@ -1,0 +1,18 @@
+#cloud-dialog{width:min(420px,92vw);max-height:90dvh;padding:clamp(20px,4vw,32px);border:1px solid #91c9eb55;border-radius:14px;background:linear-gradient(145deg,#193b5b,#07172c);color:#f7fbff;box-shadow:0 20px 70px #02081277;word-break:keep-all}
+#cloud-dialog::backdrop{background:#030f22a8;backdrop-filter:blur(8px)}
+#cloud-dialog small{color:#9fd7ff;font-size:11px;letter-spacing:.12em;font-weight:700}
+#cloud-dialog h2{font-size:25px;margin:12px 0}
+#cloud-user{font-size:14px;overflow-wrap:anywhere}
+#cloud-note{font-size:14px;color:#c0d9ef;line-height:1.7}
+#cloud-dialog button,#cloud-dialog input{display:block;width:100%;padding:12px;margin-top:10px;background:#0a223d;color:white;border:1px solid #94c6e955;border-radius:6px;font:inherit}
+#cloud-dialog button{font-weight:700}
+#cloud-dialog button:hover{border-color:#a7d8ff}
+#cloud-dialog button:disabled{opacity:.6}
+#cloud-dialog #cloud-close{position:absolute;right:12px;top:10px;width:34px;font-size:22px;padding:1px;background:none;border:0;margin:0}
+#cloud-dialog :is(#cloud-google,#cloud-save,#cloud-submit){background:#a4d9ff;color:#082540}
+@media(max-width:560px){
+  .hangar-tools:has(#cloud-open:not([hidden])){gap:4px}
+  .hangar-tools:has(#cloud-open:not([hidden])) button{font-size:12px;padding:0 7px;height:36px}
+  #panel .deck-footer:has(#cloud-quick:not([hidden])){flex-wrap:wrap}
+  #panel .deck-footer:has(#cloud-quick:not([hidden])) button{font-size:12px;padding:6px}
+}

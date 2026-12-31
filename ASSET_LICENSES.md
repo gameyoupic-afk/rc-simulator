@@ -1,5 +1,7 @@
 # 에셋 출처
 
+- 클라우드 기능을 활성화한 경우에만 @supabase/supabase-js 2.121.0 (MIT, https://github.com/supabase/supabase-js)을 jsDelivr에서 무결성 확인 후 불러온다. 로컬 DB 검증에는 @electric-sql/pglite 0.6.4 (Apache-2.0, https://github.com/electric-sql/pglite)를 사용한다.
+
 - `assets/club/bluesky-rc.jpg`는 모임에서 사용하는 구름 배경, Bluesky RC 로고, 손글씨와 네 가지 색상 견본이 담긴 사용자 제공 이미지다. 사용자가 이 시뮬레이터에서 이름과 디자인을 사용하도록 요청했다. 원본 JPEG를 그대로 보존하고 index.html의 SVG에서 영문과 한글을 밝은 색으로 표시한다. 네모 네 개와 그 위에 겹치는 y의 끝부분은 원본을 참고해 SVG로 그렸다. 별도의 재사용 허가는 확인되지 않았다.
 
 - VergeFloor.js의 토양 입자와 마른 풀 텍스처, SurveyVerge.js의 풀잎, SurveyReeds.js의 가는 이삭은 직접 작성한 생성 코드로 만든다. 새 외부 원본과 드론 촬영물은 사용하지 않았다.

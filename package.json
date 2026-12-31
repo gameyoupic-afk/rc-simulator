@@ -2,7 +2,16 @@
   "name": "sagot-ri-rc",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node tools/serve.js", "test": "node --test" },
-  "dependencies": { "three": "0.170.0" },
-  "devDependencies": { "playwright-core": "1.56.1" }
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@supabase/supabase-js": "2.121.0",
+    "playwright-core": "1.56.1"
+  }
 }

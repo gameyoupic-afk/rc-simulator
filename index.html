@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./src/style.css">
   <link rel="stylesheet" href="./src/deck.css">
   <link rel="stylesheet" href="./src/transmitter.css">
+  <link rel="stylesheet" href="./src/cloud/account.css">
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
   </script>
@@ -56,6 +57,7 @@
 <section id="briefing" hidden aria-label="비행 준비">
   <div class="hangar-top">
     <div class="hangar-tools">
+      <button id="cloud-open" hidden>로그인</button>
       <button id="fullscreen" title="전체 화면" aria-label="전체 화면"><svg class="glyph" aria-hidden="true"><use href="#expand"/></svg></button>
       <button data-menu="environment"><svg class="glyph" aria-hidden="true"><use href="#tune"/></svg> 설정</button>
       <button data-menu="guide"><svg class="glyph" aria-hidden="true"><use href="#keys-icon"/></svg> 조작법</button>
@@ -217,16 +219,33 @@
         <p id="compact-log"></p><h3>비행 배지</h3>
         <div class="badges"></div>
         <div id="milestones"></div>
-        <small>획득한 배지는 이 브라우저에 저장됩니다. 비행 시간과 거리는 이륙 후 공중에서만 누적하며 재시작하면 초기화됩니다.</small>
+        <small>획득한 배지는 설정과 함께 저장됩니다. 비행 시간과 거리는 이륙 후 공중에서만 누적하며 재시작하면 초기화됩니다.</small>
       </div>
     </div>
   </div>
   <div class="deck-footer">
-    <span>설정은 이 브라우저에 저장됩니다.</span>
+    <span id="storage-note" role="status">게스트 설정은 이 브라우저에 저장됩니다.</span>
+    <button id="cloud-quick" hidden>저장</button>
     <button id="back-home">준비 화면으로 초기화</button>
     <button id="new-flight">재시작</button>
     <button class="primary" id="continue"></button>
   </div>
 </dialog>
-<script type="module" src="./src/main.js?runway-reeds"></script>
+<dialog id="cloud-dialog" aria-labelledby="cloud-heading">
+  <button id="cloud-close" aria-label="닫기">×</button>
+  <small>BLUESKY RC　/　PILOT</small>
+  <h2 id="cloud-heading">내 비행 설정</h2>
+  <strong id="cloud-user"></strong>
+  <p id="cloud-note" role="status"></p>
+  <button id="cloud-google" hidden>Google로 로그인</button>
+  <form id="cloud-login" hidden>
+    <input id="cloud-email" type="email" autocomplete="email" placeholder="이메일 주소" aria-label="이메일 주소" required>
+    <input id="cloud-code" inputmode="numeric" autocomplete="one-time-code" aria-label="이메일 인증번호" placeholder="인증번호" pattern="[0-9]{6,10}" hidden>
+    <button id="cloud-submit">이메일 인증번호 받기</button>
+  </form>
+  <button id="cloud-save" hidden>내 설정 저장　SAVE</button>
+  <button id="cloud-logout" hidden>로그아웃</button>
+  <button id="cloud-retry" hidden>다시 연결</button>
+</dialog>
+<script type="module" src="./src/main.js?cloud-profile"></script>
 </body></html>

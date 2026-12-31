@@ -1,0 +1,80 @@
+// Only game settings are eligible for a snapshot. Auth state and unrelated
+// storage on the same GitHub Pages origin must never be included.
+const txPrefix='sagot.tx.v1.';
+const axes=['roll','pitch','yaw','throttle'];
+const bounded=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
+const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const bool=x=>typeof x==='boolean';
+const mode=x=>x===1||x===2;
+function transmitter(s){
+  if(!object(s)||!mode(s.mode)||!bounded(s.rate,10,100)||!bounded(s.expo,0,90)
+    ||![s.axis,s.trim,s.reverse,s.calibration].every(object))return false;
+  if(new Set(axes.map(k=>s.axis[k])).size!==4)return false;
+  if(!axes.every(k=>Number.isInteger(s.axis[k])&&bounded(s.axis[k],0,63)
+    &&bounded(s.trim[k],-20,20)&&(s.reverse[k]===undefined||bool(s.reverse[k]))))return false;
+  return Object.entries(s.calibration).every(([k,r])=>/^\d{1,2}$/.test(k)&&object(r)
+    &&bounded(r.min,-1,1)&&bounded(r.max,-1,1)&&r.max-r.min>.45
+    &&Number.isFinite(r.center)&&r.center>r.min&&r.center<r.max);
+}
+const rules={
+  'sagot.stickMode':mode,
+  'sagot.badges':x=>Number.isInteger(x)&&bounded(x,0,15),
+  'sagot-audio-v1':s=>object(s)&&bool(s.enabled)&&bounded(s.engine,0,1)&&bounded(s.nature,0,1),
+  'sagot.wind':s=>object(s)&&bounded(s.speed,0,12)&&[0,45,47,90,135,180,225,270,315].includes(s.from)
+    &&['steady','gust','random'].includes(s.pattern),
+  'sagot.radio.display.v1':s=>object(s)&&s.model==='tx16s-mkii'&&['right','left','off'].includes(s.side)
+    &&['small','medium','large'].includes(s.size),
+  'sagot.deck':s=>object(s)&&[1,2,3,4].includes(s.camera)&&['clear','cloudy','mist'].includes(s.weather)
+    &&['8','14','17','22','live'].includes(s.time)&&['Ultra','High','Medium','Low'].includes(s.quality)
+    &&[s.adaptive,s.dof,s.metrics].every(bool)&&typeof s.brightness==='string'&&bounded(+s.brightness,60,140)
+};
+function valid(key,value){
+  if(Object.hasOwn(rules,key))return rules[key](value);
+  return key.startsWith(txPrefix)&&key.length<=300&&transmitter(value);
+}
+export function readSnapshot(snapshot){
+  if(snapshot?.version!==1||!object(snapshot.values))throw Error('unknown snapshot');
+  const values=new Map();
+  for(const [key,value] of Object.entries(snapshot.values)){
+    if(!valid(key,value))throw Error('invalid setting');
+    values.set(key,JSON.stringify(value));
+  }
+  return values;
+}
+
+export class Preferences {
+  getItem(key){
+    if(this.values)return this.values.get(key)??null;
+    return localStorage.getItem(key);
+  }
+  setItem(key,raw){
+    if(!this.values){localStorage.setItem(key,raw);return;}
+    if(this.values.get(key)===raw)return;
+    this.values.set(key,raw);
+    this.onChange?.();
+  }
+  connect(snapshot,guestStorage){
+    if(snapshot){this.values=readSnapshot(snapshot);return;}
+    // A new account can explicitly seed its first save from the guest profile.
+    this.values=new Map();
+    if(!guestStorage)return;
+    for(let i=0;i<guestStorage.length;i++){
+      const key=guestStorage.key(i);
+      if(!Object.hasOwn(rules,key)&&!key?.startsWith(txPrefix))continue;
+      try{
+        const raw=guestStorage.getItem(key);
+        if(valid(key,JSON.parse(raw)))this.values.set(key,raw);
+      }catch{ /* Ignore damaged guest records. */ }
+    }
+  }
+  snapshot(){
+    const entries=[];
+    for(const [key,raw] of this.values){
+      const value=JSON.parse(raw);
+      if(!valid(key,value))throw Error('invalid setting');
+      entries.push([key,value]);
+    }
+    return {version:1,values:Object.fromEntries(entries)};
+  }
+}
+export const preferences=new Preferences();
