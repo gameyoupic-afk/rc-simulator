@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { profiles, sourceAtPilot, SoundPath } from '../src/audio/Acoustics.js';
+import { windMix } from '../src/audio/FieldAmbience.js';
+
+test('wind starts quietly at 4 m/s and stays attenuated in a strong gust',()=>{
+  for(const speed of [-1,0,2.2,3.99]) assert.equal(windMix(speed),0);
+  assert(windMix(4)>0&&windMix(4)<windMix(6));
+  assert(windMix(6)<windMix(9));
+  assert.equal(windMix(19),.4);
+});
+
+test('prop mix trims both harmonics and wash without retuning the EDF',()=>{
+  assert.equal(profiles.prop.mix,.45);
+  assert.equal(profiles.edf.mix,1);
+});
 
 const origin={x:0,y:0,z:0},right={x:1,z:0};
 const sample=(x,vx=0,throttle=1,type='prop',crashed=false)=>sourceAtPilot({

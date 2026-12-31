@@ -44,6 +44,13 @@ function call(ctx,destination,now){
   }
 }
 
+// The pilot hears the same instantaneous wind as the HUD, including gusts.
+export function windMix(speed) {
+  if (!(speed >= 4)) return 0;
+  const u = Math.min(1, (speed - 4) / 5);
+  return .14 + .26 * u * u * (3 - 2 * u);
+}
+
 export class FieldAmbience {
   constructor(ctx,destination,buffer){
     this.ctx=ctx;
@@ -52,17 +59,33 @@ export class FieldAmbience {
     this.bed.connect(destination);
     this.birds=ctx.createGain();
     this.birds.connect(this.bed);
+    this.wind=ctx.createGain();
+    this.wind.gain.value=0;
+    this.wind.connect(this.bed);
+    this.windTarget=0;
     this.next=ctx.currentTime+2.5;
     this.bands=[-.62,.62].map((side,i)=>{
       const pan=ctx.createStereoPanner();
       pan.pan.value=side;
-      pan.connect(this.bed);
+      pan.connect(this.wind);
       return {low:noiseBand(ctx,pan,buffer,270,.8,i*2.4),
         leaves:noiseBand(ctx,pan,buffer,1650,.95,1.2+i*2.6)};
     });
   }
   update(t,wind,hour,volume,engine){
-    const breeze=Math.min(1,Math.max(0,wind.speedMps+wind.gustMps)/9);
+    const speed=Math.max(0,wind.speedMps+wind.gustMps);
+    const breeze=Math.min(1,speed/9);
+    const target=windMix(speed);
+    if(target!==this.windTarget){
+      const gain=this.wind.gain;
+      // A short release reaches digital silence without a click on gust edges.
+      const current=gain.value;
+      gain.cancelScheduledValues(t);
+      gain.setValueAtTime(current,t);
+      if(target===0)gain.linearRampToValueAtTime(0,t+.018);
+      else gain.setTargetAtTime(target,t,.12);
+      this.windTarget=target;
+    }
     const daylight=hour>=6&&hour<19;
     const duck=1/(1+4*engine);
     this.bed.gain.setTargetAtTime(volume*duck,t,.19);

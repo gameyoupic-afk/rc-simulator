@@ -65,7 +65,8 @@ export class PropAudio {
     if(!this.audible)drive(this.master.gain,.82);
     this.audible=true;
     const level=(heard?.gain??0)*this.engine;
-    drive(this.motor.gain,level);
+    // Scale the tones and prop wash together, preserving the original bird ducking.
+    drive(this.motor.gain,level*this.profile.mix);
     if(heard){
       const limit=this.ctx.sampleRate*.46;
       for(const {order,osc,volume,level} of this.tones){

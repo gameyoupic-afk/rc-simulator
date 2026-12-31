@@ -5,10 +5,10 @@ const clamp = (x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export const profiles = {
   // Harmonic orders relative to the shaft. Two blades and a 14-pole outrunner.
   prop: { rated:10000, tones:[[1,.045],[2,.235],[4,.10],[6,.052],[7,.028],[8,.024],[14,.015]],
-    wash:.42, center:1100, bandwidth:.72 },
+    wash:.42, center:1100, bandwidth:.72, mix:.45 },
   // Placeholder for a future 12-blade electric ducted fan. Requires actual fan RPM.
   edf: { rated:36000, tones:[[1,.048],[2,.024],[6,.016],[12,.048],[24,.009]],
-    wash:.82, center:2450, bandwidth:.54 }
+    wash:.82, center:2450, bandwidth:.54, mix:1 }
 };
 
 export function sourceAtPilot(flight,station,right,profile){
