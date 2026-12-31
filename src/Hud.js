@@ -19,9 +19,13 @@ export class Hud {
   constructor({views,tx,audio,reset,quality}) {
     this.tx=tx;
     this.radio=new RadioMonitor(el('radio'),el('radio-options'),tx);
+    tx.onPreview=(sticks,cmd)=>this.radio.preview(sticks,cmd);
     const modes=el('stick-mode');
     tx.onLayoutChange=()=>{
       el('home-mode').textContent='Mode '+tx.settings.mode;
+      el('tx-source').textContent=tx.device?'USB':'키보드';
+      el('tx-left').textContent=tx.settings.mode===1?'엘리베이터':'스로틀';
+      el('tx-right').textContent=tx.settings.mode===1?'스로틀':'엘리베이터';
       modes.disabled=!!tx.sweep;
       for(const control of modes.querySelectorAll('input'))control.checked=+control.value===tx.settings.mode;
     };

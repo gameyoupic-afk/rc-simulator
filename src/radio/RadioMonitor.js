@@ -27,6 +27,7 @@ const storageKey='sagot.radio.display.v1';
 export class RadioMonitor {
   constructor(host,settings,tx){
     this.host=host;
+    this.hudParent=host.parentElement;
     this.tx=tx;
     this.controls={};
     let saved={};
@@ -52,7 +53,7 @@ export class RadioMonitor {
   apply(){
     const prefs=Object.fromEntries(Object.entries(this.controls).map(([key,c])=>[key,c.value]));
     try {localStorage.setItem(storageKey,JSON.stringify(prefs));} catch { /* storage optional */ }
-    this.host.hidden=prefs.side==='off';
+    this.host.hidden=!this.previewing&&prefs.side==='off';
     this.host.dataset.side=prefs.side;
     this.host.dataset.size=prefs.size;
     const model=radioModels.get(prefs.model);
@@ -112,14 +113,29 @@ export class RadioMonitor {
     }else side.value=this.lastSide;
     this.apply();
   }
+  setPreview(slot){
+    if(!!slot===!!this.previewing)return;
+    this.previewing=!!slot;
+    (slot||this.hudParent).append(this.host);
+    this.host.hidden=!slot&&this.controls.side.value==='off';
+    this.resetDisplay();
+    this.loadModel();
+  }
+  preview(input,cmd){
+    if(!this.previewing)return;
+    const mode=this.tx.settings.mode;
+    this.draw(sticks(input,mode),this.tx.device?'USB':'KEY',mode,Math.round(cmd.throttle*100));
+  }
   update(cmd){
-    if(this.host.hidden)return;
+    if(this.previewing||this.host.hidden)return;
     const tx=this.tx;
     const usb=tx.device&&!tx.touch;
     const mode=tx.settings.mode;
     const values=sticks(usb?tx.stickInput:cmd,mode);
     const source=tx.touch?'TOUCH':usb?(tx.armed?'USB':'USB HOLD'):'KEY';
-    const power=Math.round(cmd.throttle*100);
+    this.draw(values,source,mode,Math.round(cmd.throttle*100));
+  }
+  draw(values,source,mode,power){
     if(this.view&&!this.view.canvas.hidden){
       this.view.update(values,source,mode,power);
       return;

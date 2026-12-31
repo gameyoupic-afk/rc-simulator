@@ -1,3 +1,5 @@
+import { StickCalibration } from './StickCalibration.js';
+
 const clamp = (v, min = -1, max = 1) => Math.max(min, Math.min(max, v));
 const noCommand = () => ({ roll: 0, pitch: 0, yaw: 0, throttle: 0 });
 const names = { roll: '에일러론', pitch: '엘리베이터', yaw: '러더', throttle: '스로틀' };
@@ -78,7 +80,7 @@ export class Transmitter {
       if (event.target?.closest?.('input, select, textarea, [contenteditable="true"]')) return;
       event.preventDefault();
       if (event.repeat) return;
-      if (event.code === 'KeyX') this.reset();
+      if (event.code === 'KeyX' && !this.panel?.getClientRects().length) this.reset();
       this.held.add(event.code);
       this.taps.add(event.code);
     });
@@ -97,6 +99,7 @@ export class Transmitter {
     this.held.clear();
     this.touch = null;
     this.throttle = 0;
+    this.previewThrottle = 0;
     this.armed = false;
     this.stickInput = noCommand();
     this.label = this.device ? 'USB · 스로틀 최저로' : '키보드';
@@ -178,47 +181,118 @@ export class Transmitter {
       return input;
     }
     this.label = '키보드';
-    const tapOnly = !this.held.has('KeyW') && !this.held.has('KeyS');
-    const seconds = clamp(dt, tapOnly ? 0.035 : 0, 0.1);
-    this.throttle = clamp(this.throttle + (down('KeyW') - down('KeyS')) * seconds, 0, 1);
-    const output = {
-      throttle: this.throttle,
-      pitch: 0.52 * (down('ArrowDown') - down('ArrowUp')),
-      roll: 0.65 * (down('ArrowRight') - down('ArrowLeft')),
-      yaw: 0.5 * (down('KeyD') - down('KeyA'))
-    };
+    const output = this.keyboard(dt, this.throttle, down);
+    this.throttle = output.throttle;
     this.taps.clear();
     return output;
   }
 
+  keyboard(dt, throttle, down) {
+    const tapOnly = !this.held.has('KeyW') && !this.held.has('KeyS');
+    const seconds = clamp(dt, tapOnly ? 0.035 : 0, 0.1);
+    throttle = clamp(throttle + (down('KeyW') - down('KeyS')) * seconds, 0, 1);
+    return {
+      throttle,
+      pitch: 0.52 * (down('ArrowDown') - down('ArrowUp')),
+      roll: 0.65 * (down('ArrowRight') - down('ArrowLeft')),
+      yaw: 0.5 * (down('KeyD') - down('KeyA'))
+    };
+  }
+
   mount() {
     this.panel.innerHTML = `
-      <div class="tx-row"><label>입력 장치 <select data-source></select></label></div>
+      <label class="tx-device">입력 장치 <select data-source></select></label>
       <div class="tx-hint" data-guide>USB 송신기를 연결한 뒤 스틱을 움직이거나 버튼을 눌러 주세요.</div>
+      <div class="meter-header"><h3>채널 모니터</h3>
+        <div class="meter-key"><i></i>스틱 <b></b>출력</div>
+        <button type="button" data-calibrate hidden>스틱 보정</button>
+      </div>
+      <div class="meters">
+        ${channels.map((key,i) => `
+          <div class="channel" data-meter-key="${key}">
+            <span>${names[key]}</span><small>${['← →','↑ ↓','A D','W S'][i]}</small>
+            <div class="track" aria-hidden="true"><b></b><i></i></div>
+            <span class="tx-value" data-value="${key}">0%</span>
+          </div>`).join('')}
+      </div>
+      <div class="tx-hint" role="status"></div>
+      <section data-wizard hidden>
+        <ol><li>1　범위</li><li>2　중립</li><li>3　확인</li></ol>
+        <div class="tx-step"></div>
+        <div class="tx-actions">
+          <button type="button" data-cancel>취소</button>
+          <button type="button" data-next>다음</button>
+        </div>
+      </section>
       <div data-settings hidden></div>`;
+    this.meters = Array.from(this.panel.querySelectorAll('.channel'));
+    this.start = this.panel.querySelector('[data-calibrate]');
+    this.start.onclick = () => this.beginCalibration();
+    this.hint = this.panel.querySelector('[role=status]');
+    this.wizard = this.panel.querySelector('[data-wizard]');
+    this.next = this.panel.querySelector('[data-next]');
+    this.next.onclick = () => this.advanceCalibration();
+    this.panel.querySelector('[data-cancel]').onclick = () => this.cancelCalibration();
     this.source = this.panel.querySelector('[data-source]');
     this.options = this.panel.querySelector('[data-settings]');
     this.guide = this.panel.querySelector('[data-guide]');
     this.source.onchange = () => this.selectDevice(this.pads().find(pad => String(pad.index) === this.source.value));
     this.source.onfocus = () => this.refreshDevices();
     this.refreshDevices();
+    this.renderSettings();
     // The flight loop pauses when settings are open. Keep sampling the
     // transmitter independently so the calibration sweep still sees extrema.
     this.monitor = setInterval(() => {
-      if (!this.device || !this.panel.getClientRects().length) return;
+      if (this.panel.getClientRects().length) this.preview();
+    }, 40);
+  }
+
+  preview() {
+    let input, sticks = noCommand();
+    if (this.device) {
       const pad = this.currentPad();
       if (!pad) {
         this.selectDevice(null);
         this.refreshDevices();
         return;
       }
-      if (this.sweep) this.sampleSweep(pad.axes);
-      const input = decode(pad.axes, this.settings, this.stickInput);
-      for (const key of channels) {
-        const display = this.options.querySelector('[data-value="' + key + '"]');
-        if (display) display.textContent = input ? Math.round(input[key] * 100) + '%' : '—';
+      const draft = this.sweep;
+      const settings = draft?.step === 2 ? { ...this.settings, calibration: draft.ranges } : this.settings;
+      input = decode(pad.axes, settings, sticks);
+      if (draft) {
+        const ready = draft.sample(pad.axes);
+        this.next.disabled = !Object.values(ready).every(Boolean);
+        for (const row of this.meters) {
+          const key = row.dataset.meterKey;
+          const label = ready[key] ? '확인' : draft.step === 0 ? '이동' : key === 'throttle' ? '내리기' : '중립';
+          const tag = row.querySelector('small');
+          if (tag.textContent !== label) tag.textContent = label;
+          row.classList.toggle('ready', ready[key]);
+        }
       }
-    }, 40);
+    } else {
+      const now = performance.now();
+      const down = code => Number(this.held.has(code) || this.taps.has(code));
+      sticks = input = down('KeyX') ? noCommand() : this.keyboard((now - (this.previewTime ?? now)) / 1000, this.previewThrottle, down);
+      this.previewTime = now;
+      this.previewThrottle = input.throttle;
+      this.taps.clear();
+    }
+    for (const row of this.meters) {
+      const key = row.dataset.meterKey;
+      const zero = key === 'throttle' ? 0 : 50;
+      const output = (input?.[key] ?? 0) * (100 - zero);
+      const position = zero + (input ? sticks[key] : 0) * (100 - zero);
+      const label = input ? Math.round(input[key] * 100) + '%' : '—';
+      const signature = [output,position,label].join('/');
+      if (row.signature === signature) continue;
+      row.signature = signature;
+      row.style.setProperty('--start', (zero + Math.min(output, 0)) + '%');
+      row.style.setProperty('--span', Math.abs(output) + '%');
+      row.style.setProperty('--stick', position + '%');
+      row.querySelector('[data-value]').textContent = label;
+    }
+    this.onPreview?.(input ? sticks : noCommand(), input ?? noCommand());
   }
 
   refreshDevices() {
@@ -233,28 +307,36 @@ export class Transmitter {
     if (!this.options) return;
     this.onLayoutChange?.();
     const pad = this.currentPad();
-    this.options.hidden = !pad;
+    this.options.hidden = !pad || !!this.sweep;
+    for (const el of this.options.querySelectorAll('select, input, button')) el.disabled = !!this.sweep;
+    this.wizard.hidden = !this.sweep;
+    this.start.hidden = !pad || !!this.sweep;
+    this.hint.textContent = this.sweep ? '' : pad ? '비행 전 스로틀을 최저로 내려 주세요.' : '방향키와 W S · A D로 스틱을 시험하세요. X로 스로틀을 끕니다.';
+    this.hint.hidden = !!this.sweep;
+    this.source.disabled = !!this.sweep;
+    this.meters.forEach((row, i) => {
+      row.classList.remove('ready');
+      row.querySelector('small').textContent = pad ? '축 ' + (this.settings.axis[channels[i]] + 1) : ['← →','↑ ↓','A D','W S'][i];
+    });
     this.guide.hidden = !!pad;
-    if (!pad) return;
+    if (!pad || this.sweep) return;
     const s = this.settings;
     const axisOptions = Array.from(pad.axes, (_, i) => '<option value="' + i + '">축 ' + (i + 1) + '</option>').join('');
     this.options.innerHTML = `
-      <div class="tx-row">
+      <div class="tx-row"><h3>채널 설정</h3>
         <label>듀얼 레이트 % <input type="number" min="10" max="100" data-setting="rate"></label>
         <label>엑스포 % <input type="number" min="0" max="90" data-setting="expo"></label>
+        <button type="button" data-defaults>기본값</button>
       </div>
-      <div class="tx-channels" style="display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:6px">
-        <span>채널</span><span>입력</span><span>반전</span><span>트림 %</span><span>출력</span>
+      <div class="tx-channels">
+        <span>채널</span><span>입력</span><span>반전</span><span>트림 %</span>
         ${channels.map(key => `
           <span>${names[key]}</span>
           <select data-axis="${key}" aria-label="${names[key]} 축">${axisOptions}</select>
           <input type="checkbox" data-reverse="${key}" aria-label="${names[key]} 반전">
           ${key === 'throttle' ? '<span>—</span>' : `<input type="number" data-trim="${key}" min="-20" max="20" aria-label="${names[key]} 트림">`}
-          <span class="tx-value" data-value="${key}"></span>`).join('')}
-      </div>
-      <div class="tx-row"><button type="button" data-calibrate>보정 시작</button>
-        <button type="button" data-defaults>기본값</button></div>
-      <div class="tx-hint" role="status">비행 전 스로틀을 최저로 내려 주세요.</div>`;
+          `).join('')}
+      </div>`;
     for (const el of this.options.querySelectorAll('input[type=number]')) {
       const owner = el.dataset.trim ? s.trim : s;
       const key = el.dataset.trim || el.dataset.setting;
@@ -283,7 +365,6 @@ export class Transmitter {
       el.checked = !!s.reverse[key];
       el.onchange = () => { s.reverse[key] = el.checked; this.save(); };
     }
-    this.options.querySelector('[data-calibrate]').onclick = () => this.calibrate();
     this.options.querySelector('[data-defaults]').onclick = () => {
       if (!this.sweep) {
         this.settings = profile(this.settings.mode);
@@ -294,47 +375,45 @@ export class Transmitter {
     };
   }
 
-  sampleSweep(axes) {
-    for (const key of channels) {
-      const axis = this.settings.axis[key];
-      const value = axes[axis];
-      const range = this.sweep[axis] ??= { min: value, max: value };
-      range.min = Math.min(value, range.min);
-      range.max = Math.max(value, range.max);
-    }
+  beginCalibration() {
+    const pad = this.currentPad();
+    if (!pad || this.sweep) return;
+    this.reset();
+    this.sweep = new StickCalibration(this.settings);
+    this.renderSettings();
+    this.showStep();
   }
 
-  calibrate() {
+  showStep() {
+    const step = this.sweep.step;
+    this.wizard.querySelectorAll('li').forEach((el, i) => el.setAttribute('aria-current', i === step ? 'step' : 'false'));
+    this.wizard.querySelector('.tx-step').textContent = [
+      '두 스틱을 네 모서리까지 천천히 돌리세요. 네 채널 모두 양 끝까지 움직인 뒤 다음을 누르세요.',
+      '스로틀을 맨 아래로 내리고 나머지 축을 가운데에 놓으세요. 방향이 반대라면 취소 후 채널 반전을 확인하세요.',
+      '스틱을 다시 움직여 보정된 출력을 확인하세요. 저장하려면 스로틀을 맨 아래로 내리세요.'
+    ][step];
+    this.next.textContent = ['다음 →', '중립 확인 →', '보정 저장'][step];
+    this.preview();
+    this.wizard.scrollIntoView({block:'nearest'});
+  }
+
+  advanceCalibration() {
     const pad = this.currentPad();
-    if (!pad) return;
-    const hint = this.options.querySelector('.tx-hint');
-    if (!this.sweep) {
-      this.reset();
-      this.sweep = {};
-      this.onLayoutChange?.();
-      this.sampleSweep(pad.axes);
-      this.options.querySelectorAll('input,select').forEach(el => { el.disabled = true; });
-      this.options.querySelector('[data-calibrate]').textContent = '중립 저장';
-      this.options.querySelector('[data-defaults]').textContent = '취소';
-      hint.textContent = '모든 축을 양 끝까지 움직이고 스로틀은 최저, 나머지는 중립에 두고 저장하세요.';
-      return;
-    }
-    this.sampleSweep(pad.axes);
-    for (const key of channels) {
-      const axis = this.settings.axis[key];
-      const range = this.sweep[axis];
-      const span = range.max - range.min;
-      range.center = key === 'throttle' ? (range.min + range.max) / 2 : pad.axes[axis];
-      if (!(span > 0.45 && range.center > range.min + 0.15 * span && range.center < range.max - 0.15 * span)) {
-        hint.textContent = names[key] + ' 축의 전체 범위와 중립 위치를 다시 확인하세요.';
-        return;
-      }
-    }
-    this.settings.calibration = this.sweep;
+    if (!pad || !this.sweep?.advance(pad.axes)) return;
+    if (this.sweep.step < 3) return this.showStep();
+    this.settings.calibration = this.sweep.ranges;
     this.sweep = null;
     this.save();
     this.renderSettings();
-    this.options.querySelector('.tx-hint').textContent = '보정 완료 · 스로틀 출력이 최저에서 0%인지 확인하세요.';
+    this.hint.textContent = '보정 완료 · 비행 전 스로틀을 최저로 내려 주세요.';
+  }
+
+  cancelCalibration() {
+    this.previewThrottle = 0;
+    this.previewTime = null;
+    if (!this.sweep) return;
+    this.sweep = null;
+    this.renderSettings();
   }
 
   dispose() {

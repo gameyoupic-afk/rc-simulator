@@ -8,6 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2396d6ff' d='M1 1h14v14H1z'/%3E%3Cpath fill='%236baadd' d='M17 1h14v14H17z'/%3E%3Cpath fill='%234064ad' d='M1 17h14v14H1z'/%3E%3Cpath fill='%2313223b' d='M17 17h14v14H17z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./src/style.css">
   <link rel="stylesheet" href="./src/deck.css">
+  <link rel="stylesheet" href="./src/transmitter.css">
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
   </script>
@@ -169,13 +170,22 @@
         <small id="lens-note">배경 흐림은 Low 품질과 비행 중에는 꺼집니다.</small>
       </div>
       <div data-page id="controls" hidden>
+        <section class="radio-view">
+          <div class="tx-stage">
+            <div class="tx-caption">TX16S <span>MKII</span><b id="tx-source"></b></div>
+            <div id="tx-model"></div>
+            <div class="tx-axes"><span>러더 · <b id="tx-left"></b></span><span>에일러론 · <b id="tx-right"></b></span></div>
+          </div>
+          <div id="radio-options"></div>
+        </section>
+        <section class="tx-input">
         <fieldset id="stick-mode">
       <legend>조종 모드</legend>
       <label><input type="radio" name="stick-mode" value="1"><strong>Mode 1</strong><small>오른쪽 스로틀</small></label>
       <label><input type="radio" name="stick-mode" value="2"><strong>Mode 2</strong><small>왼쪽 스로틀</small></label>
     </fieldset>
-        <h3>송신기 표시</h3><div id="radio-options"></div>
-    <h3>조종기</h3><div id="tx"></div>
+          <div id="tx"></div>
+        </section>
       </div>
       <div data-page id="mix" hidden>
         <h3>소리 · 조종자 위치 기준</h3>

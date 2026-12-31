@@ -103,7 +103,13 @@ export class FlightDeck {
         input.value=value;input.oninput();
       });
     };
+    const showRadio=active=>{
+      panel.classList.toggle('tx-open',active);
+      hud.radio.setPreview(active?el('tx-model'):null);
+      if(!active)hud.tx.cancelCalibration();
+    };
     const tab=name=>{
+      showRadio(name==='controls');
       for(const node of all('[data-page]'))node.hidden=node.id!==name;
       for(const b of all('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===name);
       el('options').scrollTop=0;
@@ -122,6 +128,7 @@ export class FlightDeck {
       el('close').focus({preventScroll:true});
     };
     const close=()=>{
+      showRadio(false);
       panel.close();
       el('wind-home').append(el('wind-panel'));
       hud.clearInput();
