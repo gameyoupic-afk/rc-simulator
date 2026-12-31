@@ -1,5 +1,13 @@
 # Bluesky RC 회원 설정 연결
 
+## 현재 운영 상태
+
+서울 프로젝트의 공개 URL과 브라우저용 키를 설정했다. Supabase의 이메일 인증은 활성화됐고 Google은 비활성 상태다. 프로젝트 소유자가 SQL을 실행했고 익명 접근은 42501로 차단된다. 로그인 요청이나 기존 세션이 없는 게스트는 인증 SDK를 내려받지 않는다.
+
+관리자는 Authentication의 Confirm sign up과 Magic link or OTP 메일 본문에 각각 `<p>Bluesky RC 인증번호는 <strong>{{ .Token }}</strong>입니다.</p>`를 저장한다. 팀원 주소로 받은 번호는 게임 안에만 입력한다. 첫 저장 후 새로고침해 복원을 확인한다. `teamEmailOnly`는 화면 안내용이고 실제 발송 범위는 Supabase 메일 설정이 결정한다.
+
+`node tools/check-cloud-connection.mjs https://gameyoupic-afk.github.io/rc-simulator/`는 실제 공개 키로 인증 설정과 익명 권한을 점검한다. 이 검사에서 인증번호 발송 요청은 네트워크로 보내지 않는다.
+
 ## 대상과 범위
 
 - 무료 조직의 전용 프로젝트를 사용한다. 프로젝트 생성 비용이 0인지 확인한다. 무료 할당량이나 인증이 부족하면 결제 없이 게스트 모드를 유지한다.

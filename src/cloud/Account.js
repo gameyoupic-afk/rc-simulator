@@ -37,6 +37,7 @@ export async function mountAccount(config){
   const note=el('cloud-note'),footer=el('storage-note'),logout=el('cloud-logout');
   const login=el('cloud-login'),code=el('cloud-code'),email=el('cloud-email');
   const google=el('cloud-google'),submit=el('cloud-submit');
+  const addressButton=el('cloud-address');
   let profile,client;
   const show=text=>{note.textContent=text;};
   const status=kind=>{
@@ -54,27 +55,51 @@ export async function mountAccount(config){
   el('cloud-close').onclick=()=>dialog.close();
   dialog.onkeydown=e=>e.stopPropagation();
   const action=async(fn)=>{
-    for(const b of [submit,google,logout])b.disabled=true;
-    try{await fn();}catch{show('요청에 실패했습니다. 인증 정보와 연결 상태를 확인해 주세요.');}
-    finally{for(const b of [submit,google,logout])b.disabled=false;}
+    const controls=[submit,google,logout,addressButton,email,code];
+    if(submit.disabled)return;
+    for(const b of controls)b.disabled=true;
+    try{await fn();}catch(error){
+      if(error.status===429)show('인증 요청이 너무 많습니다. 잠시 후 다시 시도하세요.');
+      else if(error.code==='otp_expired')show('인증번호가 잘못되었거나 만료됐습니다. 번호를 확인하거나 이메일을 다시 입력하세요.');
+      else if(error.code==='email_address_not_authorized')show('현재 Supabase 프로젝트 팀원 이메일로만 인증할 수 있습니다.');
+      else show('요청에 실패했습니다. 인증 정보와 연결 상태를 확인해 주세요.');
+    }finally{
+      for(const b of controls)b.disabled=false;
+      if(!code.hidden&&dialog.open)code.focus();
+    }
   };
   try{
-    client=await connect(config);
     const url=new URL(location.href);
-    const authCode=url.searchParams.get('code');
+    const authCode=config.google&&url.searchParams.get('code');
+    // Keep the SDK and network requests off the guest's launch path.
+    const getClient=async()=>client??=await connect(config);
+    const returning=!!authCode||!!sessionStorage.getItem('bluesky-auth-v1');
+    if(returning)await getClient();
     if(authCode){
       url.searchParams.delete('code');
       history.replaceState(null,'',url);
       const {error}=await client.auth.exchangeCodeForSession(authCode);
       if(error)throw error;
     }
-    const {data:{session},error}=await client.auth.getSession();
-    if(error)throw error;
+    const session=returning?(await client.auth.getSession()).data.session:null;
     if(!session){
       login.hidden=!config.emailCode;
       google.hidden=!config.google;
-      show('로그인하면 다른 기기에서도 내 설정을 불러올 수 있습니다. 창을 닫으면 게스트로 계속합니다.');
+      const intro=config.teamEmailOnly
+        ?'현재 이메일 로그인은 Supabase 프로젝트 팀원 전용입니다. 누구나 창을 닫고 게스트로 비행할 수 있습니다.'
+        :'로그인하면 다른 기기에서도 내 설정을 불러올 수 있습니다. 창을 닫으면 게스트로 계속합니다.';
+      show(intro);
+      addressButton.onclick=()=>{
+        code.value='';
+        code.required=false;
+        code.hidden=addressButton.hidden=true;
+        email.readOnly=false;
+        submit.textContent='이메일 인증번호 받기';
+        show(intro);
+        email.focus();
+      };
       google.onclick=()=>action(async()=>{
+        await getClient();
         const redirectTo=location.origin+location.pathname;
         const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo}});
         if(error)throw error;
@@ -83,18 +108,20 @@ export async function mountAccount(config){
         e.preventDefault();
         action(async()=>{
           const address=email.value.trim();
+          show(code.hidden?'인증번호를 요청하고 있습니다.':'인증번호를 확인하고 있습니다.');
+          await getClient();
           if(code.hidden){
             const {error}=await client.auth.signInWithOtp({email:address});
             if(error)throw error;
             email.readOnly=true;
-            code.hidden=false;
+            code.hidden=addressButton.hidden=false;
             code.required=true;
             submit.textContent='인증하고 로그인';
             show('메일로 받은 인증번호를 입력하세요. 로그인하면 게임이 다시 열립니다.');
-            code.focus();
           }else{
             const {error}=await client.auth.verifyOtp({email:address,token:code.value.trim(),type:'email'});
             if(error)throw error;
+            code.value='';
             location.reload();
           }
         });
