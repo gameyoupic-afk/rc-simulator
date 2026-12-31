@@ -1,4 +1,4 @@
-// Read-only connection check. Intercept all auth mutations, including OTP.
+// Read-only connection check. Intercept all auth mutations, including registration.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {resolve} from 'node:path';
@@ -10,18 +10,19 @@ const tag=process.argv[2]?'live':'local';
 const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu']});
 try{
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
-  let requests=0,otp=0;
+  let requests=0,signup=0;
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin===cloud.url){
       requests++;
-      const options={headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'*'}};
+      const options={headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'}};
       if(req.method()==='OPTIONS')return route.fulfill({...options,status:204});
-      if(req.method()==='POST'&&url.pathname==='/auth/v1/otp'&&req.headers().apikey===cloud.publishableKey){
-        otp++;
-        return route.fulfill({...options,json:{}});
+      if(req.method()==='GET'&&url.pathname==='/auth/v1/settings')return route.fulfill({...options,json:{external:{email:true},disable_signup:false,mailer_autoconfirm:true}});
+      if(req.method()==='POST'&&url.pathname==='/auth/v1/signup'&&req.headers().apikey===cloud.publishableKey){
+        signup++;
+        return route.fulfill({...options,status:422,json:{error_code:'user_already_exists',code:'user_already_exists',msg:'Duplicate ID'}});
       }
       return route.abort();
     }
@@ -35,22 +36,24 @@ try{
   });
   await page.goto(site);
   await page.waitForSelector('#load',{state:'hidden'});
-  await page.click('#cloud-open');
+  await page.click('#briefing [data-cloud=save]');
   assert.equal(requests,0,'guest should not contact cloud services');
-  assert.equal(await page.isHidden('#cloud-google'),!cloud.google);
   await mkdir('captures',{recursive:true});
-  await page.screenshot({path:'captures/'+tag+'-email-start.jpg',quality:90});
-  await page.fill('#cloud-email','simulated@example.test');
+  await page.screenshot({path:'captures/'+tag+'-pilot-start.jpg',quality:90});
+  await page.fill('#cloud-id','모의조종사');
+  await page.fill('#cloud-password','fixture-only');
   await page.click('#cloud-submit');
-  await page.waitForSelector('#cloud-code',{timeout:13000});
-  assert.equal(otp,1);
-  await page.click('#cloud-address');
-  assert(await page.isEditable('#cloud-email'));
+  await page.waitForFunction(()=>document.querySelector('#cloud-note').textContent.includes('이미 사용'),null,{timeout:15000});
+  assert.equal(signup,1);
+  await page.click('#cloud-switch');
+  assert.equal(await page.textContent('#cloud-heading'),'설정 불러오기');
+  assert(await page.isEditable('#cloud-id'));
+  assert.equal(await page.inputValue('#cloud-password'),'');
   await page.click('#cloud-close');
   await page.click('#launch');
   await page.waitForSelector('#hud');
   assert.deepEqual(errors,[]);
-  console.log(tag,'guest, login dialog, SDK integrity, intercepted OTP, change address and flight passed');
+  console.log(tag,'guest, login dialog, SDK integrity, intercepted sign-up, load dialog and flight passed');
   const headers={apikey:cloud.publishableKey};
   const auth=await fetch(cloud.url+'/auth/v1/settings',{headers,redirect:'error'});
   assert.equal(auth.status,200);
@@ -59,5 +62,5 @@ try{
   const res=await fetch(cloud.url+'/rest/v1/pilot_settings?select=revision&limit=0',{headers,redirect:'error'});
   assert([401,403].includes(res.status));
   assert.equal((await res.json()).code,'42501');
-  console.log('Live Auth 200, anonymous settings access denied, no email sent');
+  console.log('Live Auth 200, anonymous settings access denied, no user created',{signupDisabled:settings.disable_signup,autoConfirm:settings.mailer_autoconfirm});
 }finally{await browser.close();}

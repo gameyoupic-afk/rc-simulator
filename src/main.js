@@ -18,7 +18,7 @@ import { PropAudio } from './PropAudio.js';
 
 import {Showroom} from './Showroom.js';
 import {WindControl} from './environment/WindControl.js';
-import {cloud} from './cloud/config.js';
+import {cloud} from './cloud/config.js?pilot-id-v1';
 
 const el=id=>document.getElementById(id);
 function stage(value,label){
@@ -27,9 +27,9 @@ function stage(value,label){
   el('stage').textContent=label;
 }
 let startSync;
-if(/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cloud.url)&&cloud.publishableKey.startsWith('sb_publishable_')&&(cloud.google||cloud.emailCode)){
+if(/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cloud.url)&&cloud.publishableKey.startsWith('sb_publishable_')&&cloud.pilotId){
   stage(8,'비행 설정 불러오는 중');
-  try{startSync=await (await import('./cloud/Account.js')).mountAccount(cloud);}
+  try{startSync=await (await import('./cloud/Account.js?pilot-id-v1')).mountAccount(cloud);}
   catch{console.warn('클라우드 연결 실패 · 게스트 모드');}
 }
 stage(15,'그래픽 준비 중');

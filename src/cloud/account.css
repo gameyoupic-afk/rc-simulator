@@ -9,10 +9,32 @@
 #cloud-dialog button:hover{border-color:#a7d8ff}
 #cloud-dialog button:disabled{opacity:.6}
 #cloud-dialog #cloud-close{position:absolute;right:12px;top:10px;width:34px;font-size:22px;padding:1px;background:none;border:0;margin:0}
-#cloud-dialog :is(#cloud-google,#cloud-save,#cloud-submit){background:#a4d9ff;color:#082540}
-@media(max-width:560px){
-  .hangar-tools:has(#cloud-open:not([hidden])){gap:4px}
-  .hangar-tools:has(#cloud-open:not([hidden])) button{font-size:12px;padding:0 7px;height:36px}
-  #panel .deck-footer:has(#cloud-quick:not([hidden])){flex-wrap:wrap}
-  #panel .deck-footer:has(#cloud-quick:not([hidden])) button{font-size:12px;padding:6px}
+#cloud-dialog :is(#cloud-confirm,#cloud-submit){background:#a4d9ff;color:#082540}
+#cloud-dialog label{display:block;font-size:14px;font-weight:600;margin-top:16px}
+#cloud-dialog input{margin-top:7px;font-size:16px;font-weight:400}
+#cloud-dialog input:focus{outline:2px solid #a4d9ff}
+#cloud-dialog #cloud-switch{font-size:13px;background:transparent;border:0;color:#b2dcff;padding:8px}
+#cloud-warning{font-size:13px;color:#c7d7e9;margin:12px 0 16px}
+.cloud-actions{display:flex;gap:6px;align-items:center}
+.cloud-actions button{white-space:nowrap}
+#briefing .cloud-actions [data-cloud=save],#panel .cloud-actions [data-cloud=save]{color:#b9e4ff;border-color:#85c9ff91;background:#17466dec}
+#briefing .cloud-actions button:hover,#panel .cloud-actions button:hover{background:#2a5b85}
+@media(max-width:760px){
+  #panel .deck-footer{flex-wrap:wrap;gap:6px}
+  #panel .deck-footer button{font-size:12px;padding:7px}
+  .hangar-tools button{font-size:12px;height:36px;padding:0 7px}
+  .hangar-tools,.cloud-actions{gap:4px}
+}
+@media(max-width:560px) and (orientation:portrait), (max-width:700px) and (orientation:landscape){
+  #briefing .hangar-tools .cloud-actions{position:absolute;right:0;top:calc(100% + 6px)}
+}
+@media(max-width:480px){
+  #briefing .hangar-top{inset-inline:3vw}
+  #briefing .hangar-tools button{font-size:12px;padding:0 6px;height:35px;gap:4px}
+  #panel .deck-footer .cloud-actions{width:100%}
+  #panel .deck-footer .cloud-actions button{flex:1}
+}
+@media(max-width:365px){
+  .hangar-tools button[data-menu] svg{display:none}
+  #briefing .hangar-tools button{font-size:11px;padding:0 5px}
 }
