@@ -10,7 +10,7 @@ const dir='captures/'+label;
 await mkdir('captures',{recursive:true});await mkdir(dir);
 const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu']});
 try{
-  const page=await browser.newPage({viewport:{width:1600,height:820}});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1600,height:820}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});

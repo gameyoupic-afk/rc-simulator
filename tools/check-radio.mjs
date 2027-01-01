@@ -5,7 +5,7 @@ const address = process.argv[2] ?? 'http://127.0.0.1:8174/';
 const tag = address.startsWith('https:') ? 'public' : 'local';
 const browser = await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{channel:'chrome',args:['--enable-gpu']});
 try {
-  const page = await browser.newPage({viewport:{width:1366,height:768}});
+  const page = await browser.newPage({reducedMotion:'reduce',viewport:{width:1366,height:768}});
   page.setDefaultTimeout(90000);
   const errors = [];
   page.on('pageerror',e => errors.push(e.message));

@@ -11,7 +11,7 @@ const errors=[];
 let row=null,allowed=false,registration=null,logins=0;
 try{
   await mkdir('captures',{recursive:true});
-  const page=await browser.newPage({viewport:{width:1366,height:768}});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1366,height:768}});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',e=>{if(e.type()==='error'&&!e.text().includes('422'))errors.push(e.text().slice(0,180));});
   await page.route('**/*',async route=>{

@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core';
 const url=process.argv[2]??'http://127.0.0.1:8173/';
 const browser=await chromium.launch({channel:'chrome'});
 try{
-  const page=await browser.newPage();
+  const page=await browser.newPage({reducedMotion:'reduce'});
   // Load just the sound engine in an isolated origin. No speakers or microphone.
   await page.route(url,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Mix test</title>'}));
   if(!process.argv[2])await page.route(url+'src/**',route=>{

@@ -45,6 +45,10 @@ function lensMaterial(){
   });
 }
 
+// Seconds for one full turn of the parked aircraft, and the pause after a drag.
+export const TURN_SECONDS=40;
+const RESUME_SECONDS=2.5,ENTER_SECONDS=1.1;
+
 export class Showroom {
   constructor(renderer,pad){
     this.camera=new THREE.PerspectiveCamera(30,1,.15,14000);
@@ -55,11 +59,15 @@ export class Showroom {
     // Free width between the side panels, as fractions of the window.
     this.slot={center:.6,width:.46};
     this.span=1.22;
+    this.still=matchMedia('(prefers-reduced-motion: reduce)');
+    this.rest=0;this.rate=1;this.entry=1;this.slow=0;
     const turn=(x,y)=>{
+      this.rest=RESUME_SECONDS;this.rate=0;
       this.yaw-=x*.008;
       this.pitch=THREE.MathUtils.clamp(this.pitch+y*.006,.035,1.48);
     };
-    pad.onpointerdown=e=>pad.setPointerCapture(e.pointerId);
+    pad.onpointerdown=e=>{pad.setPointerCapture(this.pointer=e.pointerId);this.rest=RESUME_SECONDS;this.rate=0;};
+    this.held=()=>this.pointer!==undefined&&pad.hasPointerCapture(this.pointer);
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))turn(e.movementX,e.movementY);};
     pad.onkeydown=e=>{
       if(e.key.startsWith('Arrow'))turn((e.key==='ArrowRight')*14-(e.key==='ArrowLeft')*14,
@@ -70,11 +78,34 @@ export class Showroom {
       gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).find(n=>n>=2&&n<=4);
   }
 
+  // Play the short arrival of a newly chosen aircraft.
+  enter(){this.entry=this.still.matches?1:0;}
+  get moving(){return !this.still.matches;}
+  // Advance by real time, so the turn takes equally long at any frame rate.
+  advance(dt){
+    if(this.still.matches){this.entry=1;return;}
+    // Blurring the background is the expensive part. Drop it if this device
+    // cannot keep the turn smooth.
+    if(dt>0&&dt<.5){
+      this.slow=dt>.034?this.slow+dt:Math.max(0,this.slow-2*dt);
+      if(this.slow>3)this.struggling=true;
+    }
+    dt=Math.min(dt,.1);
+    this.entry=Math.min(1,this.entry+dt/ENTER_SECONDS);
+    if(this.held())this.rest=RESUME_SECONDS;
+    else if((this.rest-=dt)<=0){
+      this.rest=0;
+      this.rate=Math.min(1,this.rate+dt/1.5);
+      this.yaw=(this.yaw+dt*this.rate*2*Math.PI/TURN_SECONDS)%(2*Math.PI);
+    }
+  }
+  get arrival(){return 1-(1-this.entry)**3;}
+
   frame(center){
     const {camera,yaw,pitch}=this;
     const w=innerWidth,h=innerHeight;
     const portrait=matchMedia('(max-aspect-ratio: 1/1)').matches;
-    const distance=Math.max(1,this.span/1.22)*Math.max(.49,(portrait ? .79:.66/this.slot.width)*h/w,portrait ? .96:0)/Math.tan(Math.PI/12);
+    const distance=(1.22-.22*this.arrival)*Math.max(1,this.span/1.22)*Math.max(.49,(portrait ? .79:.74/this.slot.width)*h/w,portrait ? .96:0)/Math.tan(Math.PI/12);
     const [x,z]=world(Math.sin(yaw),Math.cos(yaw));
     camera.position.set(x*Math.cos(pitch),Math.sin(pitch),z*Math.cos(pitch)).multiplyScalar(distance).add(center);
     camera.setViewOffset(w,h,portrait?0:(.5-this.slot.center)*w,portrait ? .28*h:0,w,h);
@@ -95,7 +126,7 @@ export class Showroom {
 
   render(scene,enabled){
     const {renderer,camera}=this;
-    if(!enabled||!this.samples){
+    if(!enabled||!this.samples||this.struggling){
       this.release();
       renderer.render(scene,camera);
       return;
