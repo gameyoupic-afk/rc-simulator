@@ -25,7 +25,7 @@ try{
     await page.waitForFunction(id=>sagotAirfield.aircraft.userData.loaded&&sagotAirfield.flight.config.aircraft_id===id,id,{timeout:90000});
     await page.click('#launch',{timeout:60000});
     await page.evaluate(()=>sagotAirfield.views.set(2));
-    for(const [speed,angle] of [[2,45],[8,30],[18,35]]){
+    for(const [speed,angle] of [[8,30],[18,35]]){
       await page.evaluate(([speed,angle])=>{
         document.querySelector('#reset').click();
         const f=sagotAirfield.flight,half=-angle*Math.PI/360;

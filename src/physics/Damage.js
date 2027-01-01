@@ -34,8 +34,8 @@ export class DamageState {
   describe(){
     if(!this.level)return '';
     const list=[...new Set([...this.parts].map(p=>p.startsWith('wheel')?'gear':p))].map(p=>partNames[p]);
-    if(this.bent.size&&!this.gear)list.push(partNames.bent);
-    const title=this.level===2&&!this.gear?partNames.bent:LEVELS[this.level];
+    if(this.level===2&&!this.gear)return '2단계 · '+partNames.bent+(this.prop?', '+LEVELS[1]:'');
+    const title=LEVELS[this.level];
     return this.level+'단계 · '+title+(list.length>1||this.level===3?' ('+list.join(', ')+')':'');
   }
   get causeText(){return this.cause?causes[this.cause]+(this.speed>=.5?' '+this.speed.toFixed(1)+' m/s':''):'';}
