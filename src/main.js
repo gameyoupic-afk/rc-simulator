@@ -29,7 +29,7 @@ import {ReplayView} from './replay/ReplayView.js';
 
 import {LoadingScreen,finalStage} from './LoadingScreen.js?oden-v1';
 import {Showroom} from './Showroom.js';
-import {ShowStage} from './ShowStage.js';
+import {ShowStage} from './ShowStage.js?plain';
 import {WindControl} from './environment/WindControl.js';
 import {WindField} from './environment/WindField.js';
 import {cloud} from './cloud/config.js?pilot-id-v1';
@@ -304,7 +304,7 @@ const stageRing=new ShowStage(scene);
 function present3d(){
   const g=entry.config.aircraft_physics.geometry;
   showroom.span=Math.max(g.wingspan_m,g.length_m);
-  stageRing.place(startX,surfaceQuery.sample(startX,startZ).height,startZ,Math.max(g.wingspan_m,g.length_m)*.56,entry.accent_color??'#92d5ff');
+  stageRing.place(startX,surfaceQuery.sample(startX,startZ).height,startZ,Math.max(g.wingspan_m,g.length_m)*.56);
   showroom.enter();
 }
 present3d();
@@ -425,7 +425,7 @@ function frame(ms){
   sock.userData.update(sceneTime,mastWind,0);
   updateSagotVegetationWind(sceneTime,wind);
   if(!deck.home)hud.showWind(wind);
-  stageRing.update(deck.home&&ready,showroom.arrival,showroom.yaw/Math.PI);
+  stageRing.update(deck.home&&ready,showroom.arrival);
   const lens=deck.home?showroom.frame(shown.position):camera;
   const free=!deck.home&&views.mode===4;
   const nearGround=1-THREE.MathUtils.smoothstep(shown.position.y,1,12);
