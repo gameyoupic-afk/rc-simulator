@@ -258,6 +258,7 @@ export class Transmitter {
 
   preview() {
     let input, sticks = noCommand();
+    this.onSample?.(this.currentPad());
     if (this.device) {
       const pad = this.currentPad();
       if (!pad) {
@@ -330,7 +331,7 @@ export class Transmitter {
     this.guide.hidden = !!pad;
     if (!pad || this.sweep) return;
     const s = this.settings;
-    const axisOptions = Array.from(pad.axes, (_, i) => '<option value="' + i + '">축 ' + (i + 1) + '</option>').join('');
+    const axisOptions = Array.from(pad.axes, (_, i) => '<option value="' + i + '">축 ' + (i + 1) + (this.placeName?.('axis:' + i) ? ' · ' + this.placeName('axis:' + i) : '') + '</option>').join('');
     this.options.innerHTML = `
       <div class="tx-row"><h3>채널 설정</h3>
         <label>듀얼 레이트 % <input type="number" min="10" max="100" data-setting="rate"></label>

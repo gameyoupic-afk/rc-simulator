@@ -69,7 +69,11 @@ export class AircraftSwitches {
         for(let i=0;i<pad.axes.length;i++)if(!Object.values(this.tx.settings.axis).includes(i))
           options.push(['axis:'+i,'축 / 스위치 '+(i+1)]);
       }
-      const signature=options.map(x=>x[0]).join(',');
+      for(const option of options){
+      const place=option[0]&&this.tx.placeName?.(option[0]);
+      if(place)option[1]+=' · '+place;
+    }
+    const signature=options.join();
       if(select.dataset.signature===signature)continue;
       select.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
       select.dataset.signature=signature;

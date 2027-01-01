@@ -1,6 +1,9 @@
+import {validPlaces} from '../input/InputPlaces.js';
+
 // Only game settings are eligible for a snapshot. Auth state and unrelated
 // storage on the same GitHub Pages origin must never be included.
 const txPrefix='sagot.tx.v1.';
+const placesPrefix='sagot.tx.places.v1.';
 const axes=['roll','pitch','yaw','throttle'];
 const bounded=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -30,6 +33,7 @@ const rules={
 };
 function valid(key,value){
   if(Object.hasOwn(rules,key))return rules[key](value);
+  if(key.startsWith(placesPrefix))return key.length<=300&&validPlaces(value);
   return key.startsWith(txPrefix)&&key.length<=300&&transmitter(value);
 }
 export function readSnapshot(snapshot){
@@ -60,7 +64,7 @@ export class Preferences {
     if(!guestStorage)return;
     for(let i=0;i<guestStorage.length;i++){
       const key=guestStorage.key(i);
-      if(!Object.hasOwn(rules,key)&&!key?.startsWith(txPrefix))continue;
+      if(!Object.hasOwn(rules,key)&&!key?.startsWith(txPrefix)&&!key?.startsWith(placesPrefix))continue;
       try{
         const raw=guestStorage.getItem(key);
         if(valid(key,JSON.parse(raw)))this.values.set(key,raw);
