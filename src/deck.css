@@ -1,17 +1,11 @@
 :root{--sky:#92d5ff;--line:#d8edff44;--muted:#c1d4e8;--night:#081c32}
-#briefing,#panel,#load{--ice:var(--sky);color:#f7fbff;word-break:keep-all}
-#load{background:radial-gradient(ellipse at 50% 15%,#086eab,#0b335d 68%,#06182a)}
-.splash{width:min(59vw,76vh,350px)}
-.loading{position:absolute;inset:auto 7vw 8vh;letter-spacing:.02em}
-.loading div,.pair,.hangar-top,.under,.velocity,.deck-header,.deck-footer,.deck-brand,.readings,.badges,#milestones>div{display:flex;align-items:center;justify-content:space-between}
-#ready{width:100%;height:5px;margin-top:14px;appearance:none;border:none}
-#ready::-webkit-progress-bar{background:#ffffff40}
-#ready::-webkit-progress-value{background:var(--sky);transition:width .22s}
+#briefing,#panel{--ice:var(--sky);color:#f7fbff;word-break:keep-all}
+.pair,.hangar-top,.under,.velocity,.deck-header,.deck-footer,.deck-brand,.readings,.badges,#milestones>div{display:flex;align-items:center;justify-content:space-between}
 .glyph{width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
 #briefing{position:fixed;inset:0;overflow:auto;font-size:clamp(14px,1vw,18px);--row:clamp(41px,5.4vh,60px);--gap:clamp(10px,1.7vh,24px);background:linear-gradient(90deg,#041425f5,#061b34e6 19%,#0a2644ba 33%,transparent 58%),linear-gradient(0deg,#05192ec9,transparent 32%,transparent 81%,#05192e66)}
 .hangar-top{position:absolute;inset:4vh 2vw auto;z-index:1;pointer-events:none}
 .hangar-tools,.weather-row,.weather-row label,.choices,.directions,.tabs,.presets,.spin,.velocity label,#briefing button,#panel button[data-tab]{display:flex;align-items:center;gap:.52em;justify-content:center}
-#percent,#badge-count,.overline,#mode-link,.weather-row .glyph,#mps{color:var(--sky)}
+#badge-count,.overline,#mode-link,.weather-row .glyph,#mps{color:var(--sky)}
 .hangar-tools{pointer-events:auto;margin-left:auto}
 #briefing button,#panel button{font-weight:650;border-radius:5px}
 #briefing button:not(.primary),.weather-row label,#panel button:not(.primary){min-height:36px}

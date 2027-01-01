@@ -27,17 +27,14 @@ import { PropAudio } from './PropAudio.js';
 import {FlightRecorder} from './replay/FlightRecording.js';
 import {ReplayView} from './replay/ReplayView.js';
 
+import {LoadingScreen,finalStage} from './LoadingScreen.js';
 import {Showroom} from './Showroom.js';
 import {WindControl} from './environment/WindControl.js';
 import {WindField} from './environment/WindField.js';
 import {cloud} from './cloud/config.js?pilot-id-v1';
 
 const el=id=>document.getElementById(id);
-function stage(value,label){
-  el('ready').value=value;
-  el('percent').textContent=value+'%';
-  el('stage').textContent=label;
-}
+const loading=new LoadingScreen(el('load')),stage=(value,label)=>loading.stage(value,label);
 let startSync;
 if(/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cloud.url)&&cloud.publishableKey.startsWith('sb_publishable_')&&cloud.pilotId){
   stage(8,'비행 설정 불러오는 중');
@@ -49,7 +46,7 @@ const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.25,14000);
 const canvas=document.createElement('canvas');
 if(!canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'})){
-  el('load').textContent='WebGL 2가 필요합니다. 브라우저의 그래픽 가속 설정을 확인해 주세요.';
+  loading.fail('WebGL 2가 필요합니다. 브라우저의 그래픽 가속 설정을 확인해 주세요.');
   throw Error('WebGL 2 unavailable');
 }
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',
@@ -70,6 +67,7 @@ const environment=new DynamicEnvironment({...SAGOT_AIRFIELD.origin,sunLight:sun,
 el('runway-heading').textContent=String(runway.headingDeg).padStart(3,'0')+'°';
 const windControl=new WindControl(runway.headingDeg);
 stage(30,'Bluesky RC 비행장 준비 중');
+await loading.paint();
 let survey=null;
 const useClassic=new URLSearchParams(location.search).get('terrain')==='classic';
 if(!useClassic){
@@ -109,6 +107,7 @@ function updateMastWind(wind,time,dt){
 const landscape=new Landscape(scene,root,renderer,sun);
 let reliefReady=false;
 stage(60,'원거리 지형과 기체 불러오는 중');
+await loading.paint();
 addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius base terrain').material,survey?.grid).catch(e=>console.warn('원거리 지형 로딩 실패',e)).finally(()=>{reliefReady=true;});
 
 const breakup=new Breakup(scene,surfaceQuery);
@@ -435,10 +434,10 @@ function frame(ms){
     if((loaded&&reliefReady)||ms-started>9000){
       binocular.collect(views.station);
       stage(100,'준비 완료');
-      el('load').hidden=true;
+      loading.finish();
       el('briefing').hidden=false;
       resizePending=true;
-    }else if(loaded||reliefReady)stage(85,loaded?'원거리 지형 준비 중':entry.display_name+' 불러오는 중');
+    }else stage(finalStage(loaded?1:aircraft.userData.progress,reliefReady),loaded?'원거리 지형 준비 중':entry.display_name+' 불러오는 중');
   }
   if(frames%4===0 || el('load').hidden===false){
     forward.set(0,0,-1).applyQuaternion(shown.quaternion);
