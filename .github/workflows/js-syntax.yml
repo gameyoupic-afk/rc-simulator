@@ -24,3 +24,5 @@ jobs:
         run: npm ci
       - name: Run unit and physics regression tests
         run: npm test
+      - name: Report aerobatic manoeuvre bench
+        run: npm run bench

@@ -116,6 +116,7 @@
       <button id="main-menu" title="메인메뉴 · 기체 선택" aria-label="메인메뉴 · 기체 선택"><svg class="glyph" aria-hidden="true"><use href="#house"/></svg><span>메인메뉴</span></button>
       <button id="pause" title="일시정지 (P)" aria-label="일시정지"></button>
       <button id="reset" title="재시작 (Space)" aria-label="재시작"></button>
+      <button id="replay-open" title="다시보기 (V)" aria-label="다시보기" disabled></button>
       <button id="sound" title="소리 (M)" aria-label="소리" aria-pressed="false"></button>
       <button id="help" title="조작법 (H)" aria-label="조작법"></button>
       <button id="setup" title="비행 설정" aria-label="비행 설정"></button>
@@ -138,6 +139,16 @@
   <div id="message" hidden role="status"></div>
   <div id="sticks" hidden><div data-stick="0"><i></i></div><div data-stick="1"><i></i></div></div>
   <aside id="radio" role="img" hidden></aside>
+  <div id="replay" class="glass" hidden role="group" aria-label="비행 다시보기">
+    <div class="replay-stick" aria-hidden="true"><div><i id="replay-left"></i></div></div>
+    <div class="replay-main">
+      <div><button id="replay-play" aria-label="재생">▶</button>
+        <input id="replay-seek" type="range" min="0" max="1" step="any" value="0" aria-label="재생 위치"><output id="replay-time" for="replay-seek"></output></div>
+      <div><button data-rate="0.25">¼배</button><button data-rate="0.5">½배</button><button data-rate="1">1배</button><button data-rate="2">2배</button>
+        <button id="replay-path" title="비행 경로">경로</button><button id="replay-close" title="닫기 (V, Esc)">닫기</button></div>
+    </div>
+    <div class="replay-stick" aria-hidden="true"><div><i id="replay-right"></i></div></div>
+  </div>
   <footer>
     <div class="instruments">
       <div><small>대기 속도</small><b id="speed">0</b> km/h</div>
@@ -233,6 +244,7 @@
       <dt>드래그 · 휠</dt><dd>추적 각도 · 거리, 자유 시점 이동</dd>
       <dt>Space / P·Esc</dt><dd>재시작 / 일시정지·계속</dd>
       <dt>화면 위 메인메뉴</dt><dd>비행을 끝내고 기체 선택으로</dd>
+      <dt>V</dt><dd>최근 비행 다시보기 · 닫기 (←/→ 1초, 쉼표/마침표 한 장면)</dd>
       <dt>T</dt><dd>송신기 표시 / 숨김</dd>
       <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
     </dl>
@@ -241,7 +253,13 @@
     <p>반경 800 m 훈련 구역입니다. 지형과 기체 공력에는 추정값이 포함됩니다.</p>
       </div>
       <div data-page id="records" hidden>
-        <p id="compact-log"></p><h3>비행 배지</h3>
+        <p id="compact-log"></p>
+        <h3>비행 다시보기</h3>
+        <div class="presets"><button id="replay-latest" disabled>최근 비행 보기</button><button id="replay-save" disabled>파일로 저장</button>
+          <label id="replay-load">파일 열기<input id="replay-file" type="file" accept=".brcflight"></label></div>
+        <small id="replay-note" role="status"></small>
+        <small>비행마다 조종 입력과 기체 움직임을 최대 15분 기록합니다. 창을 닫으면 사라지니 남길 비행은 파일로 저장하세요.</small>
+        <h3>비행 배지</h3>
         <div class="badges"></div>
         <div id="milestones"></div>
         <small>획득한 배지는 설정과 함께 저장됩니다. 비행 시간과 거리는 이륙 후 공중에서만 누적하며 재시작하면 초기화됩니다.</small>

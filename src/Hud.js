@@ -7,6 +7,7 @@ const icons={
   reset:'M4 4v6h6 M4.3 10A8 8 0 1 1 6 17',
   sound:'M3 9h4l5-4v14l-5-4H3z M16 10l5 5m0-5-5 5',
   on:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8M19 5q6 7 0 14',
+  replay:'M3 5v5h5 M3.6 10A9 9 0 1 1 3 13 M10 8.5l5 3.5-5 3.5z',
   help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9.5 9a2.5 2.5 0 1 1 4 2l-1.5 1.5V14m0 3h.01',
   setup:'M4 6h8m4 0h4M4 12h3m4 0h9M4 18h10m4 0h2M12 4v4h4V4zM7 10v4h4v-4zM14 16v4h4v-4z'
 };
@@ -40,6 +41,7 @@ export class Hud {
       buttons.forEach(v=>v.classList.toggle('active',v===b));
     });
     ['pause','reset','sound','help','setup'].forEach(id=>icon(id));
+    icon('replay-open','replay');
     const markPaused=value=>{
       this.paused=value;
       icon('pause',this.paused?'play':'pause');
@@ -92,7 +94,7 @@ export class Hud {
     this.deck=new FlightDeck(this,reset,markPaused);
     this.touchControls();
   }
-  get stopped(){return this.deck.home||this.panel.open;}
+  get stopped(){return this.deck.home||this.panel.open||!!this.replay?.active;}
   clearInput(){
     const keep=this.tx.touch?.throttle??this.tx.throttle;
     this.tx.reset();
@@ -175,12 +177,12 @@ export class Hud {
     const touch=!el('sticks').hidden;
     const retry=touch?'↻ 재시작':'Space 재시작';
     const landed=f.grounded&&f.time<f.landedUntil;
-    const msg=f.crashed?(reasons[f.crashReason]??'비행 종료')+'　·　'+retry:
+    const msg=f.crashed?(reasons[f.crashReason]??'비행 종료')+'　·　'+retry+(touch?'':'　·　V 다시보기'):
       this.paused?(touch?'일시정지':'일시정지　·　P 계속'):
       landed?'착륙 완료':
       this.tx.device&&!this.tx.armed?this.tx.label:Math.hypot(f.position.x,f.position.z)>690?'훈련 구역 경계 접근':'';
     el('message').classList.toggle('result',f.crashed||landed);
-    el('message').hidden=!msg;
+    el('message').hidden=!msg||!!this.replay?.active;
     txt('message',msg);
     el('assist').hidden=cmd.throttle>.05||!f.grounded||!!this.tx.device;
   }

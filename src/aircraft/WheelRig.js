@@ -46,10 +46,9 @@ export class WheelRig {
       if(points.length)this.skins.push({position,points,toMesh:new Matrix3().setFromMatrix4(toBody.invert())});
     });
   }
-  update(){
+  update(flight=this.flight){
     if(!this.aircraft.userData.loaded)return;
     if(!this.skins)this.bind();
-    const {flight}=this;
     this.inverse.copy(flight.quaternion).conjugate();
     let moved=false;
     flight.wheels.forEach((w,k)=>{

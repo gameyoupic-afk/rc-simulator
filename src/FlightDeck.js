@@ -138,12 +138,14 @@ export class FlightDeck {
       hud.clearInput();
       markPaused(false);
     };
+    this.close=()=>{if(panel.open)close();};
     const startOver=()=>{
       close();
       reset();
       this.log.reset();
     };
     el('main-menu').onclick=el('back-home').onclick=()=>{
+      hud.replay?.close();
       startOver();
       this.home=true;
       el('hud').hidden=true;
@@ -184,7 +186,7 @@ export class FlightDeck {
       if(/^Digit[1-4]$/.test(e.code))document.querySelector('[data-view="'+e.code.at(-1)+'"]').click();
     });
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&!this.home&&!panel.open)open('environment');
+      if(document.hidden&&!this.home&&!panel.open&&!hud.replay?.active)open('environment');
     });
   }
 

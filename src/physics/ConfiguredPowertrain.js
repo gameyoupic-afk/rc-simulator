@@ -1,4 +1,4 @@
-import {BrushlessMotor} from './BrushlessMotor.js';
+import {BrushlessMotor,torqueShape} from './BrushlessMotor.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export class ConfiguredPowertrain {
   constructor(config) {
@@ -59,7 +59,9 @@ export class ConfiguredPowertrain {
     const ramDrag=.5*density*this.diskArea*a.ram_drag_coeff*speed**2;
     const direction=a.rotation_dir_from_pilot==='CW'?-1:a.rotation_dir_from_pilot==='CCW'?1:0;
     const shaftTorque=(voltage*current*.82/Math.max(45,this.rpm*Math.PI/30)+
-      a.prop_inertia_kg_m2*rotorAccel*(driven>=this.windRPM?1:0))*direction*a.torque_roll_gain;
+      a.prop_inertia_kg_m2*rotorAccel*(driven>=this.windRPM?1:0))*direction*a.torque_roll_gain*
+      // Blade drag, and so its reaction, fades as the propeller unloads with speed.
+      (this.isEDF?1:Math.max(0,torqueShape(speed/Math.max(.1,p.prop_pitch_m*this.rpm/60))));
     return {phase:this.phase,throttle:this.spool,rpm:this.rpm,thrustN:thrust,ramDragN:ramDrag,voltageV:voltage,currentA:current,
       capacityUsed:clamp(this.usedAh/(p.battery_capacity_mah/1000),0,1),rotorMomentum:direction*a.prop_inertia_kg_m2*this.rpm*Math.PI/30,
       reactionTorque:shaftTorque,remainingAh:Math.max(0,p.battery_capacity_mah/1000-this.usedAh),
