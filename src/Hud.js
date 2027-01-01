@@ -1,6 +1,7 @@
 import {preferences} from './cloud/Preferences.js';
 import {FlightDeck} from './FlightDeck.js';
 import { RadioMonitor } from './radio/RadioMonitor.js';
+import {InputLocator} from './radio/InputLocator.js';
 const el=id=>document.getElementById(id);
 const icons={
   pause:'M8 5v14M16 5v14',play:'M6 4l13 8-13 8z',
@@ -22,6 +23,7 @@ export class Hud {
     this.tx=tx;
     this.radio=new RadioMonitor(el('radio'),el('radio-options'),tx);
     tx.onPreview=(sticks,cmd)=>this.radio.preview(sticks,cmd);
+    this.locator=new InputLocator(this.radio,tx,el('tx-locate'),el('aircraft-switch-map'));
     const modes=el('stick-mode');
     tx.onLayoutChange=()=>{
       el('home-mode').textContent='Mode '+tx.settings.mode;
