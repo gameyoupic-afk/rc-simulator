@@ -44,6 +44,8 @@ export const groundDetail={
       vec3 ratio=mix(fineTurf,vec3(1.),smoothstep(16.,60.,turfRange));
       ratio*=mix(vec3(1.),wideTurf,.5+.4*mixAB);
       float cover=.75+.25*pasture;
+      // Bare soil and gravel take the relief of the tile but not its greens.
+      ratio=mix(vec3(dot(ratio,vec3(.3,.6,.1))),ratio,pasture);
       diffuseColor.rgb*=mix(vec3(1.),clamp(ratio,.12,2.9),cover*turfNear)*vec3(1.17,1.10,1.10);
       // Drier crowns and damp hollows over several metres.
       float dry=smoothstep(.42,.66,texture2D(grain,q/93.).g*.6+texture2D(grain,q/310.).b*.4);
