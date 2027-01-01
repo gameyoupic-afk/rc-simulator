@@ -21,7 +21,7 @@ try{
   await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));
     const a=document.querySelector('#adaptive');if(a.checked)a.click();});
   for(const [name,id] of [['angel','angel-f3a'],['voodoo','fms_p51_voodoo_1100mm_4s'],['vulcan','freewing_vulcan_70mm_edf_6s']]){
-    await page.evaluate(id=>{const s=document.querySelector('#aircraft-select');s.value=id;s.dispatchEvent(new Event('change'));},id);
+    await page.evaluate(id=>{document.querySelector(`[data-aircraft="${id}"]`).click();},id);
     await page.waitForFunction(id=>sagotAirfield.aircraft.userData.loaded&&sagotAirfield.flight.config.aircraft_id===id,id,{timeout:90000});
     await page.click('#launch',{timeout:60000});
     await page.evaluate(()=>sagotAirfield.views.set(2));

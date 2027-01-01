@@ -13,6 +13,8 @@ import { PoseTrack } from './core/PoseTrack.js';
 import { Breakup } from './aircraft/Breakup.js';
 import { AircraftShadow } from './aircraft/AircraftShadow.js';
 import {loadAircraftCatalog,instantiateAircraft} from './aircraft/Registry.js';
+import {releaseAircraft} from './aircraft/Release.js';
+import {AircraftPicker} from './AircraftPicker.js';
 import {FlightEffects,BinocularView} from './aircraft/FlightEffects.js';
 import {ServoBench} from './core/ServoBench.js';
 import {RatePanel,RateSettings} from './input/RateSettings.js';
@@ -112,14 +114,10 @@ addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius 
 const breakup=new Breakup(scene,surfaceQuery);
 const catalog=await loadAircraftCatalog();
 if(!catalog.some(e=>e.ready))throw Error('No valid aircraft configuration');
-const picker=el('aircraft-select');
-for(const entry of catalog){
-  const option=new Option(entry.display_name+(entry.ready?'':' (파일 누락)'),entry.aircraft_id);
-  option.disabled=!entry.ready;picker.add(option);
-}
+const picker=new AircraftPicker(el('aircraft-picker'),catalog,id=>chooseAircraft(id));
 const requested=new URLSearchParams(location.search).get('aircraft');
 let entry=catalog.find(e=>e.aircraft_id===requested&&e.ready)??catalog.find(e=>e.ready);
-picker.value=entry.aircraft_id;
+picker.select(entry.aircraft_id);
 let {aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery);
 scene.add(aircraft);
 const wireDamage=()=>{aircraft.userData.damageRig.shed=(part,meshes)=>breakup.shed(aircraft,flight,part,meshes);};
@@ -147,7 +145,7 @@ tx.aircraftProfile=!!flight.config;
 el('aircraft-switch-map').hidden=!flight.config;
 function aircraftLabels(){
   el('aircraft-title').textContent=entry.display_name;
-  el('hud-aircraft').textContent=entry.visual_rig==='angel'?'ANGEL F3A':entry.propulsion_type==='EDF'?'VULCAN 70mm':'P-51 VOODOO';
+  el('hud-aircraft').textContent=entry.short_name??entry.display_name;
   el('poster-aircraft').textContent=entry.display_name;
   el('aircraft-category').textContent=entry.visual_rig==='angel'?'SKYWING　 /　 48″':entry.category.replaceAll('_',' ')+'　 /　 '+entry.config.sku;
   const p=entry.config?.aircraft_physics;
@@ -217,7 +215,17 @@ function applySize(){
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setDrawingBufferSize(innerWidth,innerHeight,density);
+  placeShowroom();
   stats.pixels=renderer.domElement.width+'×'+renderer.domElement.height;
+}
+// Centre the parked aircraft in the gap between the two panels.
+function placeShowroom(){
+  if(el('briefing').hidden)return;
+  const left=document.querySelector('.brief-left').getBoundingClientRect().right/innerWidth,
+    right=el('aircraft-picker').getBoundingClientRect().left/innerWidth;
+  if(right<=left)return;
+  showroom.slot={center:(left+right)/2,width:right-left};
+  el('briefing').style.setProperty('--plane-x',100*(left+right)/2+'%');
 }
 function quality(name){
   qualityName=name;
@@ -265,11 +273,11 @@ const replay=hud.replay=new ReplayView({scene,recorder,getFlight:()=>flight,getE
 window.sagotAirfield.replay=replay;window.sagotAirfield.recorder=recorder;
 window.sagotAirfield.catalog=catalog;
 window.sagotAirfield.switches=switches;
-picker.onchange=()=>{
-  const next=catalog.find(e=>e.aircraft_id===picker.value&&e.ready);
-  if(!next||next===entry)return;
-  if(!deck.home){picker.value=entry.aircraft_id;return;}
-  scene.remove(aircraft);entry=next;
+function chooseAircraft(id){
+  const next=catalog.find(e=>e.aircraft_id===id&&e.ready);
+  if(!next||next===entry||!deck.home)return;
+  const retired=aircraft;
+  scene.remove(aircraft);entry=next;picker.select(id);
   ({aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery));
   scene.add(aircraft);wireDamage();
   track.clear();views.flight=live=present(flight);tx.aircraftProfile=!!flight.config;
@@ -279,10 +287,13 @@ picker.onchange=()=>{
   aircraftLabels();useRates();reset();deck.log.reset();lastPreview='';
   const url=new URL(location.href);url.searchParams.set('aircraft',entry.aircraft_id);
   history.replaceState(null,'',url);
-};
+  showroom.span=entry.config.aircraft_physics.geometry.wingspan_m;
+  releaseAircraft(retired);
+}
 
 startSync?.();
 const showroom=new Showroom(renderer,el('orbit-pad'));
+showroom.span=entry.config.aircraft_physics.geometry.wingspan_m;
 if(!showroom.samples){
   el('dof').disabled=true;
   el('lens-note').textContent='현재 그래픽 환경에서는 배경 흐림을 지원하지 않습니다.';
@@ -426,6 +437,7 @@ function frame(ms){
       stage(100,'준비 완료');
       el('load').hidden=true;
       el('briefing').hidden=false;
+      resizePending=true;
     }else if(loaded||reliefReady)stage(85,loaded?'원거리 지형 준비 중':entry.display_name+' 불러오는 중');
   }
   if(frames%4===0 || el('load').hidden===false){

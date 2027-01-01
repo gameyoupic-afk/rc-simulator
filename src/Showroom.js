@@ -52,6 +52,9 @@ export class Showroom {
     this.size=new THREE.Vector2();
     this.pitch=.095;
     this.yaw=.78;
+    // Free width between the side panels, as fractions of the window.
+    this.slot={center:.6,width:.46};
+    this.span=1.22;
     const turn=(x,y)=>{
       this.yaw-=x*.008;
       this.pitch=THREE.MathUtils.clamp(this.pitch+y*.006,.035,1.48);
@@ -71,10 +74,10 @@ export class Showroom {
     const {camera,yaw,pitch}=this;
     const w=innerWidth,h=innerHeight;
     const portrait=matchMedia('(max-aspect-ratio: 1/1)').matches;
-    const distance=Math.max(.49,(portrait ? .79:1.23)*h/w,portrait ? .96:0)/Math.tan(Math.PI/12);
+    const distance=Math.max(1,this.span/1.22)*Math.max(.49,(portrait ? .79:.66/this.slot.width)*h/w,portrait ? .96:0)/Math.tan(Math.PI/12);
     const [x,z]=world(Math.sin(yaw),Math.cos(yaw));
     camera.position.set(x*Math.cos(pitch),Math.sin(pitch),z*Math.cos(pitch)).multiplyScalar(distance).add(center);
-    camera.setViewOffset(w,h,portrait?0:-.19*w,portrait ? .28*h:0,w,h);
+    camera.setViewOffset(w,h,portrait?0:(.5-this.slot.center)*w,portrait ? .28*h:0,w,h);
     camera.lookAt(center);
     this.distance=distance;
     return camera;
