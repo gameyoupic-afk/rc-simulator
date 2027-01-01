@@ -139,16 +139,35 @@ export class Hud {
     el('windIcon').style.transform='rotate('+(wind.directionDeg+180)+'deg) scale('+Math.min(1,.63+speed*.054)+')';
     el('windIcon').style.visibility=speed?'visible':'hidden';
   }
+  showAircraft(f,switches){
+    const p=f.power,gear=f.gearExtension,flaps=f.controlAngles?.flap??0;
+    const gyro=['OFF','SPORT','SAFE'][f.controls.mode],mode=f.controls.high?'HIGH':'LOW';
+    el('telemetry-data').textContent='AoA '+(f.alpha*180/Math.PI).toFixed(1)+'° · '+f.gForce.toFixed(1)+' G · '+
+      p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'%';
+    const labels={gear:'GEAR '+(gear>.999?'DOWN':gear<.001?'UP':Math.round(gear*100)+'%'),
+      flap:'FLAP '+(flaps*180/Math.PI).toFixed(1)+'°',gyro:'GYRO '+gyro,rate:'RATE '+mode,debug:'공력 F1'};
+    for(const b of el('aircraft-switch-toolbar').querySelectorAll('button')){
+      const key=b.dataset.aircraftAction;
+      b.textContent=labels[key];b.setAttribute('aria-pressed',String({gear:switches.gearDown,flap:!!switches.flap,
+        gyro:!!switches.gyro,rate:switches.highRate,debug:switches.debug}[key]));
+    }
+    const strips=el('strip-debug');strips.hidden=!switches.debug;
+    if(switches.debug){
+      if(strips.children.length!==f.strips.length)strips.replaceChildren(...f.strips.map(()=>document.createElement('i')));
+      f.strips.forEach((strip,i)=>{const n=strips.children[i];n.classList.toggle('stalled',strip.stalled);
+        n.title='스트립 '+(i+1)+' · AoA '+(strip.aoa*180/Math.PI).toFixed(1)+'° · '+strip.lift.length().toFixed(2)+' N';});
+    }
+  }
   show(f,cmd,heading,wind,time,stats){
     const txt=(id,v)=>{el(id).textContent=v;};
     txt('speed',Math.round(f.airspeed*3.6));
-    txt('height',(f.position.y-f.gearHeight-.135).toFixed(1).replace('-0.0','0.0'));
+    txt('height',(f.config?f.position.y-f.startHeight:f.position.y-f.gearHeight-.135).toFixed(1).replace('-0.0','0.0'));
     txt('heading',String(Math.round(heading)%360).padStart(3,'0'));
     txt('rpm',Math.round(f.crashed?0:f.rpm).toLocaleString()+' RPM');
-    const amount=Math.round(cmd.throttle*100)+'%';
+    const amount=Math.round((cmd.throttle??0)*100)+'%';
     txt('thr','출력 '+amount);
     el('bar').firstChild.style.width=amount;
-    txt('battery','4S　'+Math.round(f.battery*100)+'%');
+    txt('battery',(f.config?.aircraft_physics.propulsion.battery_cells_s??4)+'S　'+Math.round(f.battery*100)+'%');
     txt('clock',time);
     txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+' · '+this.tx.label);
     const touch=!el('sticks').hidden;

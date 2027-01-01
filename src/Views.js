@@ -64,8 +64,16 @@ export class Views {
       // Include the opposite windsock above the model during the lineup.
       const distance=c.position.distanceTo(p);
       const close=1-THREE.MathUtils.smoothstep(distance,5,12);
+      const elevation=Math.atan2(p.y-this.station.y,Math.hypot(p.x-this.station.x,p.z-this.station.z));
       c.lookAt(tmp.copy(p).addScaledVector(this.up,close*.92));
       fov=clamp(245/Math.sqrt(distance+5),7,38+close*5);
+      if(f.config&&elevation>.14){
+        // Frame the pilot's local horizon whenever geometry permits it; PIP keeps
+        // orientation discernible at distance even when the main view is widened.
+        const aim=Math.sin(elevation*.45)*distance;
+        c.lookAt(tmp.copy(p).setY(this.station.y+aim));
+        fov=Math.min(112,Math.max(fov,elevation*180/Math.PI*1.24+8));
+      }
     }else if(wreck && (this.mode===2 || this.mode===3)){
       // Keep the fragments in frame, including after losing the FPV camera.
       const v=f.impact.velocity;

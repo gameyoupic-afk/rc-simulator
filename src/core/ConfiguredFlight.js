@@ -1,0 +1,313 @@
+import { Quaternion, Vector3 } from 'three';
+import { FLIGHT_STEP } from './FlightDynamics.js';
+import { ConfiguredPowertrain } from '../physics/ConfiguredPowertrain.js';
+import { FlightControls } from '../physics/FlightControls.js';
+
+const G=9.80665,RHO=1.225,RAD=Math.PI/180,UP=new Vector3(0,1,0);
+const paved=new Set(['runway','bridge','road','concrete']);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const v=a=>new Vector3(...a);
+const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+export function stallState(previous,aoa,limit,hysteresis){
+  return previous?Math.abs(aoa)>limit-hysteresis:Math.abs(aoa)>=limit;
+}
+// Three.js body +X right, +Y up, -Z forward; position is CG, forces
+// assembled in body coordinates. Positive roll/yaw input rotates about -Z/-Y.
+export class ConfiguredFlight {
+  constructor(config,surfaceQuery){
+    this.config=config;this.surfaceQuery=surfaceQuery;
+    const p=this.p=config.aircraft_physics;
+    const m=p.mass_and_inertia,g=p.geometry,o=p.local_offsets_threejs;
+    this.massKg=m.auw_mass_kg;this.massBreakdown={dry:m.dry_mass_kg,battery:m.battery_mass_kg};
+    if(Math.abs(this.massKg-m.dry_mass_kg-m.battery_mass_kg)>.005)throw Error('Inconsistent AUW');
+    const inertia=m.inertia_tensor_threejs_kg_m2;
+    this.inertia=v([inertia.pitch_x,inertia.yaw_y,inertia.roll_z]);
+    // model-space CG is authoritative for moments; MAC/root-LE are audit references
+    this.cg=v(o.cg_offset_xyz);this.cgReference={rootLE:m.cg_from_wing_root_le_m,macPercent:m.cg_percent_mac};
+    this.geometry={wingspanM:g.wingspan_m,wingAreaM2:g.wing_area_m2,meanGeometricChordM:g.mac_m,fuselageLengthM:g.length_m};
+    this.ref=config.performance_reference;
+    this.performanceTargets={
+      maxSpeedMps:this.ref.max_level_speed_m_s,cruiseSpeedMps:this.ref.cruise_speed_m_s,
+      stallCleanMps:this.ref.stall_speed_clean_m_s,stallFlapMps:this.ref.stall_speed_flaps_full_m_s,
+      predictedCleanStallMps:Math.sqrt(2*this.massKg*G/(RHO*g.wing_area_m2*p.aerodynamics.cl_max_clean)),
+      predictedFlapStallMps:Math.sqrt(2*this.massKg*G/(RHO*g.wing_area_m2*p.aerodynamics.cl_max_flaps_full)),
+      enduranceS:this.ref.flight_time_s
+    };
+    this.controls=new FlightControls(config);
+    this.motor=new ConfiguredPowertrain(config);
+    this.position=new Vector3();this.velocity=new Vector3();this.quaternion=new Quaternion();this.angularVelocity=new Vector3();
+    this.force=new Vector3();this.torque=new Vector3();this.air=new Vector3();this.localVelocity=new Vector3();
+    this.inverse=new Quaternion();this.axis=new Vector3();this.rotationStep=new Quaternion();
+    this.normal=new Vector3();this.tmp=new Vector3();this.load=new Vector3();this.moment=new Vector3();this.wind=new Vector3();
+    this.gear=p.ground_and_damage;
+    this.wheels=Object.entries(o.gear_contact_xyz).map(([name,xyz])=>({name,arm:v(xyz).sub(this.cg),
+      steers:this.gear.configuration==='tricycle'?name==='nose_wheel':name==='tail_wheel',compression:0,impulse:0}));
+    this.steeringWheel=this.wheels.find(w=>w.steers);
+    this.mainArmZ=(this.wheels[0].arm.z+this.wheels[1].arm.z)/2;
+    this.gearHeight=this.cg.y;
+    this.wingAC=v(o.main_wing_ac_xyz).sub(this.cg);
+    this.tailAC=v(o.hstab_ac_xyz).sub(this.cg);
+    this.finAC=v(o.vstab_ac_xyz).sub(this.cg);
+    this.thrustArm=v(o.thrust_origin_xyz).sub(this.cg);
+    this.thrustDirection=new Vector3(Math.tan(o.thrust_angle_deg.right*RAD),-Math.tan(o.thrust_angle_deg.down*RAD),-1).normalize();
+    const n=p.aerodynamics_advanced.wing_strip_count_per_side,mw=g.main_wing;
+    this.strips=[];
+    const semi=g.wingspan_m/2,dx=semi/n,dihedral=mw.dihedral_deg*RAD;
+    const rawArea=semi*(mw.root_chord_m+mw.tip_chord_m);
+    for(const side of [-1,1])for(let i=0;i<n;i++){
+      const t=(i+.5)/n,chord=lerp(mw.root_chord_m,mw.tip_chord_m,t),x=side*semi*t;
+      // Supplied wing AC is an area-average anchor; keep centroid at it
+      // after accounting for sweep, taper and dihedral.
+      const ac=this.wingAC.clone().add(v([x,Math.abs(x)*Math.tan(dihedral),
+        Math.abs(x)*Math.tan(mw.le_sweep_deg*RAD)+(chord-mw.root_chord_m)*.25]));
+      const span=v([Math.cos(dihedral),side*Math.sin(dihedral),0]);
+      const fwd=v([0,0,-1]).applyAxisAngle(span,(mw.incidence_deg+mw.washout_deg*t)*RAD);
+      const up=new Vector3().crossVectors(span,fwd).normalize();
+      this.strips.push({side,t,chord,area:chord*dx*g.wing_area_m2/rawArea,arm:ac,span,fwd,up,stalled:false,
+        localAir:new Vector3(),lift:new Vector3(),aoa:0,cl:0});
+    }
+    const centroid=new Vector3();
+    for(const s of this.strips)centroid.addScaledVector(s.arm,s.area/g.wing_area_m2);
+    const offset=this.wingAC.clone().sub(centroid);
+    for(const s of this.strips)s.arm.add(offset);
+    const h=p.geometry.horizontal_stabilizer,f=p.geometry.vertical_stabilizer;
+    this.tailSlope=2*Math.PI/(1+2/(h.span_m**2/h.area_m2))*Math.cos(h.le_sweep_deg*RAD);
+    this.finSlope=2*Math.PI/(1+2/(2*f.height_m**2/f.area_m2))*Math.cos(f.le_sweep_deg*RAD);
+    this.airframePoints=[
+      {part:'left',arm:this.strips.find(s=>s.side===-1&&s.t>1-1/n).arm.clone().setX(-semi)},
+      {part:'right',arm:this.strips.at(-1).arm.clone().setX(semi)},
+      {part:'nose',arm:v([0,this.cg.y*.69,-g.length_m/2]).sub(this.cg)},
+      {part:'tail',arm:v([0,this.cg.y*.76,g.length_m/2]).sub(this.cg)},
+      {part:'body',arm:v([0,this.cg.y*.35,0]).sub(this.cg)},
+      {part:'canopy',arm:v([0,config.model_asset.glb_bounds_m.height_y,0]).sub(this.cg)}
+    ];
+    if(this.gear.prop_strike_clearance_m>0)this.airframePoints.push({part:'prop',
+      arm:this.thrustArm.clone().add(v([0,-(this.motor.diameter/2+this.gear.prop_strike_clearance_m),0]))});
+    this.tuning={inertia:this.inertia,mass:this.massKg};this.reset();
+  }
+  reset(position=new Vector3(),headingDeg=0){
+    this.position.copy(position);this.velocity.set(0,0,0);this.angularVelocity.set(0,0,0);
+    this.quaternion.setFromAxisAngle(UP,-headingDeg*RAD);
+    const steer=this.steeringWheel?.arm??this.wheels[2].arm,main=this.wheels[0].arm;
+    const mainZ=this.mainArmZ,steerZ=steer.z;
+    // Solve static load shares and spring sag, and rotate a taildragger into its resting attitude.
+    const fraction=clamp(-mainZ/(steerZ-mainZ),.03,.92);
+    const cMain=this.massKg*G*(1-fraction)/(2*this.gear.strut_spring_k);
+    const cSteer=this.massKg*G*fraction/this.gear.strut_spring_k;
+    const angle=Math.atan2(steer.y-main.y+cSteer-cMain,steerZ-mainZ);
+    // atan2 may produce a pi rotation for a tricycle; use principal tangent branch.
+    const pitch=Math.atan(Math.tan(angle));
+    this.quaternion.multiply(new Quaternion().setFromAxisAngle(v([1,0,0]),pitch));
+    this.gearHeight=-(main.y*Math.cos(pitch)-main.z*Math.sin(pitch))-cMain;
+    this.position.y+=this.gearHeight;
+    this.startHeight=this.position.y;this.agl=this.gearHeight;
+    this.controls.reset();this.controlAngles=this.controls.actual;this.motor.reset();this.servos={roll:0,pitch:0,yaw:0,throttle:0,flap:0};
+    this.power=this.motor.update(0);this.battery=1;this.rpm=this.airspeed=this.alpha=this.time=0;this.thrustN=0;this.gForce=1;
+    this.gearExtension=1;this.gearCommand=true;this.grounded=true;this.crashed=false;this.crashReason='';this.impact=null;
+    this.wasFlying=false;this.touchdownTime=this.landedUntil=0;this.surface=null;this.events=[];this.damage={gear:false,wing:false};
+    for(const s of this.strips){s.stalled=false;s.aoa=s.cl=0;s.lift.set(0,0,0);}
+    for(const w of this.wheels){w.compression=w.impulse=0;w.sought=null;}
+    this.sought=null;
+    for(const point of this.airframePoints)point.sought=null;
+    return this;
+  }
+  sample(x,z,cache){
+    const cached=cache.sought;
+    if(cached&&(x-cached.x)**2+(z-cached.z)**2<.065**2)return {...cached.surface,
+      height:cached.surface.height===null?null:cached.surface.height-
+      ((x-cached.x)*(cached.surface.normal?.x??0)+(z-cached.z)*(cached.surface.normal?.z??0))/Math.max(.3,cached.surface.normal?.y??1)};
+    const surface=this.surfaceQuery?.sample(x,z)??{hit:true,height:0,surface:'runway',normal:UP};
+    cache.sought={x,z,surface};return surface;
+  }
+  addForce(force,arm){
+    this.force.add(force);if(arm)this.torque.add(this.moment.crossVectors(arm,force));
+  }
+  flow(arm,target){return target.crossVectors(this.angularVelocity,arm).add(this.air);}
+  step(dt,cmd={},wind={}){
+    if(this.crashed||!(dt>0))return this;
+    if(dt>FLIGHT_STEP+1e-10){
+      const n=Math.ceil(Math.min(dt,.25)/FLIGHT_STEP);
+      for(let i=0;i<n;i++)this.step(Math.min(dt,.25)/n,cmd,wind);
+      return this;
+    }
+    this.time+=dt;
+    this.surface=this.sample(this.position.x,this.position.z,this);
+    this.agl=this.position.y-(this.surface.height??0);
+    this.inverse.copy(this.quaternion).conjugate();
+    this.localVelocity.copy(this.velocity).applyQuaternion(this.inverse);
+    const bearing=(wind.directionDeg??0)*RAD,speed=Math.max(0,(wind.speedMps??0)+(wind.gustMps??0));
+    this.air.set(Math.sin(bearing)*speed,-.18*(wind.gustMps??0)*Math.sin(this.time*4),-Math.cos(bearing)*speed)
+      .add(this.velocity).applyQuaternion(this.inverse);
+    this.airspeed=this.air.length();this.alpha=Math.atan2(-this.air.y,-this.air.z);
+    if(this.airspeed<.05)this.alpha=0;
+    const q=.5*RHO*this.airspeed**2;
+    this.power=this.motor.update(cmd.throttle??0,-this.air.z,dt,RHO);this.thrustN=this.power.thrustN;
+    this.rpm=this.power.rpm;this.battery=1-this.power.capacityUsed;
+    const washQ=this.p.propulsion_advanced.propwash_factor*this.thrustN/this.motor.diskArea;
+    this.controlAngles=this.controls.update(cmd,{roll:q+washQ*.12,pitch:q+washQ,yaw:q+washQ,flap:q},this.quaternion,this.angularVelocity,dt);
+    const angles=this.controlAngles,throws=this.p.control_dynamics.max_throw_deg;
+    this.servos={roll:angles.roll/(throws.aileron*RAD),pitch:angles.pitch/(throws.elevator*RAD),
+      yaw:angles.yaw/(throws.rudder*RAD),flap:angles.flap/(throws.flap_landing*RAD),throttle:this.power.throttle};
+    this.gearCommand=this.gear.retractable?(cmd.gearDown??this.gearCommand):true;
+    this.gearExtension=clamp(this.gearExtension+(this.gearCommand?1:-1)*dt/this.gear.retract_time_s,0,1);
+    this.force.set(0,0,0);this.torque.set(0,0,0);
+    this.aerodynamics(q,washQ);
+    this.grounded=false;
+    if(this.agl<2.0)this.contact(dt);
+    if(this.crashed)return this;
+    if(this.agl>this.gearHeight+.25){this.wasFlying=true;this.landedUntil=0;}
+    this.touchdownTime=this.grounded?this.touchdownTime+dt:0;
+    if(this.wasFlying&&this.touchdownTime>=.2){this.landedUntil=this.time+1.6;this.wasFlying=false;}
+    this.gForce=this.force.y/(this.massKg*G);
+    this.integrate(dt);return this;
+  }
+  aerodynamics(q,washQ){
+    const p=this.p,a=p.aerodynamics,b=p.aerodynamics_advanced,g=p.geometry,s=this.controlAngles;
+    const flap=clamp(s.flap/(p.control_dynamics.max_throw_deg.flap_landing*RAD),0,1);
+    const stallLimit=lerp(a.stall_aoa_clean_deg,a.stall_aoa_flaps_full_deg,flap)*RAD;
+    const maxCl=lerp(a.cl_max_clean,a.cl_max_flaps_full,flap);
+    const gearDrag=a.delta_cd_gear*this.gearExtension;
+    const wingHeight=this.agl+this.tmp.copy(this.wingAC).applyQuaternion(this.quaternion).y;
+    const ge=clamp(b.ground_effect_factor*(1-clamp(wingHeight/g.wingspan_m,0,1))**2,0,1);
+    const induced=1/(Math.PI*g.aspect_ratio*a.oswald_efficiency)*(1-.68*ge);
+    const flapNorm=g.wing_area_m2/this.strips.reduce((sum,x)=>sum+x.area*(1-smooth((x.t-.55)/.30)),0);
+    for(const strip of this.strips){
+      const flow=this.flow(strip.arm,strip.localAir);
+      // Only the inboard portion lies within the propeller slipstream. The EDF
+      // has propwash_factor=0 and therefore receives no artificial tail authority.
+      if(washQ>0&&Math.abs(strip.arm.x)<this.motor.diameter*.66)flow.z-=Math.sqrt(2*washQ/RHO)*.38;
+      flow.addScaledVector(strip.span,-flow.dot(strip.span));
+      const speed=flow.length(),qs=.5*RHO*speed**2*strip.area;
+      const aoa=Math.atan2(-flow.dot(strip.up),flow.dot(strip.fwd));
+      strip.aoa=speed>.05?aoa:0;
+      strip.stalled=stallState(strip.stalled,strip.aoa,stallLimit,b.stall_hysteresis_deg*RAD);
+      // Outboard aileron and inboard flap footprints are estimates (no hinge mesh).
+      const aileronWeight=smooth((strip.t-.48)/.32),flapWeight=1-smooth((strip.t-.55)/.30);
+      const sign=strip.side*Math.sign(s.roll),diff=sign<0?1/p.control_dynamics.aileron_differential_ratio:1;
+      const control=-strip.side*s.roll*1.75*aileronWeight*diff;
+      const clean=a.cl0_clean+a.cl_alpha_per_rad*strip.aoa+control+a.delta_cl_flaps_full*flap*flapWeight*flapNorm;
+      const separated=Math.sign(strip.aoa)*b.post_stall_cl_max*Math.abs(Math.sin(2*strip.aoa))*.92;
+      const alphaAbs=Math.abs(strip.aoa);
+      const blend=strip.stalled?Math.max(.52,smooth((alphaAbs-stallLimit)/(35*RAD))):0;
+      const cl=lerp(clamp(clean,-maxCl,maxCl),separated,blend);
+      strip.cl=cl;
+      const lift=strip.lift.crossVectors(strip.span,flow).normalize().multiplyScalar(qs*cl*(1+.12*ge));
+      const drag=qs*(a.cd0_clean+gearDrag+a.delta_cd_flaps_full*flap+induced*cl*cl+blend*.62*Math.sin(aoa)**2);
+      this.load.copy(lift).addScaledVector(flow,-drag/Math.max(.01,speed));
+      this.addForce(this.load,strip.arm);
+    }
+    const h=g.horizontal_stabilizer,fin=g.vertical_stabilizer;
+    const hw=this.flow(this.tailAC,this.tmp);
+    if(washQ>0)hw.z-=Math.sqrt(2*washQ/RHO);
+    const tailSpeed=Math.hypot(-hw.z,hw.y);
+    const tailAlpha=Math.atan2(-hw.y,-hw.z)+h.incidence_deg*RAD-.28*this.alpha-s.pitch*.82;
+    const tailQ=.5*RHO*tailSpeed**2;
+    const tailCl=clamp(this.tailSlope*tailAlpha,-1.1,1.1);
+    this.load.set(0,-hw.z, hw.y).normalize().multiplyScalar(tailQ*h.area_m2*tailCl);
+    // chord / sweep / area determine tail profile & induced drag; no empirical polar supplied.
+    const hAR=h.span_m**2/h.area_m2;
+    this.load.addScaledVector(hw,-tailQ*h.area_m2*(.009+(h.root_chord_m+h.tip_chord_m)*.04+tailCl**2/(Math.PI*hAR*.79))/Math.max(.1,tailSpeed));
+    this.addForce(this.load,this.tailAC);
+    const fw=this.flow(this.finAC,this.tmp);
+    if(washQ>0)fw.z-=Math.sqrt(2*washQ*.75/RHO);
+    const finSpeed=Math.hypot(fw.x,fw.z);
+    const beta=Math.atan2(fw.x,-fw.z);
+    const finQ=.5*RHO*finSpeed**2;
+    const finCl=clamp(-this.finSlope*(beta+s.yaw*.78),-1.2,1.2);
+    this.load.set(-fw.z,0,fw.x).normalize().multiplyScalar(finQ*fin.area_m2*finCl);
+    this.load.addScaledVector(fw,-finQ*fin.area_m2*(.01+(fin.root_chord_m+fin.tip_chord_m)*.04+finCl**2/(Math.PI*2*fin.height_m**2/fin.area_m2*.78))/Math.max(.1,finSpeed));
+    this.addForce(this.load,this.finAC);
+    // Fuselage crossflow gives side force for knife-edge and yaw drag.
+    const sideAngle=Math.atan2(this.air.x,Math.hypot(this.air.y,this.air.z));
+    this.force.x-=q*b.fuselage_side_area_m2*clamp(b.fuselage_side_cl_alpha*sideAngle,-1.15,1.15);
+    this.force.addScaledVector(this.air,-q*b.fuselage_side_area_m2*.24*Math.sin(sideAngle)**2/Math.max(.1,this.airspeed));
+    this.torque.x+=q*g.wing_area_m2*g.mac_m*a.cm_flap_pitch_up*flap;
+    this.addForce(this.load.copy(this.thrustDirection).multiplyScalar(this.thrustN-this.power.ramDragN),this.thrustArm);
+    const pa=p.propulsion_advanced,spin=this.power.rotorMomentum;
+    this.torque.z-=this.power.reactionTorque;
+    this.torque.y-=pa.p_factor_gain*this.thrustN*(this.motor.diameter/2)*Math.sin(this.alpha)*Math.sign(spin);
+    this.torque.x-=pa.gyro_precession_gain*spin*this.angularVelocity.y;
+    this.torque.y+=pa.gyro_precession_gain*spin*this.angularVelocity.x;
+  }
+  contact(dt){
+    const gear=this.gear,extension=this.gearExtension;
+    const worldPoint=new Vector3(),localPointVelocity=new Vector3(),localNormal=new Vector3(),
+      arm=new Vector3(),forward=new Vector3(),side=new Vector3(),lever=new Vector3();
+    const assess=(contact,localArm)=>{
+      worldPoint.copy(localArm).applyQuaternion(this.quaternion).add(this.position);
+      const surface=this.sample(worldPoint.x,worldPoint.z,contact);
+      const normal=surface.normal??UP;
+      localNormal.copy(normal).applyQuaternion(this.inverse);
+      const gap=(worldPoint.y-(surface.height??0))*normal.y;
+      localPointVelocity.crossVectors(this.angularVelocity,localArm).add(this.localVelocity);
+      const sink=-localPointVelocity.dot(localNormal);
+      lever.crossVectors(localArm,localNormal);
+      const invMass=1/this.massKg+lever.x**2/this.inertia.x+lever.y**2/this.inertia.y+lever.z**2/this.inertia.z;
+      return {surface,gap,sink,impulse:Math.max(0,sink)/invMass};
+    };
+    for(const wheel of this.wheels){
+      // Retracted wheel has no collider; extend along local strut travel.
+      if(extension<=.001){wheel.compression=wheel.impulse=0;continue;}
+      arm.copy(wheel.arm);arm.y+=(1-extension)*Math.max(.12,Math.abs(wheel.arm.y));
+      const {surface,gap,sink,impulse}=assess(wheel,arm);
+      if(gap>=0){wheel.compression=wheel.impulse=0;continue;}
+      if(!surface.hit||surface.surface==='water'||surface.surface==='obstacle'){
+        this.surface=surface;return this.crash(!surface.hit?'boundary':surface.surface, 'gear',sink,impulse);
+      }
+      const compression=-gap;wheel.compression=compression;
+      const reaction=Math.max(0,gear.strut_spring_k*Math.min(compression,gear.strut_travel_m)+
+        gear.strut_damper_c*sink+Math.max(0,compression-gear.strut_travel_m)*gear.strut_spring_k*9);
+      wheel.impulse=impulse; // non-penetration impulse estimate at effective contact mass
+      if(impulse>=gear.gear_break_impulse_ns||reaction*dt>=gear.gear_break_impulse_ns){
+        this.damage.gear=true;this.surface=surface;return this.crash('impact','gear',sink,Math.max(impulse,reaction*dt));
+      }
+      if(reaction<=0)continue;this.grounded=true;
+      const steer=wheel.steers?-gear.nose_or_tail_steering_max_deg*RAD*this.servos.yaw:0;
+      forward.set(-Math.sin(steer),0,-Math.cos(steer)).projectOnPlane(localNormal).normalize();
+      side.crossVectors(forward,localNormal).normalize();
+      const rolling=paved.has(surface.surface)?gear.rolling_friction_asphalt:gear.rolling_friction_grass;
+      this.load.copy(localNormal).multiplyScalar(reaction)
+        .addScaledVector(forward,-rolling*reaction*Math.tanh(6*localPointVelocity.dot(forward)))
+        .addScaledVector(side,-.72*reaction*Math.tanh(4*localPointVelocity.dot(side)));
+      this.addForce(this.load,arm);
+    }
+    for(const point of this.airframePoints){
+      const {surface,gap,sink,impulse}=assess(point,point.arm);
+      if(gap>=0)continue;
+      this.surface=surface;
+      if(!surface.hit||surface.surface==='water'||surface.surface==='obstacle')
+        return this.crash(!surface.hit?'boundary':surface.surface,point.part,sink,impulse);
+      const wing=point.part==='left'||point.part==='right';
+      const impact=impulse>=gear.wing_break_impulse_ns;
+      if(impact||point.part==='prop'&&this.rpm>100){
+        this.damage.wing=wing;return this.crash('airframe',point.part,sink,impulse);
+      }
+      // Below the break threshold, a hard contact scrapes and rebounds instead
+      // of falsely reporting a broken wing. Belly landings retain drag.
+      const reaction=Math.max(0,-gap*2200+sink*90);
+      this.load.copy(localNormal).multiplyScalar(reaction).addScaledVector(localPointVelocity.clone().projectOnPlane(localNormal),
+        -Math.min(reaction*.52/Math.max(.01,localPointVelocity.length()),100));
+      this.addForce(this.load,point.arm);this.grounded=true;
+    }
+  }
+  integrate(dt){
+    const w=this.angularVelocity,i=this.inertia,t=this.torque;
+    this.velocity.addScaledVector(this.load.copy(this.force).applyQuaternion(this.quaternion),dt/this.massKg);
+    this.velocity.y-=G*dt;this.position.addScaledVector(this.velocity,dt);
+    const dx=(t.x+(i.y-i.z)*w.y*w.z)/i.x,dy=(t.y+(i.z-i.x)*w.z*w.x)/i.y,dz=(t.z+(i.x-i.y)*w.x*w.y)/i.z;
+    w.set(w.x+dt*dx,w.y+dt*dy,w.z+dt*dz);
+    const rate=w.length();
+    if(rate>1e-9)this.quaternion.multiply(this.rotationStep.setFromAxisAngle(this.axis.copy(w).divideScalar(rate),rate*dt)).normalize();
+  }
+  crash(reason,part='body',sink=0,impulse=0){
+    if(this.crashed)return;
+    if(['impact','airframe','obstacle'].includes(reason)){
+      this.impact={part,normal:(this.surface?.normal??UP).clone(),sink:Math.max(0,sink),impulse,
+        velocity:this.velocity.clone(),spin:this.angularVelocity.clone().applyQuaternion(this.quaternion)};
+      this.events.push({type:'damage',time:this.time,part,impulse});
+    }
+    this.crashed=true;this.crashReason=reason;this.rpm=0;this.grounded=false;
+    this.velocity.set(0,0,0);this.angularVelocity.set(0,0,0);
+  }
+}

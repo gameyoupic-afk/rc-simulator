@@ -74,3 +74,9 @@ Node.js 22 이상에서 `npm ci`, `npm test`, `npm start` 순서로 실행한다
 - 캡처는 captures/에 저장한다. `node tools/vendor.js`로 잠금 파일에 맞춰 Three.js 사본을 갱신한다.
 
 [개발 현황](PROGRESS.md) · [구조](ARCHITECTURE.md) · [제약](KNOWN_ISSUES.md) · [로드맵](ROADMAP.md) · [출처](ASSET_LICENSES.md)
+
+## 추가 기체 (JSON 카탈로그)
+
+준비 화면에서 ANGEL F3A, Freewing Vulcan 70mm EDF 6S, FMS P-51 Voodoo 1100mm 4S를 선택합니다. Vulcan/Voodoo는 240 Hz 6자유도, 분할 주익, 서보·자이로·배터리·수납 기어 모델을 사용합니다. G: 기어, L: 플랩 3단, Y: 자이로, R: Low/High 레이트, F1: 공력 벡터. 송신기 설정에서 추가 USB 버튼/축을 지정할 수 있습니다.
+
+[물리 구현과 입력값 근거](docs/aircraft/Configured-aircraft-integration.md).

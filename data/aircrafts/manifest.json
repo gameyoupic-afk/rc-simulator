@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "aircrafts": [
+    {
+      "aircraft_id": "fms_p51_voodoo_1100mm_4s",
+      "display_name": "FMS 1100mm P-51 Voodoo Reno Racer (4S)",
+      "category": "WARBIRD_RACER",
+      "propulsion_type": "PROPELLER",
+      "config_path": "data/aircrafts/fms_voodoo_1100mm.json",
+      "model_path": "assets/models/voodoo_optimized.glb"
+    },
+    {
+      "aircraft_id": "freewing_vulcan_70mm_edf_6s",
+      "display_name": "Freewing Vulcan 70mm EDF (6S)",
+      "category": "EDF_JET",
+      "propulsion_type": "EDF",
+      "config_path": "data/aircrafts/freewing_vulcan_70mm.json",
+      "model_path": "assets/models/vulcan_70mm_optimized.glb"
+    }
+  ]
+}

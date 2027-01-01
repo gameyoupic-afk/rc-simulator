@@ -9,7 +9,7 @@ export function noiseBand(ctx,destination,buffer,center,q,offset=0){
   level.gain.value=0;
   noise.connect(band).connect(level).connect(destination);
   noise.start(0,offset);
-  return {level:level.gain,center:band.frequency};
+  return {level:level.gain,center:band.frequency,bandwidth:band.Q};
 }
 
 export function noiseBuffer(ctx){

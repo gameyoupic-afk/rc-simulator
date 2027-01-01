@@ -166,8 +166,8 @@ export class AircraftShadow {
     u.airCentre.value.copy(aircraft.position);
     const m=aircraft.matrixWorld.elements;
     u.airForward.value.set(-m[8],-m[10]).normalize();
-    u.airContact.value=aircraft.userData.loaded?1:0;
-    tyres.forEach((p,i)=>u.airTyres.value[i].copy(p).applyMatrix4(aircraft.matrixWorld));
+    u.airContact.value=aircraft.userData.loaded && (aircraft.userData.gearExtension??1)>.9?1:0;
+    (aircraft.userData.tyres??tyres).forEach((p,i)=>u.airTyres.value[i].copy(p).applyMatrix4(aircraft.matrixWorld));
     u.airSun.value=THREE.MathUtils.smoothstep(sunDirection.y,.005,.085);
     if(!u.airSun.value)return;
     for(const proxy of this.mask.children){

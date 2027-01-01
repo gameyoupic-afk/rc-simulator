@@ -67,14 +67,15 @@
     </div>
   </div>
   <div id="orbit-pad" aria-label="기체 둘러보기" tabindex="0" role="group"></div>
-  <div class="plane-note"><div class="overline">SKYWING　 /　 48″</div>
-    <strong>ANGEL F3A</strong>
-    <span>날개폭 1,219 mm　·　1.21 kg　·　4S</span>
+  <div class="plane-note"><div class="overline" id="aircraft-category">SKYWING　 /　 48″</div>
+    <strong id="aircraft-title">ANGEL F3A</strong>
+    <span id="aircraft-details">날개폭 1,219 mm　·　1.21 kg　·　4S</span>
     <span class="spin"><svg class="glyph" aria-hidden="true"><use href="#spin"/></svg> 드래그로 둘러보기</span>
   </div>
   <div class="brief-left">
     <h1><svg class="club-logo" role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg></h1>
     <div class="field-info"><span id="site-name">경기 화성시</span><span>RWY 047°</span><span>341.5 m</span></div>
+    <label class="aircraft-select">기체 선택 <select id="aircraft-select" aria-label="기체 선택"></select></label><div id="aircraft-load-status" role="status"></div>
     <div class="pair"><b>시작 시점</b><button id="mode-link" data-menu="controls"><svg class="glyph" aria-hidden="true"><use href="#sticks-icon"/></svg> <span id="home-mode">Mode 1</span> ›</button></div>
     <div class="choices" aria-label="시작 시점">
       <button data-camera="1"><svg class="glyph" aria-hidden="true"><use href="#pilot"/></svg> 조종자</button><button data-camera="2"><svg class="glyph" aria-hidden="true"><use href="#follow"/></svg> 추적</button>
@@ -120,6 +121,18 @@
   </header>
   <div id="condition"><div class="wind-dial"><svg id="windIcon" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2 26 17 18 14 18 29 14 29 14 14 6 17Z"/></svg></div><div><b id="wind"></b> m/s <span id="windMode"></span><small id="windDir"></small></div><span id="clock"></span></div>
   <div id="perf" hidden></div>
+  <div id="binocular" hidden aria-label="쌍안경 확대창"><span>BINOCULAR</span></div>
+  <div id="edf-telemetry" hidden class="glass">
+    <div id="telemetry-data"></div>
+    <div id="aircraft-switch-toolbar">
+      <button type="button" data-aircraft-action="gear" title="G">기어</button>
+      <button type="button" data-aircraft-action="flap" title="L">플랩</button>
+      <button type="button" data-aircraft-action="gyro" title="Y">자이로</button>
+      <button type="button" data-aircraft-action="rate" title="R">레이트</button>
+      <button type="button" data-aircraft-action="debug" title="F1">공력</button>
+    </div>
+    <div id="strip-debug" hidden></div>
+  </div>
   <div id="message" hidden role="status"></div>
   <div id="sticks" hidden><div data-stick="0"><i></i></div><div data-stick="1"><i></i></div></div>
   <aside id="radio" role="img" hidden></aside>
@@ -130,7 +143,7 @@
       <div><small>방위</small><b id="heading">047</b> °</div>
     </div>
     <div id="assist"><kbd>W</kbd><kbd>S</kbd> 스로틀　<kbd>↓</kbd> 기수 들기　<kbd>H</kbd> 조작법</div>
-    <div class="power"><div><strong>ANGEL F3A</strong><span id="battery"></span></div>
+    <div class="power"><div><strong id="hud-aircraft">ANGEL F3A</strong><span id="battery"></span></div>
       <div id="bar"><i></i></div>
       <div><span id="rpm"></span><span id="thr"></span></div>
     </div>
@@ -149,7 +162,7 @@
   </div>
   <div class="deck-body">
     <div class="summary">
-      <div class="poster"><img id="still" alt=""><div class="overline">SKYWING　 /　 ANGEL F3A</div><strong>Bluesky RC 비행장</strong></div>
+      <div class="poster"><img id="still" alt=""><div class="overline" id="poster-aircraft">SKYWING　 /　 ANGEL F3A</div><strong>Bluesky RC 비행장</strong></div>
       <div class="readings"><div>비행 시간<b id="airtime"></b></div><div>최고 고도<b id="peak"></b></div><div>비행 거리<b id="distance"></b></div></div>
       <div class="badges"></div>
     </div>
@@ -189,7 +202,12 @@
       <label><input type="radio" name="stick-mode" value="1"><strong>Mode 1</strong><small>오른쪽 스로틀</small></label>
       <label><input type="radio" name="stick-mode" value="2"><strong>Mode 2</strong><small>왼쪽 스로틀</small></label>
     </fieldset>
-          <div id="tx"></div>
+          <div id="tx"></div><fieldset id="aircraft-switch-map" hidden><legend>기체 스위치 지정 (USB)</legend>
+  <label>기어 <select data-aircraft-switch="gear"></select></label>
+  <label>플랩 <select data-aircraft-switch="flap"></select></label>
+  <label>자이로 <select data-aircraft-switch="gyro"></select></label>
+  <label>레이트 <select data-aircraft-switch="rate"></select></label>
+  <small>버튼은 순환, 추가 축은 2/3단 스위치로 동작합니다.</small></fieldset>
         </section>
       </div>
       <div data-page id="mix" hidden>
@@ -201,7 +219,7 @@
         <div class="presets"><button data-level="80,35">기본</button><button data-level="90,12">조종 집중</button><button data-level="0,55">자연음만</button></div>
         <p>기체음은 거리와 회전수에 따라 달라집니다. 바람 소리는 돌풍을 포함한 현재 풍속이 4 m/s 이상일 때만 들립니다. 새소리와 바람 소리는 자연음으로 조절하세요.</p>
       </div>
-      <div data-page id="guide" hidden>
+      <div data-page id="guide" hidden><p><b>Vulcan / Voodoo</b> — G 기어, L 플랩 3단, Y 자이로 OFF/SPORT/SAFE, R 레이트 LOW/HIGH, F1 공력 분석. USB 스위치는 송신기 설정에서 배정합니다.</p>
         <p>활주로에서 W를 눌러 가속한 뒤 대기 속도 약 55~65 km/h에서 ↓를 짧게 당기세요. 수평 비행에서는 S로 출력을 줄이세요.</p>
     <dl>
       <dt>W / S · X</dt><dd>출력 증가 / 감소 · 차단</dd>

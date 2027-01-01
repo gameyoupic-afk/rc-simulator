@@ -1,0 +1,59 @@
+import {Euler} from 'three';
+const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const axes={roll:'aileron',pitch:'elevator',yaw:'rudder'};
+export const surfaceGeometry=g=>({
+  roll:{area:g.wing_area_m2*.115,chord:g.mac_m},
+  pitch:{area:g.horizontal_stabilizer.area_m2*.39,chord:(g.horizontal_stabilizer.root_chord_m+g.horizontal_stabilizer.tip_chord_m)*.5},
+  yaw:{area:g.vertical_stabilizer.area_m2*.43,chord:(g.vertical_stabilizer.root_chord_m+g.vertical_stabilizer.tip_chord_m)*.5},
+  flap:{area:g.wing_area_m2*.18,chord:g.mac_m}
+});
+export function servoLimit(q,area,chord,coeff,torque,maxAngle) {
+  // C_h = coeff * sin(deflection). Static torque equilibrium, not an
+  // instantaneous hard clipping of the aircraft attitude.
+  const ratio=torque/Math.max(1e-9,q*area*chord*coeff);
+  return Math.min(maxAngle,Math.asin(Math.min(1,ratio)));
+}
+export class FlightControls {
+  constructor(config){this.c=config.aircraft_physics.control_dynamics;this.tx=config.default_tx_profile;
+    this.geo=surfaceGeometry(config.aircraft_physics.geometry);this.euler=new Euler(0,0,0,'YXZ');this.reset();}
+  reset(){
+    this.actual={roll:0,pitch:0,yaw:0,flap:0};this.integral={roll:0,pitch:0,yaw:0};this.prev={roll:0,pitch:0,yaw:0};
+    this.mode=this.tx.gyro_default_mode;this.high=false;this.flap=0;this.lastMode=this.mode;this.blowback={};
+  }
+  update(cmd,q,quaternion,w,dt){
+    this.mode=clamp(Math.round(cmd.gyro??this.mode),0,2);
+    this.high=cmd.highRate??this.high;
+    this.flap=clamp(Math.round(cmd.flap??this.flap),0,2);
+    if(this.mode!==this.lastMode){for(const k in axes)this.integral[k]=this.prev[k]=0;this.lastMode=this.mode;}
+    const angles=this.euler.setFromQuaternion(quaternion,'YXZ');
+    const rates={pitch:w.x,yaw:-w.y,roll:-w.z};
+    const attitude={pitch:angles.x,roll:-angles.z};
+    const limits={pitch:35*rad,roll:55*rad};
+    const throws=this.c.max_throw_deg;
+    const demand={};
+    for(const [k,name] of Object.entries(axes)){
+      const raw=clamp(cmd[k]??0,-1,1),expo=this.tx.expo[name];
+      let input=(raw*(1-expo)+raw**3*expo)*(this.high?this.tx.dual_rate_high[name]:this.tx.dual_rate_low[name]);
+      if(this.mode){
+        const desired=this.mode===2&&k!=='yaw'?clamp((input*limits[k]-attitude[k])*3,-3,3):input*3.6;
+        const error=desired-rates[k],g=this.c.gyro_pid_gains[k];
+        this.integral[k]=clamp(this.integral[k]+error*dt,-1,1);
+        const derivative=clamp((error-this.prev[k])/dt,-15,15);this.prev[k]=error;
+        const correction=clamp(g.p*error+g.i*this.integral[k]+g.d*derivative,-.65,.65);
+        input=this.mode===2&&k!=='yaw'?clamp(correction,-1,1):clamp(input+correction,-1,1);
+      }
+      demand[k]=input*throws[name]*rad;
+    }
+    demand.flap=[0,throws.flap_takeoff,throws.flap_landing][this.flap]*rad;
+    demand.pitch+=([0,this.tx.flap_elevator_mix_deg.takeoff,this.tx.flap_elevator_mix_deg.landing][this.flap])*rad;
+    const max={roll:throws.aileron*rad,pitch:throws.elevator*rad,yaw:throws.rudder*rad,flap:throws.flap_landing*rad};
+    for(const key of Object.keys(demand)){
+      const {area,chord}=this.geo[key];
+      const limit=servoLimit(typeof q==='number'?q:q[key],area,chord,this.c.hinge_moment_coeff,this.c.servo_torque_nm,max[key]);
+      this.blowback[key]=limit/max[key];
+      const wanted=clamp(demand[key],-limit,limit),speed=this.c.servo_speed_deg_per_sec*rad*dt;
+      this.actual[key]+=clamp(wanted-this.actual[key],-speed,speed);
+    }
+    return this.actual;
+  }
+}

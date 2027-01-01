@@ -42,7 +42,7 @@ function readPads() {
 
 // A calibrated channel can have unequal movement on either side of neutral.
 // The throttle uses only its endpoints; the default assumes an upward stick.
-function decode(axes, settings, sticks) {
+function decode(axes, settings, sticks, rawProfile=false) {
   const output = noCommand();
   for (const key of channels) {
     const index = settings.axis[key];
@@ -60,7 +60,7 @@ function decode(axes, settings, sticks) {
     if (sticks) sticks[key] = sign * clamp(raw);
     const x = sign * Math.sign(raw) * clamp((Math.abs(raw) - 0.035) / 0.965, 0, 1);
     const shaped = x + (x ** 3 - x) * settings.expo / 100;
-    output[key] = clamp((shaped * settings.rate + settings.trim[key]) / 100);
+    output[key] = rawProfile ? clamp(x + settings.trim[key]/100) : clamp((shaped * settings.rate + settings.trim[key]) / 100);
   }
   return output;
 }
@@ -168,7 +168,7 @@ export class Transmitter {
         return noCommand();
       }
       if (this.sweep) return noCommand();
-      const input = decode(pad.axes, this.settings, this.stickInput);
+      const input = decode(pad.axes, this.settings, this.stickInput, this.aircraftProfile);
       if (!input) {
         this.reset();
         return noCommand();

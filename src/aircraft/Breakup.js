@@ -20,6 +20,16 @@ function section(x,y,z) {
 function split(aircraft) {
   const parts = new Map();
   const near = aircraft.levels[0].object;
+  const config=aircraft.userData.config;
+  const partFor=(x,y,z)=>{
+    if(!config)return section(x,y,z);
+    const p=config.aircraft_physics,g=p.geometry,cg=p.local_offsets_threejs.cg_offset_xyz;
+    if(z<-g.length_m*.32-cg[2])return 'nose';
+    if(z>g.length_m*.31-cg[2])return 'tail';
+    if(y<-cg[1]+.06&&Math.abs(x)>.08)return x<0?'leftGear':'rightGear';
+    if(Math.abs(x)>g.wingspan_m*.12)return x<0?'left':'right';
+    return 'body';
+  };
   near.updateWorldMatrix(true,true);
   const inverse = new Matrix4().copy(aircraft.matrixWorld).invert();
   for (const child of near.children) child.traverseVisible(mesh => {
@@ -32,7 +42,7 @@ function split(aircraft) {
     const count = indices?.length ?? p.count;
     for (let i=0; i<count; i+=3) {
       const a=indices?.[i] ?? i, b=indices?.[i+1] ?? i+1, c=indices?.[i+2] ?? i+2;
-      const id=section((vertices.getX(a)+vertices.getX(b)+vertices.getX(c))/3,
+      const id=partFor((vertices.getX(a)+vertices.getX(b)+vertices.getX(c))/3,
         (vertices.getY(a)+vertices.getY(b)+vertices.getY(c))/3,
         (vertices.getZ(a)+vertices.getZ(b)+vertices.getZ(c))/3);
       if (!buckets.has(id)) buckets.set(id,[]);

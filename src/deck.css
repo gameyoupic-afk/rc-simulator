@@ -187,3 +187,25 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 @media(max-width:790px) and (max-height:500px){#condition{top:95px}}
 #compact-log{display:none}
 @media(max-width:990px),(max-height:580px){#compact-log{display:block}}
+
+.aircraft-select{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;margin:8px 0;color:#e4eaf1}
+.aircraft-select select{max-width:78%;min-width:0;background:#192830;color:#eef6fc;border:1px solid #7d99aa66;border-radius:7px;padding:7px}
+#aircraft-load-status{font-size:12px;color:#ffd18b}
+#aircraft-load-status:empty{display:none}
+#aircraft-switch-map{margin-top:14px;border:1px solid #8296a659;border-radius:9px;padding:10px}
+#aircraft-switch-map label{display:flex;justify-content:space-between;align-items:center;margin:5px 0;gap:8px}
+#aircraft-switch-map select{max-width:65%}
+#edf-telemetry{position:absolute;left:18px;bottom:108px;max-width:calc(100% - 36px);padding:8px 11px;z-index:2;font-size:12px;pointer-events:auto}
+#telemetry-data{font-variant-numeric:tabular-nums;letter-spacing:.04em;line-height:1.5;color:#f1f7fc}
+#aircraft-switch-toolbar{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+#aircraft-switch-toolbar button{padding:4px 6px;font-size:11px;background:#162b3e;color:#d8edff;border:1px solid #8296a65e;border-radius:4px}
+#aircraft-switch-toolbar button[aria-pressed=true]{background:#285a70;border-color:#92e5f9}
+#strip-debug{display:flex;gap:4px;margin-top:7px;align-items:center}
+#strip-debug i{width:10px;height:13px;background:#65c9df;border-radius:2px}
+#strip-debug i.stalled{background:#ff5362}
+#binocular{position:absolute;width:min(25vw,252px);height:min(17vw,160px);right:18px;top:95px;border:1px solid #e8f5ff90;border-radius:4px;box-shadow:0 0 0 2px #102233aa;pointer-events:none;z-index:2}
+#binocular span{position:absolute;left:5px;top:4px;background:#112033a0;padding:2px 5px;font-size:10px;letter-spacing:.12em;color:white}
+@media(max-width:600px){#edf-telemetry{bottom:92px;left:9px;font-size:10px;max-width:calc(100% - 18px)}#binocular{right:9px;top:72px;width:132px;height:87px}}
+
+#aircraft-title{max-width:min(53vw,680px);white-space:normal;overflow-wrap:anywhere;font-size:clamp(17px,2.15vw,32px);line-height:1.14}
+@media(max-width:600px){#aircraft-title{max-width:94vw;font-size:15px}}

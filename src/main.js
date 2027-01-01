@@ -7,10 +7,12 @@ import { SAGOT_ZONE_DATA } from './airfields/SagotRiZoneData.js';
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 import { Landscape, addRelief } from './environment/Landscape.js';
-import { FlightDynamics, FLIGHT_STEP } from './core/FlightDynamics.js';
+import { FLIGHT_STEP } from './core/FlightDynamics.js';
 import { Breakup } from './aircraft/Breakup.js';
 import { AircraftShadow } from './aircraft/AircraftShadow.js';
-import { createAngel } from './aircraft/Angel.js';
+import {loadAircraftCatalog,instantiateAircraft} from './aircraft/Registry.js';
+import {FlightEffects,BinocularView} from './aircraft/FlightEffects.js';
+import {AircraftSwitches} from './input/AircraftSwitches.js';
 import { Transmitter } from './input/Transmitter.js';
 import { Views } from './Views.js';
 import { Hud } from './Hud.js';
@@ -86,27 +88,56 @@ stage(60,'원거리 지형과 기체 불러오는 중');
 addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius base terrain').material,survey?.grid).catch(e=>console.warn('원거리 지형 로딩 실패',e)).finally(()=>{reliefReady=true;});
 
 const breakup=new Breakup(scene,surfaceQuery);
-const aircraft=createAngel();
+const catalog=await loadAircraftCatalog();
+const picker=el('aircraft-select');
+for(const entry of catalog){
+  const option=new Option(entry.display_name+(entry.ready?'':' (파일 누락)'),entry.aircraft_id);
+  option.disabled=!entry.ready;picker.add(option);
+}
+const requested=new URLSearchParams(location.search).get('aircraft');
+let entry=catalog.find(e=>e.aircraft_id===requested&&e.ready)??catalog[0];
+picker.value=entry.aircraft_id;
+let {aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery);
 scene.add(aircraft);
-const flight=new FlightDynamics(surfaceQuery);
+const effects=new FlightEffects(scene);
+const binocular=new BinocularView(renderer,scene,el('binocular'));
 const aircraftShadow=new AircraftShadow(root,runwayGroup);
 const tx=new Transmitter(el('tx'));
 const views=new Views(camera,renderer.domElement,flight);
 if(survey)views.station.y-=.13;
 const [rx,rz]=world(1,0);
-const audio=new PropAudio(views.station,{x:rx,z:rz});
+const audio=new PropAudio(views.station,{x:rx,z:rz},audioType);
+audio.setAircraft(audioType,flight);
+const switches=new AircraftSwitches(tx,()=>!!flight.config&&!!hud&&!hud.stopped);
+switches.mount(el('aircraft-switch-map'));
+for(const button of document.querySelectorAll('[data-aircraft-action]'))
+  button.onclick=()=>switches.toggle(button.dataset.aircraftAction);
+tx.aircraftProfile=!!flight.config;
+el('aircraft-switch-map').hidden=!flight.config;
+function aircraftLabels(){
+  el('aircraft-title').textContent=entry.display_name;
+  el('hud-aircraft').textContent=entry.legacy?'ANGEL F3A':entry.propulsion_type==='EDF'?'VULCAN 70mm':'P-51 VOODOO';
+  el('poster-aircraft').textContent=entry.display_name;
+  el('aircraft-category').textContent=entry.legacy?'SKYWING　 /　 48″':entry.category.replaceAll('_',' ')+'　 /　 '+entry.config.sku;
+  const p=entry.config?.aircraft_physics;
+  el('aircraft-details').textContent=entry.legacy?entry.details:
+    '날개폭 '+Math.round(p.geometry.wingspan_m*1000)+' mm · '+p.mass_and_inertia.auw_mass_kg+' kg · '+p.propulsion.battery_cells_s+'S';
+}
+aircraftLabels();
 const stats={fps:0};
 window.airfieldSurfaceQuery=surfaceQuery;
 window.sagotAirfield={survey,scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:survey?.calibration??SAGOT_MAP_CALIBRATION,zones:survey?.zoneData??SAGOT_ZONE_DATA,flight,aircraft,views,stats,audio};
 
-let accumulator=0,cmd={throttle:0},previous,frames=0,elapsed=0,progress=0;
+let accumulator=0,cmd={throttle:0},previous,physicsPrevious=performance.now(),frames=0,elapsed=0,progress=0;
 function reset(){
   windControl.cycle.reset();
   breakup.reset();
+  effects.reset();
+  switches.reset(flight.config);
   audio.reset();
   tx.reset();
   cmd={throttle:0};
-  accumulator=0;
+  accumulator=0;physicsPrevious=performance.now();
   const ground=surfaceQuery.sample(startX,startZ);
   flight.reset(new THREE.Vector3(startX,ground.height,startZ),runway.headingDeg);
   views.set(views.mode);
@@ -144,6 +175,24 @@ addEventListener('resize',()=>{resizePending=true;});
 const hud=new Hud({views,tx,audio,reset,quality});
 window.sagotAirfield.radio=hud.radio;
 const deck=hud.deck;
+window.sagotAirfield.catalog=catalog;
+window.sagotAirfield.switches=switches;
+picker.onchange=()=>{
+  const next=catalog.find(e=>e.aircraft_id===picker.value&&e.ready);
+  if(!next||next===entry)return;
+  if(!deck.home){picker.value=entry.aircraft_id;return;}
+  scene.remove(aircraft);entry=next;
+  ({aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery));
+  scene.add(aircraft);
+  views.flight=flight;tx.aircraftProfile=!!flight.config;
+  audio.setAircraft(audioType,flight);
+  el('aircraft-switch-map').hidden=!flight.config;
+  Object.assign(window.sagotAirfield,{flight,aircraft});
+  aircraftLabels();reset();deck.log.reset();lastPreview='';
+  const url=new URL(location.href);url.searchParams.set('aircraft',entry.aircraft_id);
+  history.replaceState(null,'',url);
+};
+
 startSync?.();
 const showroom=new Showroom(renderer,el('orbit-pad'));
 if(!showroom.samples){
@@ -157,13 +206,19 @@ const modes={clear:[-.095,3700],cloudy:[.13,2550],mist:[.04,950]};
 const now=new Date();
 const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const clock=new Date();
+function routesRefresh(){switches.refresh(el('aircraft-switch-map'));}
 function frame(ms){
+  const ready=entry.legacy||aircraft.userData.loaded;
+  el('launch').disabled=!ready;
+  el('aircraft-load-status').textContent=aircraft.userData.failed&&!entry.legacy?'모델 로딩 실패 · 다른 기체를 선택해 주세요.':ready?'':'기체 모델 로딩 중…';
+  el('edf-telemetry').hidden=deck.home||!flight.config;
+  if(flight.config&&hud.panel.open)routesRefresh();
   const adaptive=el('adaptive').checked;
   if(!adaptive&&density!==maxDensity){density=maxDensity;resizePending=true;}
   if(deck.home&&el('load').hidden&&!resizePending){
     // No flight dynamics in the hangar. Redraw immediately for input and
     // camera moves, but avoid running the full-screen pass on idle frames.
-    const key=[showroom.yaw,showroom.pitch,stats.pixels,qualityName,aircraft.userData.loaded,reliefReady,
+    const key=[showroom.yaw,showroom.pitch,stats.pixels,qualityName,entry.aircraft_id,aircraft.userData.loaded,aircraft.userData.failed,reliefReady,
       ...['brightness','time','weather','wind-speed'].map(id=>el(id).value),el('dof').checked,
       windControl.from,windControl.pattern,hud.panel.open].join('/');
     if(!deck.snapshot&&key===lastPreview&&ms-lastPreviewTime<240)return;
@@ -177,7 +232,7 @@ function frame(ms){
   stats.home=deck.home;
   previous=ms;
   const active=!hud.stopped&&!flight.crashed;
-  if(active) progress+=dt;
+
   const eligible=active&&!deck.home&&adaptive&&progress>3&&!document.hidden&&realDt<.5;
   if(eligible!==sampling){
     sampling=eligible;
@@ -201,34 +256,25 @@ function frame(ms){
   if(hours!=='live')clock.setUTCHours(+hours,0,0,progress*1000);
   const wind=windControl.apply(environment.update(clock));
   const [cloud,visibility]=modes[el('weather').value];
-  if(active){
-    cmd=tx.read(dt);
-    accumulator+=dt;
-    while(accumulator>=FLIGHT_STEP){
-      windControl.apply(wind,FLIGHT_STEP);
-      flight.step(FLIGHT_STEP,cmd,wind);
-      deck.log.update(flight,FLIGHT_STEP);
-      if(!flight.crashed&&Math.hypot(flight.position.x,flight.position.z)>flyRadius)flight.crash('boundary');
-      accumulator-=FLIGHT_STEP;
-    }
-  }
   if(flight.crashed)cmd={throttle:0};
   hud.radio.update(cmd);
   aircraft.position.copy(flight.position);
   aircraft.quaternion.copy(flight.quaternion);
   // Model has a high tailwheel in its scan pose. Settle it about the measured
   // main-wheel line for the ground display. No change to the flight attitude.
-  const sag=.086*(1-THREE.MathUtils.smoothstep(flight.agl,.17,.6));
+  const sag=entry.legacy ? .086*(1-THREE.MathUtils.smoothstep(flight.agl,.17,.6)) : 0;
   aircraft.rotateX(sag);
   aircraft.position.y-=sag*.15;
   aircraft.visible=deck.home||views.mode!==3;
-  aircraft.userData.update?.(active?dt:0,flight.rpm,flight.servos);
+  aircraft.userData.gearExtension=flight.gearExtension;
+  aircraft.userData.update?.(active?dt:0,flight.rpm,flight.servos,flight);
   if(flight.impact){
-    if(!breakup.active)breakup.start(aircraft,flight.impact);
+    if(!breakup.active){breakup.start(aircraft,flight.impact);audio.impact(flight);effects.impact(flight);}
     breakup.update(hud.stopped?0:dt);
     aircraft.visible=false;
   }
   if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
+  effects.update(flight,hud.stopped?0:dt,switches.debug,camera,!deck.home);
   sock.userData.update(windControl.cycle.time,wind,hud.stopped?0:dt);
   updateSagotVegetationWind(windControl.cycle.time,wind);
   if(!deck.home)hud.showWind(wind);
@@ -241,10 +287,11 @@ function frame(ms){
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(flight,wind,clock.getUTCHours(),hud.panel.open||document.hidden);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
-  if(deck.home)showroom.render(scene,qualityName!=='Low'&&el('dof').checked);
+  if(deck.home){el('binocular').hidden=true;showroom.render(scene,qualityName!=='Low'&&el('dof').checked);}
   else {
     if(showroom.target)showroom.release();
     renderer.render(scene,camera);
+    binocular.render(views,flight,!hud.panel.open);
   }
   deck.capture(canvas);
   stats.previewBlur=!!showroom.target;
@@ -255,7 +302,7 @@ function frame(ms){
       stage(100,'준비 완료');
       el('load').hidden=true;
       el('briefing').hidden=false;
-    }else if(loaded||reliefReady)stage(85,loaded?'원거리 지형 준비 중':'ANGEL F3A 불러오는 중');
+    }else if(loaded||reliefReady)stage(85,loaded?'원거리 지형 준비 중':entry.display_name+' 불러오는 중');
   }
   if(frames%4===0 || el('load').hidden===false){
     forward.set(0,0,-1).applyQuaternion(flight.quaternion);
@@ -264,6 +311,29 @@ function frame(ms){
       textures:renderer.info.memory.textures,altitude:flight.position.y,airspeed:flight.airspeed,grounded:flight.grounded,
       throttle:cmd.throttle,crashed:flight.crashReason,heading,mode:views.mode});
     hud.show(flight,cmd,heading,wind,clock.toISOString().slice(11,16)+' KST',stats);
+    if(flight.config)hud.showAircraft(flight,switches);
   }
 }
+// Independent fixed-clock simulation scheduler; rAF only presents the latest
+// state. Same main thread as the terrain raycaster (not a Web Worker). Bound
+// catch-up after browser stalls or background suspension.
+const physicsWind={};
+function physicsTick(){
+  const now=performance.now(),delta=Math.min(.25,(now-physicsPrevious)/1000);
+  physicsPrevious=now;
+  if(hud.stopped||flight.crashed||document.hidden){accumulator=0;return;}
+  accumulator+=Math.max(0,delta);
+  let steps=0;
+  // Sample continuous axes/sticks once per timer dispatch, not once per render.
+  cmd=switches.read(tx.read(delta));
+  while(accumulator+1e-10>=FLIGHT_STEP&&steps<60){
+    windControl.apply(physicsWind,FLIGHT_STEP);
+    flight.step(FLIGHT_STEP,cmd,physicsWind);
+    deck.log.update(flight,FLIGHT_STEP);
+    if(!flight.crashed&&Math.hypot(flight.position.x,flight.position.z)>flyRadius)flight.crash('boundary');
+    progress+=FLIGHT_STEP;accumulator-=FLIGHT_STEP;steps++;
+  }
+  if(flight.crashed)cmd={throttle:0};
+}
+setInterval(physicsTick,1000*FLIGHT_STEP);
 renderer.setAnimationLoop(frame);

@@ -4,10 +4,11 @@ import { Euler, Vector3 } from 'three';
 import { FlightDynamics, FLIGHT_STEP } from '../src/core/FlightDynamics.js';
 
 function run(flight, steps, inputs = {}, wind = {}) {
-  for (let i = 0; i < steps; i++) flight.step(FLIGHT_STEP, inputs, wind);
+  // Preserve the original scenario durations (specified in 180 Hz ticks).
+  for (let i = 0; i < Math.max(1,Math.round(steps / 180 / FLIGHT_STEP)); i++) flight.step(FLIGHT_STEP, inputs, wind);
 }
 
-test('stationary in wind, takeoff toward 227 degrees, right roll at 180 Hz', () => {
+test('stationary in wind, takeoff toward 227 degrees, right roll at 240 Hz', () => {
   const f = new FlightDynamics().reset(new Vector3(), 227);
   const wind = { directionDeg: 235, speedMps: 2.5, gustMps: 0.5 };
   run(f, 540, {}, wind);

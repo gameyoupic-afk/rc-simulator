@@ -3,7 +3,7 @@ import {chromium} from 'playwright-core';
 import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
 const [tag='local',url='http://127.0.0.1:8173/']=process.argv.slice(2);
-const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--disable-background-timer-throttling']});
+const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--enable-gpu','--disable-background-timer-throttling',...(process.env.CHROME_PATH?['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[])]});
 try {
   const page=await browser.newPage({viewport:{width:1920,height:1080}});
   const errors=[];

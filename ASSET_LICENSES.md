@@ -24,3 +24,8 @@
 - 39개 지점 정밀 지도는 사용자가 표시한 200 m 격자와 지형 설명을 참고해 벡터 도형 및 절차적 식생을 직접 만들었다. 바탕 항공사진과 생성 시안은 포함하지 않는다. 표고 원본과 가공 지형에는 위 Copernicus DEM 고지를 적용한다.
 - 비행 준비 화면의 날개 문양과 아이콘은 직접 그린 SVG다. 배경과 일시정지 카드 이미지는 실행 중인 사곶리 3D 장면에서 렌더링한다. 참조 게임의 스크린샷과 음원을 배포하지 않는다.
 - assets/radio/tx16s_web.glb는 사용자가 이 게임의 송신기 교체 및 공개 배포를 위해 제공한 3D 모델이다. 원본과 동일한 파일을 사용하며 LCD 표시만 실행 중에 바꾼다. 별도의 외부 재사용 허가는 확인되지 않았다.
+
+## Additional aircraft (2027-01-01)
+- `assets/models/vulcan_70mm_optimized.glb` and `assets/models/voodoo_optimized.glb`: user-provided optimized model files, preserved byte-for-byte. No external model download or copied simulator assets. Original modeling provenance and redistribution license were not independently verified; repository owner should confirm rights before redistribution.
+- `data/aircrafts/*.json`: user-supplied simulation data preserved byte-for-byte. Values are not independently certified manufacturer data.
+- EDF, propeller and impact sound synthesis, wingtip ribbons, nozzle shimmer and test code are original procedural implementation.
