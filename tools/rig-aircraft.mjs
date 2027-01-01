@@ -46,19 +46,22 @@ const aircraft={
     surface('Elevator_L','elevator',{hinge:[[.008,-.4945],[.2145,-.4945]],aft:-1,y:[.124,.162],ends:[.0085]}),
     surface('Elevator_R','elevator',{hinge:[[-.0195,-.4945],[-.2255,-.4945]],aft:-1,y:[.124,.162],ends:[-.02]}),
     {name:'Rudder',control:'rudder',thickness:0,along:[0,1,0],y:[.1,1],hinge:sideLine([.12,-.5235],[.291,-.5356],[.2,-.58]),ends:[over(1,.1073)]}
-  ]},
+  ],
+    steer:[{name:'Tail_Wheel',planes:[over(0,-.022),over(0,.012,-1),over(2,-.518),over(2,-.496,-1),over(1,.0908,-1)],pivot:[-.0052,.0908,-.507],turn:1}]},
   voodoo:{source:'models/voodoo_sealed.glb',out:'models/voodoo_rigged.glb',right:1,parts:[
     ...pair('Flap','flap',{hinge:[[.0667,-.04],[.3,-.0727]],aft:1,y:[.09,.2],ends:[.0628,.3033]}),
     ...pair('Aileron','aileron',{hinge:[[.3033,-.0675],[.52,-.0985]],aft:1,y:[.11,.2],ends:[.3033,.5015]}),
-    ...pair('Elevator','elevator',{hinge:[[.0135,.407],[.172,.407]],aft:1,y:[.135,.18],ends:[.0135,.1725]}),
+    ...pair('Elevator','elevator',{hinge:[[.0135,.407],[.172,.407]],aft:1,y:[.143,.18],ends:[.0135,.1725]}),
     {name:'Rudder',control:'rudder',thickness:0,along:[0,1,0],y:[.1,1],hinge:sideLine([.1345,.4425],[.31,.4517],[.2,.48]),ends:[]}
   ],gear:[-1,1].map(s=>({name:s<0?'Gear_L':'Gear_R',shells:{lo:[.15,-1,-.272],hi:[.2,.143,-.172]},side:s,
     // The door is a loose shell; strut and wheel are joined to the wing skin just below it.
     planes:[over(0,s*.15,s),over(0,s*.2,-s),over(2,-.272),over(2,-.1795,-1),over(1,.1165,-1)],
-    pivot:[s*.18,.128,-.19],wheel:[s*.172,.033,-.235],stow:[-s,0,-.19],lift:.006}))},
+    pivot:[s*.18,.128,-.19],wheel:[s*.172,.033,-.235],stow:[-s,0,-.19],lift:.006})),
+    // FMS fixes this tail wheel and glues its doors open; only the steering moves.
+    steer:[{name:'Tail_Wheel',planes:[over(0,-.012),over(0,.012,-1),over(2,.294),over(2,.326,-1),over(1,.1005,-1)],pivot:[0,.1005,.304],turn:1}]},
   vulcan:{source:'models/vulcan_70mm_optimized.glb',out:'models/vulcan_rigged.glb',right:1,
     // The scan carries the stowed wheels 29 mm below their wells. Seat them flush.
-    seat:[-1,1].map(s=>({lift:.029,planes:[over(0,s*.0445,s),over(0,s*.0985,-s),over(2,.063),over(2,.1165,-1),over(1,.0905,-1)]})),
+    seat:[-1,1].map(s=>({name:s<0?'Stowed_Wheel_L':'Stowed_Wheel_R',hub:[s*.0715,.0898],lift:.029,planes:[over(0,s*.0445,s),over(0,s*.0985,-s),over(2,.063),over(2,.1165,-1),over(1,.0905,-1)]})),
     parts:[
     ...pair('Flap','flap',{hinge:[[.0815,.1826],[.314,.21]],aft:1,y:[.07,.2],ends:[[[.0816,.1817],[.0788,.207]],.3157]}),
     ...pair('Aileron','aileron',{hinge:[[.3365,.2155],[.4866,.2271]],aft:1,y:[.07,.2],ends:[.3365,.4866]}),
@@ -69,7 +72,10 @@ const aircraft={
       pivot:[s*.181,.098,.06],wheel:[s*.183,.027,.09],stow:[-s,0,0],lift:.015,hide:true})),
     {name:'Gear_Nose',side:0,planes:[over(0,-.032),over(0,.032,-1),over(2,-.47),over(2,-.38,-1),over(1,.0885,-1)],
       pivot:[0,.095,-.44],wheel:[0,.027,-.412],stow:[0,0,1],lift:.034,hide:true}
-  ]}
+  ],
+    steer:[{name:'Nose_Wheel',parent:'Gear_Nose',planes:[over(1,.064,-1)],pivot:[0,.064,-.44],turn:-1}],
+    // The scan shows the main gear doors open: plates hanging ahead of the strut bay.
+    doors:[-1,1].map(s=>({name:s<0?'Gear_Door_L':'Gear_Door_R',from:[s*.1775,.0985,.0725],to:[s*.0845,.0925,.0535],half:.0032,bottom:.074,angle:-88}))}
 };
 
 // Growable copy of the mesh. New corners keep interpolated paint and normals.
@@ -209,6 +215,17 @@ function fold({pivot,wheel,stow,side}){
 }
 export function build(spec,source){
   const mesh=readMesh(source),skin=new Skin(mesh),pieces=[];let body=skin.faces;
+  for(const door of spec.doors??[]){
+    const line=sub(door.to,door.from),across=unit([line[2],0,-line[0]]),along=unit([line[0],0,line[2]]),mid=dot(across,door.from);
+    // Top plane holds the hinge line and the chord direction, kept side below it.
+    let up=unit(cross(line,across));if(up[1]<0)up=up.map(x=>-x);
+    const down=up.map(x=>-x);
+    const s=skin.take(body,[{n:across,d:mid-door.half},{n:across.map(x=>-x),d:-mid-door.half},{n:along,d:dot(along,door.from)},
+      {n:along.map(x=>-x),d:-dot(along,door.to)},over(1,door.bottom),{n:down,d:dot(down,door.from)}]);
+    body=s.rest;plugs(skin,s.cuts[5],s.kept,up);plugs(skin,s.cuts[5],body,down);
+    let axis=unit(line);if(axis[0]<0)axis=axis.map(x=>-x);
+    pieces.push({name:door.name,faces:s.kept,origin:door.from,extras:{door:{axis,angle:door.angle*Math.PI/180}}});
+  }
   for(const gear of spec.gear??[]){
     let kept=[];
     if(gear.shells){
@@ -223,8 +240,20 @@ export function build(spec,source){
   }
   for(const seat of spec.seat??[]){
     const s=skin.take(body,seat.planes),map=new Map();
-    body=s.rest;
-    body=body.concat(s.kept.map(i=>{if(!map.has(i))map.set(i,skin.add(mad(skin.p[i],[0,1,0],seat.lift),skin.n[i],skin.uv[i]));return map.get(i);}));
+    // Leftover hub rim inside the wheel outline.
+    body=inBand(skin,s.rest,p=>Math.hypot(p[0]-seat.hub[0],p[2]-seat.hub[1])<.013&&p[1]<.11)[1];
+    const kept=s.kept.map(i=>{if(!map.has(i))map.set(i,skin.add(mad(skin.p[i],[0,1,0],seat.lift),skin.n[i],skin.uv[i]));return map.get(i);});
+    // The stowed wheel belongs to the retracted gear only. With the leg down its
+    // shape, a little deeper and in the black of the tyre tread, reads as the well.
+    const tread=pieces.find(p=>p.name==='Gear_R').faces.reduce((a,b)=>skin.p[b][1]<skin.p[a][1]?b:a),dark=new Map();
+    body=body.concat(kept.map(i=>{if(!dark.has(i))dark.set(i,skin.add(mad(skin.p[i],[0,1,0],.0006),skin.n[i],skin.uv[tread]));return dark.get(i);}));
+    pieces.push({name:seat.name,faces:kept,origin:[0,0,0],extras:{stowed:true}});
+  }
+  for(const wheel of spec.steer??[]){
+    const owner=pieces.find(p=>p.name===wheel.parent),s=skin.take(owner?.faces??body,wheel.planes),top=s.cuts.at(-1);
+    plugs(skin,top,s.kept,[0,1,0]);plugs(skin,top,s.rest,[0,-1,0]);
+    if(owner)owner.faces=s.rest;else body=s.rest;
+    pieces.push({name:wheel.name,faces:s.kept,origin:wheel.pivot,parent:wheel.parent,extras:{steer:wheel.turn}});
   }
   for(const part of spec.parts){
     const [near,far]=inBand(skin,body,p=>p[1]>=part.y[0]&&p[1]<=part.y[1]);
@@ -260,8 +289,10 @@ export function build(spec,source){
   const {json}=mesh,rootName=json.nodes.find(n=>n.mesh===0).name,others=json.nodes.filter(n=>n.mesh>0);
   const skins=[pack(rootName,body),...pieces.map(p=>pack(p.name,p.faces,p.origin)),...others.map(n=>{
     const m=readMesh(source,n.mesh);return {name:n.name,pos:m.position,nor:m.normal,uv:m.uv,index:Uint32Array.from(m.index)};})];
-  const nodes=[{name:rootName,mesh:0,children:skins.slice(1).map((_,i)=>i+1)},
-    ...pieces.map((p,i)=>({name:p.name,mesh:i+1,translation:p.origin,extras:p.extras})),
+  const held=p=>pieces.find(q=>q.name===p.parent),own=p=>pieces.flatMap((q,i)=>q.parent===p.name?[i+1]:[]);
+  const nodes=[{name:rootName,mesh:0,children:skins.slice(1).map((_,i)=>i+1).filter(i=>!pieces[i-1]?.parent)},
+    ...pieces.map((p,i)=>({name:p.name,mesh:i+1,translation:held(p)?sub(p.origin,held(p).origin):p.origin,extras:p.extras,
+      ...(own(p).length?{children:own(p)}:{})})),
     ...others.map((n,i)=>({name:n.name,mesh:pieces.length+1+i}))];
   for(const s of skins)console.log(s.name,s.index.length/3);
   return writeGlb(mesh,skins,nodes,'tools/rig-aircraft.mjs');

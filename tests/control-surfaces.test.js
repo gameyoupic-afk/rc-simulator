@@ -21,6 +21,7 @@ function load(entry){
     const mesh=new Mesh(new BufferGeometry()),part=readMesh(bytes,n.mesh);mesh.geometry.setAttribute('position',new BufferAttribute(part.position,3));mesh.geometry.setIndex(new BufferAttribute(part.index,1));
     if(n.translation)mesh.position.fromArray(n.translation);mesh.name=n.name;mesh.userData=n.extras??{};holder.add(mesh);nodes[n.name]=mesh;
   }
+  for(const n of readMesh(bytes).json.nodes)if(n.name!==readMesh(bytes).json.nodes[0].name)for(const c of n.children??[])nodes[n.name].add(nodes[readMesh(bytes).json.nodes[c].name]);
   if(entry.visual_rig==='angel')holder.rotation.y=Math.PI;
   return {config,holder,nodes,flight:new ConfiguredFlight(config),rig:new ControlSurfaces(holder)};
 }
@@ -104,12 +105,47 @@ test('breakable parts are found in the modelled pose, whatever the gear and surf
     const s=load(entry),group=new Group();group.add(s.holder);s.holder.position.sub(s.flight.cg);group.levels=[{object:s.holder}];
     const sort=()=>{const rig=new DamageRig(group,s.flight);rig.bind();return rig.skins.map(k=>[k.mesh.name,[...k.parts].map(([id,f])=>[id,f.length])]);};
     const rest=sort();
-    for(const [leg,wheel] of [['Gear_L','wheel0'],['Gear_R','wheel1'],...(s.nodes.Gear_Nose?[['Gear_Nose','wheel2']]:[])]){
+    for(const [leg,wheel] of [['Gear_L','wheel0'],['Gear_R','wheel1'],...(s.nodes.Nose_Wheel?[['Nose_Wheel','wheel2']]:[])]){
       const parts=Object.fromEntries(rest.find(([name])=>name===leg)[1]),total=Object.values(parts).reduce((a,b)=>a+b);
       assert(parts[wheel]>total*.6,leg+' '+JSON.stringify(parts));
     }
     Object.assign(s.flight.servos,{roll:1,pitch:-1,yaw:1});s.flight.gearExtension=0;s.rig.update(s.flight);
     const folded=s.nodes.Gear_L.quaternion.clone();
     assert.deepEqual(sort(),rest);assert(s.nodes.Gear_L.quaternion.equals(folded));
+  }
+});
+const entryOf=id=>entries.find(e=>e.aircraft_id.includes(id));
+const box=(s,name)=>{
+  s.holder.updateMatrixWorld(true);const a=s.nodes[name].geometry.attributes.position,lo=new Vector3(9,9,9),hi=lo.clone().negate(),p=new Vector3();
+  for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(s.nodes[name].matrixWorld);lo.min(p);hi.max(p);}return {lo,hi};
+};
+test('the stowed Vulcan wheels only show while the gear is up',()=>{
+  const s=load(entryOf('vulcan')),shown=e=>{s.flight.gearExtension=e;s.rig.update(s.flight);return s.nodes.Stowed_Wheel_L.visible&&s.nodes.Stowed_Wheel_R.visible;};
+  assert.deepEqual([1,.5,0,1].map(shown),[false,false,true,false]);
+});
+test('Vulcan main gear doors hang open, wait for the leg and close flat under the wing',()=>{
+  const s=load(entryOf('vulcan')),doors=['Gear_Door_L','Gear_Door_R'];
+  s.rig.update(s.flight);const open=doors.map(n=>box(s,n));
+  for(const b of open)assert(b.hi.y-b.lo.y>.015);
+  s.flight.gearExtension=.5;s.rig.update(s.flight);doors.forEach((n,i)=>assert(Math.abs(box(s,n).lo.y-open[i].lo.y)<1e-9));
+  s.flight.gearExtension=0;s.rig.update(s.flight);
+  doors.forEach((n,i)=>{const b=box(s,n);assert(b.lo.y>open[i].lo.y+.008&&b.hi.z>open[i].hi.z+.01,n);});
+});
+test('the drawn steering wheel turns by the ground contact angle and centres when stowed',()=>{
+  for(const [id,name,turn] of [['angel','Tail_Wheel',1],['voodoo','Tail_Wheel',1],['vulcan','Nose_Wheel',-1]]){
+    const s=load(entryOf(id)),q=s.nodes[name],max=s.flight.gear.nose_or_tail_steering_max_deg;
+    s.flight.servos.yaw=1;s.rig.update(s.flight);
+    assert(Math.abs(2*Math.asin(q.quaternion.y)*DEG-turn*max)<1e-6,id);
+    assert.equal(Math.sign(s.flight.steeringWheel.arm.z),turn);
+    if(id==='vulcan'){s.flight.gearExtension=0;s.rig.update(s.flight);assert(Math.abs(q.quaternion.y)<1e-9);}
+  }
+});
+test('right rudder turns every aircraft to the right while taxiing',()=>{
+  for(const entry of entries){
+    const {flight}=load(entry);flight.reset(new Vector3(),0);
+    for(let i=0;i<.8/dt;i++)flight.step(dt,{throttle:0},{});
+    flight.velocity.set(0,0,-3).applyQuaternion(flight.quaternion);
+    for(let i=0;i<1/dt;i++)flight.step(dt,{throttle:0,yaw:1},{});
+    assert(new Vector3(0,0,-1).applyQuaternion(flight.quaternion).x>.3,entry.aircraft_id);
   }
 });

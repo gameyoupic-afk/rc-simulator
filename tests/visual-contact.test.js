@@ -19,6 +19,7 @@ function rigged(entry,surface){
     if(translation)mesh.position.fromArray(translation);
     holder.add(mesh);meshes.push(mesh);
   }
+  readMesh(bytes).json.nodes.slice(1).forEach((n,i)=>n.children?.forEach(c=>meshes[i+1].add(meshes[c])));
   if(entry.visual_rig==='angel'){holder.rotation.y=Math.PI;holder.position.set(-.0054,-.17,.13);}
   else holder.position.copy(flight.cg).negate();
   near.add(holder);lod.addLevel(near,0);lod.userData.loaded=true;

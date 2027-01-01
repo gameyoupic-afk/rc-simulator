@@ -484,7 +484,8 @@ export class ConfiguredFlight {
         sink,surface:response.kind,point:worldPoint.clone(),speed:this.airspeed});
       const reaction=response.reaction;
       if(reaction<=0&&!response.pulse)continue;this.grounded=true;
-      const steer=(wheel.steers?-gear.nose_or_tail_steering_max_deg*RAD*this.servos.yaw:0)+wheel.toe;
+      // Right rudder turns a nose wheel right but swings a tail wheel left.
+      const steer=(wheel.steers?Math.sign(wheel.arm.z)*gear.nose_or_tail_steering_max_deg*RAD*this.servos.yaw:0)+wheel.toe;
       steeringVectors(steer,localNormal,forward,side);
       localPointVelocity.crossVectors(this.angularVelocity,arm).add(this.localVelocity);
       // Main wheel brakes share one friction circle with the side load.
