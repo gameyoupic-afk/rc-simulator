@@ -209,3 +209,30 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 
 #aircraft-title{max-width:min(53vw,680px);white-space:normal;overflow-wrap:anywhere;font-size:clamp(17px,2.15vw,32px);line-height:1.14}
 @media(max-width:600px){#aircraft-title{max-width:94vw;font-size:15px}}
+
+#replay{position:absolute;left:50%;bottom:3.4vh;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 14px;width:min(46vw,660px);z-index:3;font-size:13px}
+.replay-main{flex:1;min-width:0;display:grid;gap:8px}
+.replay-main>div{display:flex;align-items:center;gap:6px;justify-content:center}
+#replay-seek{flex:1;min-width:0;height:24px;cursor:pointer}
+#replay-time{white-space:nowrap}
+#replay button{min-height:32px;padding:0 10px;border:1px solid var(--line)}
+#replay button[aria-pressed=true]{color:var(--sky);border-color:var(--sky);background:#58b9ff38}
+#replay-play{min-width:42px}
+#replay-close{margin-left:auto}
+.replay-stick{width:76px;height:76px;flex:none;border:1px solid #fff5;border-radius:10px;display:grid;place-items:center;background:linear-gradient(#fff3,#fff3) center/1px 100% no-repeat,linear-gradient(#fff3,#fff3) center/100% 1px no-repeat,#08172566}
+.replay-stick>div{width:30px;height:30px}
+.replay-stick i{display:block;width:30px;height:30px;position:relative}
+.replay-stick i:after{content:"";position:absolute;inset:8px;border-radius:50%;background:#ffb454;box-shadow:0 0 0 2px #06182acc}
+#hud.replaying #pause,#hud.replaying #reset,#hud.replaying #help,#hud.replaying #setup,#hud.replaying #replay-open,#hud.replaying #assist,#hud.replaying #sticks{display:none!important}
+#hud.replaying #aircraft-switch-toolbar{pointer-events:none}
+.actions button:disabled,#panel button:disabled{opacity:.4;cursor:default}
+#replay-load{position:relative;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:5px;background:#0d2b4b7d;font-weight:650;cursor:pointer;flex:1;overflow:hidden}
+#replay-load:focus-within{outline:2px solid var(--ice)}
+#replay-load input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#replay-note:not(:empty){color:#ffd18a}
+@media(max-width:1180px){#replay{bottom:calc(4.8vh + 78px);width:min(94vw,620px)}#hud.replaying #radio,#hud.replaying #edf-telemetry{display:none}}
+@media(max-width:600px){#replay{padding:8px;gap:7px;font-size:11px}.replay-stick{width:58px;height:58px}#replay button{padding:0 6px}}
+.replay-main{grid-template-columns:minmax(0,1fr)}
+#hud.replaying #edf-telemetry{transform:translateY(-18px)}
+#replay-load{align-self:stretch;height:auto;min-height:40px}
+@media(max-width:600px){#replay{flex-wrap:wrap;justify-content:space-around}.replay-main{order:-1;flex:0 0 100%}}
