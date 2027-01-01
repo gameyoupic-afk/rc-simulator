@@ -15,6 +15,9 @@ export const TIPS=[
   ['바람 읽기','이륙 전에 활주로 옆 윈드삭을 보세요. 준비 화면에서 풍향과 돌풍을 바꿔 가며 같은 착륙을 반복하면 실력이 빨리 늡니다.'],
   ['다시보기','착륙이 아쉬웠다면 V를 누르세요. 방금 비행을 한 장면씩 돌려 보며 접근 각도와 조작 시점을 확인할 수 있습니다.'],
   ['레이트','R로 타각을 바꿀 수 있습니다. 이착륙은 작은 타각으로 부드럽게, 곡예는 큰 타각으로 연습해 보세요.'],
+  ['오뎅 타임','주전자가 비면 비행 준비 끝입니다. 오뎅은 비행 후에, 나사와 혼 점검은 비행 전에 챙기세요.'],
+  ['국물 주의','조종기 옆에 오뎅 국물을 두지 마세요. 송신기 수리비가 오뎅값보다 훨씬 비쌉니다.'],
+  ['배터리와 국물','국물은 식기 전에 드시고, 배터리는 식은 뒤에 충전하세요. 비행 직후의 뜨거운 배터리는 바로 충전하면 안 됩니다.'],
   ['플랩','L로 플랩을 내리면 더 느린 속도로 접근할 수 있습니다. 기수가 변하니 낮은 고도에서 갑자기 바꾸지 마세요.']
 ];
 
@@ -22,11 +25,19 @@ export const TIPS=[
 // terrain as one step.
 export const finalStage=(aircraft=0,terrain=false)=>60+30*Math.min(1,Math.max(0,aircraft||0))+(terrain?8:0);
 
+// The kettle starts with ten skewers of oden, the club's usual snack. One goes
+// at every step; the last one when everything has arrived.
+export const ODEN=10;
+export const odenEaten=value=>Math.min(ODEN,Math.floor(value/9.5+1e-6));
+const ODEN_GAP=.32;
+
 export class LoadingScreen {
   constructor(root){
     this.root=root;this.value=0;
     const find=s=>root.querySelector(s);
     this.label=find('#stage');this.number=find('#percent');this.bar=find('#ready');this.tip=find('.load-tip');
+    this.pot=[...root.querySelectorAll('.oden-pot i')].reverse();this.pulls=[...root.querySelectorAll('.oden-pull')];
+    this.left=find('#oden-left');this.eaten=0;this.nextBite=0;
     this.turn=Math.floor(Math.random()*TIPS.length);
     this.showTip();
     this.timer=setInterval(()=>this.showTip(),TIP_SECONDS*1000);
@@ -43,7 +54,20 @@ export class LoadingScreen {
     this.bar.setAttribute('aria-valuenow',Math.round(this.value));
     this.bar.style.setProperty('--done',this.value/100);
     this.number.textContent=Math.round(this.value);
+    this.eat(odenEaten(this.value));
     if(this.label.textContent!==label)this.label.textContent=label;
+  }
+  // Queues the animations with CSS delays, so skewers keep disappearing one by
+  // one even while the main thread is blocked.
+  eat(count){
+    if(count<=this.eaten)return;
+    const now=performance.now()/1000;
+    while(this.eaten<count){
+      const at=Math.max(now,this.nextBite),wait=(at-now).toFixed(2)+'s';this.nextBite=at+ODEN_GAP;
+      for(const e of [this.pot[this.eaten],this.pulls[this.eaten]]){e.style.setProperty('--wait',wait);e.classList.add('eaten');}
+      this.eaten++;
+    }
+    this.left.textContent=count<ODEN?'남은 오뎅 '+(ODEN-count)+'개':'오뎅 완판! 국물만 남았습니다';
   }
   // Lets the browser show the new stage before the next long block of work.
   // The timer covers hidden tabs, where no animation frame arrives.

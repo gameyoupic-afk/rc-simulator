@@ -1,7 +1,13 @@
 // Renders the pictures of the loading screen from the game's own models and airfield.
 // Run after adding an aircraft to the manifest or changing a model:
 // CHROME_PATH=/path/to/chromium node tools/bake-loading.mjs [aircraft_id ...] [backdrop]
-// "backdrop" is the airfield at 17:00. Render it again once the scenery changes.
+// "backdrop" photographs the evening airfield from beside the runway for the
+// oden scene: one view and its surroundings, which the kettle reflects. It
+// writes PNG files to captures/oden. Then, with Python and `pip install bpy pillow`:
+//   python tools/bake-oden/render.py captures/oden captures/oden/out shadow,k0,k1,k2,k3,k4,k5,k6,k7,k8,k9,k10 72
+//   python tools/bake-oden/render.py captures/oden captures/oden/out s0,b0,t0,s1,b1,t1 48   (and so on to 9)
+//   python tools/bake-oden/compose.py captures/oden captures/oden/out
+// Run all of it again once the scenery changes.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {resolve} from 'node:path';
@@ -68,18 +74,6 @@ window.bake=async entry=>{
   return small.toDataURL('image/webp',.84);
 };
 </script>`;
-// Shallow depth of field and an evening grade, so the aircraft stands out.
-async function grade(){
-  const frame=document.querySelector('#viewport canvas'),W=1920,H=1080;
-  const c=document.createElement('canvas');c.width=W;c.height=H;
-  const ink=c.getContext('2d');
-  ink.filter='blur(2.2px) saturate(1.12) contrast(1.05)';ink.drawImage(frame,-12,-8,W+24,H+16);ink.filter='none';
-  const wash=(mode,g,stops)=>{ink.globalCompositeOperation=mode;for(const [at,color] of stops)g.addColorStop(at,color);ink.fillStyle=g;ink.fillRect(0,0,W,H);};
-  wash('soft-light',ink.createLinearGradient(0,H*.15,0,H*.62),[[0,'#2f6fb800'],[1,'#ff9a4acc']]);
-  wash('screen',ink.createRadialGradient(475,453,0,475,453,980),[[0,'#ffd9a0e0'],[.12,'#ffb56a8c'],[.45,'#ff8d4a33'],[1,'#ff7a3a00']]);
-  wash('multiply',ink.createLinearGradient(0,H*.5,0,H),[[0,'#ffffff'],[1,'#6f86a8']]);
-  return c.toDataURL('image/webp',.8);
-}
 async function save(name,url){
   const bytes=Buffer.from(url.split(',')[1],'base64');
   await mkdir(folder,{recursive:true});await writeFile(folder+name+'.webp',bytes);
@@ -106,7 +100,7 @@ try{
     await page.goto(origin);await page.waitForFunction(()=>window.bake);
     for(const entry of wanted)await save(entry.aircraft_id,await page.evaluate(e=>window.bake(e),entry));
   }
-  if(!only.length||only.includes('backdrop')){
+  if(only.includes('backdrop')){
     const page=await open(null,{viewport:{width:1920,height:1080}});
     // Frames are drawn on request only, which keeps software rendering quick.
     await page.addInitScript(()=>{
@@ -125,10 +119,24 @@ try{
       pick('quality','High');drawFrame();
       document.querySelector('#launch').click();document.querySelector('#pause').click();
       document.querySelector('#time').value='17';document.querySelector('#weather').value='clear';
-      const {views,camera,aircraft}=sagotAirfield;
-      drawFrame();views.set(4);views.orbit.target.set(0,62,0);camera.position.set(330,46,-60);views.orbit.update();
-      aircraft.visible=false;drawFrame();
+      drawFrame();sagotAirfield.views.set(4);
     });
-    await save('backdrop',await page.evaluate(grade));
+    await mkdir('captures/oden/out',{recursive:true});
+    // Same position, lens and tilt as the camera in bake-oden/render.py.
+    const at=[54,-3.2],look=247;
+    for(const [name,turn,pitch,fov] of [['bg',0,-14,46],['f0',0,0,90],['f1',90,0,90],['f2',180,0,90],['f3',270,0,90],['fu',0,90,90]]){
+      const url=await page.evaluate(async([u,v,heading,pitch,fov])=>{
+        const {world}=await import('./src/airfields/SagotRiLayout.js'),{views,camera,aircraft}=sagotAirfield,[x,z]=world(u,v),R=Math.PI/180;
+        aircraft.traverse(o=>o.layers.disableAll());
+        const update=views.update;
+        views.update=()=>{
+          update.call(views,1);camera.fov=fov;camera.position.set(x,.26+.55,z);camera.rotation.set(pitch*R,-heading*R,0,'YXZ');
+          camera.updateProjectionMatrix();camera.updateMatrixWorld();
+        };
+        drawFrame();drawFrame();views.update=update;
+        return document.querySelector('#viewport canvas').toDataURL('image/png');
+      },[...at,look+turn,pitch,fov]);
+      await writeFile('captures/oden/'+name+'.png',Buffer.from(url.split(',')[1],'base64'));
+    }
   }
 }finally{await browser.close();}
