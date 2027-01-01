@@ -191,3 +191,4 @@
 - 독립 240 Hz 물리 타이머, 기체별 EDF/프롭, 12개 날개 스트립, 세 축 PID/서보 속도/블로우백, 배터리, 3점 서스펜션 및 스위치, HUD·PIP·공력 표시·합성 효과를 추가했다.
 - 단위 검사 및 정적 검사로 검증한 구현 범위와 추정/제약은 docs/aircraft/Configured-aircraft-integration.md를 참조한다. 브라우저 렌더링 및 실기 대조는 별도 검증이 필요하다.
 - Node 24.24.0: 기존 및 신규 테스트 74건 통과, 실패 0, 기존 바람자루 TODO 1건. 로컬 Chrome/Chromium 실행 파일 미설치로 브라우저 시나리오 및 실측 FPS는 미검증으로 기록한다.
+- 최초 통합 커밋 [776ec5e](https://github.com/gameyoupic-afk/rc-simulator/commit/776ec5ec0f3e5f50d67065bfcd30ae54f961bb2a)의 [CI 검사](https://github.com/gameyoupic-afk/rc-simulator/actions/runs/53118017668)와 [Pages 배포](https://github.com/gameyoupic-afk/rc-simulator/actions/runs/53118016054)가 성공했고, 공개 주소의 manifest 및 ConfiguredFlight 모듈 응답도 확인. 클라우드 브라우저는 WebGL 2 미지원 오류로 3D 조종 검증 불가. 정적 추력은 신품 배터리의 정격 부하 전압 기준으로 JSON 목표와 맞추도록 보정했다.

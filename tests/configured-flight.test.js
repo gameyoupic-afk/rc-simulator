@@ -55,6 +55,7 @@ test('EDF spool tau, battery sag, dynamic thrust, ram drag; prop torque and P-fa
   for(let i=0;i<480;i++)e.update(1,0,FLIGHT_STEP);
   const slow=e.update(1,0,0),fast=e.update(1,51.4,0);
   assert(fast.thrustN<slow.thrustN&&fast.ramDragN>0);
+  close(slow.thrustN,configs[0].aircraft_physics.propulsion.static_thrust_n,.15);
   assert.equal(fast.reactionTorque,0);assert.equal(fast.rotorMomentum,0);
   const prop=p.update(1,0,.06);
   assert(prop.reactionTorque<0&&prop.rotorMomentum<0&&prop.ramDragN===0);

@@ -28,7 +28,7 @@ class Log {
     if(!f.grounded){
       this.seconds+=dt;
       this.distance+=f.velocity.length()*dt;
-      this.peak=Math.max(this.peak,f.position.y-f.gearHeight-.135);
+      this.peak=Math.max(this.peak,f.config?f.position.y-f.startHeight:f.position.y-f.gearHeight-.135);
       if(f.agl>=2)mask|=1;
       if(this.peak>=30)mask|=2;
       if(this.distance>=500)mask|=4;

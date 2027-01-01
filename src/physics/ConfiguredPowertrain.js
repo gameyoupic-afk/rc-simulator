@@ -27,7 +27,10 @@ export class ConfiguredPowertrain {
     // Linearised LiPo open-circuit curve; no measured SOC curve supplied.
     const ocv=p.battery_nominal_voltage_v+p.battery_cells_s*(0.5*soc-0.27*(1-soc)**3);
     const voltage=Math.max(0,ocv-current*a.battery_internal_res_ohm);
-    const referenceLoaded=p.battery_nominal_voltage_v; 
+    // Calibrate the supplied static thrust to a fresh, loaded pack at
+    // continuous rated current rather than silently exceeding the reference.
+    const referenceLoaded=p.battery_nominal_voltage_v+.5*p.battery_cells_s-
+      p.max_continuous_current_a*a.battery_internal_res_ohm;
     const vRatio=clamp(voltage/referenceLoaded,0,1.15);
     const speed=Math.max(0,forward);
     const rpmNom=this.isEDF?this.kv*p.battery_nominal_voltage_v*.76:
