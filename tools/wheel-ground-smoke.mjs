@@ -34,7 +34,7 @@ try{
     console.log(name,JSON.stringify(r));if(r.mm.some(x=>Math.abs(x)>2))bad.push(name+' '+r.mm);
   };
   for(const id of ['angel-f3a','fms_p51_voodoo_1100mm_4s','freewing_vulcan_70mm_edf_6s']){
-    await page.evaluate(id=>{const s=document.querySelector('#aircraft-select');if(s.value!==id){s.value=id;s.dispatchEvent(new Event('change'));}},id);
+    await page.evaluate(id=>{if(sagotAirfield.flight.config.aircraft_id!==id)document.querySelector(`[data-aircraft="${id}"]`).click();},id);
     await page.waitForFunction(id=>sagotAirfield.aircraft.userData.loaded&&sagotAirfield.flight.config.aircraft_id===id,id);
     await check(id+' preparation');
     await page.click('#launch');await check(id+' on the runway');
