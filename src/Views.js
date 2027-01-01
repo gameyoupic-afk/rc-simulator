@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { world } from './airfields/SagotRiLayout.js';
+import { GazeTracker } from './core/GazeTracker.js';
 
 const clamp=THREE.MathUtils.clamp;
 // At 27.5% of screen height from the bottom, horizon NDC y=-.45.
@@ -27,8 +28,9 @@ export class Views {
     const {u,pilotV}=SAGOT_AIRFIELD.lineup;
     const [x,z]=world(u,pilotV);
     this.station=new THREE.Vector3(x,1.65+.065,z);
-    this.losAim=new THREE.Quaternion();
-    this.set(2);
+    this.gazeYaw=new GazeTracker();
+    this.gazePitch=new GazeTracker();
+    this.set(1);
     canvas.addEventListener('wheel',e=>{
       if(this.mode!==2)return;
       e.preventDefault();
@@ -75,10 +77,9 @@ export class Views {
       const frame=losFrame(distance,elevation);
       fov=frame.fov;
       const yaw=Math.atan2(p.x-this.station.x,p.z-this.station.z);
-      const old=c.quaternion.clone();
-      c.lookAt(tmp.set(Math.sin(yaw)*Math.cos(frame.pitch),Math.sin(frame.pitch),Math.cos(yaw)*Math.cos(frame.pitch)).add(c.position));
-      this.losAim.copy(c.quaternion);
-      if(dt<1)c.quaternion.copy(old).slerp(this.losAim,1-Math.exp(-dt*13));
+      const a=dt<1?this.gazeYaw.update(yaw,dt):this.gazeYaw.snap(yaw);
+      const e=dt<1?this.gazePitch.update(frame.pitch,dt):this.gazePitch.snap(frame.pitch);
+      c.lookAt(tmp.set(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)).add(c.position));
     }else if(wreck && (this.mode===2 || this.mode===3)){
       // Keep the fragments in frame, including after losing the FPV camera.
       const v=f.impact.velocity;

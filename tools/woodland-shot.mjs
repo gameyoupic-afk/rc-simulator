@@ -33,6 +33,7 @@ try {
   await page.waitForFunction(()=>window.sagotAirfield?.survey && sagotAirfield.aircraft.userData.loaded &&
     sagotAirfield.scene.getObjectByName('Copernicus GLO-30 • visual background') && sagotAirfield.radio.view);
   await page.evaluate(()=>document.getElementById('adaptive').checked=false);
+  await page.click('[data-camera="2"]');
   await page.click('#launch');
   await page.waitForFunction(()=>sagotAirfield.flight.time>2 && sagotAirfield.views.mode===2);
   const pose=await page.evaluate(()=>{
