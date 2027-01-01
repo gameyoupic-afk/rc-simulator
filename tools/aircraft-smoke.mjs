@@ -24,7 +24,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#load').hidden,null,{timeout:90000});
   assert.equal(await page.evaluate(()=>!!sagotAirfield.survey),terrain==='survey');
   for(const id of ['angel-f3a','fms_p51_voodoo_1100mm_4s','freewing_vulcan_70mm_edf_6s']){
-    await page.evaluate(id=>{const s=document.querySelector('#aircraft-select');s.value=id;s.dispatchEvent(new Event('change'));},id);
+    await page.evaluate(id=>{document.querySelector(`[data-aircraft="${id}"]`).click();},id);
     await page.waitForFunction(id=>sagotAirfield.aircraft.userData.loaded&&sagotAirfield.flight.config.aircraft_id===id,id,{timeout:90000});
     const data=await page.evaluate(()=>{
       const {flight,aircraft,catalog}=sagotAirfield;

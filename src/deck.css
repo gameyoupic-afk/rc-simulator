@@ -9,7 +9,7 @@
 #ready::-webkit-progress-value{background:var(--sky);transition:width .22s}
 .glyph{width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
 #briefing{position:fixed;inset:0;overflow:auto;font-size:clamp(14px,1vw,18px);--row:clamp(41px,5.4vh,60px);--gap:clamp(10px,1.7vh,24px);background:linear-gradient(90deg,#041425f5,#061b34e6 19%,#0a2644ba 33%,transparent 58%),linear-gradient(0deg,#05192ec9,transparent 32%,transparent 81%,#05192e66)}
-.hangar-top{position:absolute;inset:4vh 5vw auto;z-index:1;pointer-events:none}
+.hangar-top{position:absolute;inset:4vh 2vw auto;z-index:1;pointer-events:none}
 .hangar-tools,.weather-row,.weather-row label,.choices,.directions,.tabs,.presets,.spin,.velocity label,#briefing button,#panel button[data-tab]{display:flex;align-items:center;gap:.52em;justify-content:center}
 #percent,#badge-count,.overline,#mode-link,.weather-row .glyph,#mps{color:var(--sky)}
 .hangar-tools{pointer-events:auto;margin-left:auto}
@@ -19,7 +19,7 @@
 .hangar-tools button{background:#071b32bd;backdrop-filter:blur(12px);height:42px}
 #orbit-pad{position:absolute;inset:0 0 0 41%;touch-action:none;cursor:grab}
 #orbit-pad:active{cursor:grabbing}
-.plane-note{position:absolute;bottom:6vh;left:69%;transform:translateX(-50%);display:grid;text-align:center;gap:.4em;pointer-events:none;text-shadow:0 2px 6px #08131987;white-space:nowrap;font-size:.88em}
+.plane-note{position:absolute;bottom:6vh;left:var(--plane-x,60%);transform:translateX(-50%);display:grid;text-align:center;gap:.4em;pointer-events:none;text-shadow:0 2px 6px #08131987;white-space:nowrap;font-size:.88em}
 .plane-note strong{font-size:2.1em;letter-spacing:.1em}
 .overline{font-size:.79em;font-weight:700;letter-spacing:.22em}
 .spin{margin-top:.75em;color:#fff}
@@ -84,7 +84,7 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
  .field-info,.plane-note span,.brief-left>.pair:nth-of-type(5){display:none}
  .pair,.velocity{margin:2px 0}
  .weather-row{margin-top:6px}
- .plane-note{font-size:10px;bottom:4vh;left:73%}
+ .plane-note{font-size:10px;bottom:4vh}
  #launch{margin-bottom:0;height:37px}
 }
 @media(max-height:450px) and (orientation:landscape){
@@ -188,8 +188,6 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 #compact-log{display:none}
 @media(max-width:990px),(max-height:580px){#compact-log{display:block}}
 
-.aircraft-select{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;margin:8px 0;color:#e4eaf1}
-.aircraft-select select{max-width:78%;min-width:0;background:#192830;color:#eef6fc;border:1px solid #7d99aa66;border-radius:7px;padding:7px}
 #aircraft-load-status{font-size:12px;color:#ffd18b}
 #aircraft-load-status:empty{display:none}
 #aircraft-switch-map{margin-top:14px;border:1px solid #8296a659;border-radius:9px;padding:10px}
@@ -207,7 +205,7 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 #binocular span{position:absolute;left:5px;top:4px;background:#112033a0;padding:2px 5px;font-size:10px;letter-spacing:.12em;color:white}
 @media(max-width:600px){#edf-telemetry{bottom:92px;left:9px;font-size:10px;max-width:calc(100% - 18px)}#binocular{right:9px;top:72px;width:132px;height:87px}}
 
-#aircraft-title{max-width:min(53vw,680px);white-space:normal;overflow-wrap:anywhere;font-size:clamp(17px,2.15vw,32px);line-height:1.14}
+#aircraft-title{max-width:min(42vw,680px);white-space:normal;overflow-wrap:anywhere;font-size:clamp(17px,2.15vw,32px);line-height:1.14}
 @media(max-width:600px){#aircraft-title{max-width:94vw;font-size:15px}}
 
 #replay{position:absolute;left:50%;bottom:3.4vh;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 14px;width:min(46vw,660px);z-index:3;font-size:13px}
@@ -248,3 +246,43 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 .surface-monitor dl>div{padding:0;border:0;display:flex;justify-content:space-between;gap:6px}
 .surface-monitor dt{color:#b9d3e6;font-weight:400}
 .surface-monitor dd{margin:0;color:#f1f7fc;font-weight:650;white-space:nowrap}
+
+#aircraft-picker{position:absolute;z-index:1;top:calc(4vh + 56px);right:2vw;max-height:calc(96vh - 56px - 4vh);width:clamp(168px,15vw,290px);display:flex;flex-direction:column;gap:10px;padding:12px;background:#071b32d1;border:1px solid var(--line);border-radius:10px}
+#aircraft-picker.many{width:clamp(230px,20vw,400px)}
+.hangar-head{display:flex;justify-content:space-between;align-items:baseline}
+.hangar-head span{color:var(--muted);font-size:.84em}
+.hangar-search{flex:none;width:100%;height:36px;padding:0 .8em;border:1px solid var(--line);border-radius:5px;background:#0d2b4b7d;user-select:text}
+.hangar-chips{flex:none;display:flex;flex-wrap:wrap;gap:5px}
+#briefing .hangar-chips button{min-height:28px;height:28px;padding:0 .7em;border:1px solid var(--line);font-size:.8em}
+.hangar-list{display:grid;grid-auto-rows:max-content;gap:8px;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#9bc7f073 transparent}
+.many .hangar-list{grid-template-columns:1fr 1fr}
+#briefing button.hangar-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;align-content:start;text-align:left;padding:0 0 8px;height:auto;min-height:0;border:1px solid var(--line);background:#0d2b4b7d;border-radius:7px;overflow:hidden}
+#briefing .hangar-card[aria-pressed=true]{border-color:var(--sky);box-shadow:inset 0 0 0 1px var(--sky);background:#58b9ff38}
+#briefing .hangar-card:focus-visible{outline-offset:-2px}
+.hangar-card:disabled{opacity:.5;cursor:default}
+.hangar-picture{grid-column:1/-1;aspect-ratio:16/9;background:radial-gradient(ellipse at 50% 72%,#4f86b155,transparent 68%);overflow:hidden}
+.hangar-picture img{display:block;width:100%;height:100%;object-fit:contain;padding:3%;transition:transform .2s}
+.hangar-card:not(:disabled):hover img{transform:scale(1.05)}
+.hangar-card strong{grid-column:1/-1;padding:5px 9px 0;font-size:.94em;overflow-wrap:anywhere}
+.hangar-card small{padding:0 9px;color:var(--muted);font-weight:500;font-size:.76em}
+.many .hangar-card small{grid-column:1/-1}
+.hangar-empty{grid-column:1/-1;margin:8px 2px;color:var(--muted);font-size:.9em}
+@media(max-height:650px) and (orientation:landscape){
+ #aircraft-picker{top:calc(2.5vh + 46px);max-height:calc(95vh - 46px);width:clamp(130px,15vw,200px);padding:7px;gap:6px}
+ #aircraft-picker.many{width:clamp(190px,24vw,260px)}
+ .hangar-card small:last-child{display:none}
+}
+@media(orientation:portrait){
+ #aircraft-picker,#aircraft-picker.many{top:31%;left:5vw;right:5vw;width:auto;max-height:none;padding:6px;gap:5px}
+ .hangar-head,.hangar-search,.plane-note strong,.field-info{display:none}
+ #briefing .brief-left{top:max(40%,31% + 110px)}
+ #briefing .many+.brief-left{top:max(40%,31% + 142px)}
+ #briefing .brief-left h1{top:calc(2vh - max(40vh,31vh + 110px))}
+ #briefing .many+.brief-left h1{top:calc(2vh - max(40vh,31vh + 142px))}
+ .hangar-list,.many .hangar-list{display:flex;overflow:auto hidden}
+ #briefing button.hangar-card{flex:0 0 112px;padding-bottom:5px}
+ .hangar-card small{display:none}
+ .hangar-card strong{font-size:11px;padding:2px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .hangar-chips{flex-wrap:nowrap;overflow:auto}
+ .hangar-chips button{flex:none}
+}

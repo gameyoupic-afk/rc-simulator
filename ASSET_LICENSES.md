@@ -36,3 +36,4 @@
 - `assets/models/voodoo_sealed.glb`: derived from the user-provided 2 M triangle `voodoo.glb` by `tools/refine-aircraft/aircraft.py voodoo` (aligned to game coordinates, reduced, rotor separated, lettering redrawn). Same unverified provenance. The original is not in the repository.
 - Lettering on the three aircraft was rasterised into the textures with Racing Sans One, Exo 2, Montserrat and Damion ([Google Fonts](https://github.com/google/fonts), SIL OFL 1.1). Font files are not distributed.
 - `assets/aircraft/angel_rigged.glb`, `assets/models/voodoo_rigged.glb`, `assets/models/vulcan_rigged.glb`: derived from the three files listed here by `node tools/rig-aircraft.mjs` (control surfaces and gear legs cut into separate nodes). Same textures, provenance and terms as their sources.
+- `assets/thumbnails/*.webp`: rendered from the game's own aircraft models by `tools/bake-thumbnails.mjs`. Same provenance and terms as those models.

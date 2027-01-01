@@ -16,13 +16,14 @@ try{
   await page.goto(url,{timeout:40000});
   await page.waitForSelector('#launch',{timeout:60000});
   await page.waitForFunction(()=>sagotAirfield.aircraft.userData.loaded,{},{timeout:60000});
-  assert.equal(await page.locator('#aircraft-select option').count(),3);
+  // Software renderers need seconds per frame at High, longer than a click may take.
+  await page.evaluate(()=>{const q=document.querySelector('#quality');q.value='Low';q.dispatchEvent(new Event('change'));});
+  assert.equal(await page.locator('[data-aircraft]').count(),3);
   await mkdir('captures',{recursive:true});
   for(const id of ['freewing_vulcan_70mm_edf_6s','fms_p51_voodoo_1100mm_4s']){
-    await page.selectOption('#aircraft-select',id);
+    await page.click(`[data-aircraft="${id}"]`);
     await page.waitForFunction(id=>sagotAirfield.flight.config?.aircraft_id===id&&sagotAirfield.aircraft.userData.loaded,id,{timeout:60000});
     assert.equal(await page.evaluate(()=>sagotAirfield.flight.strips.length),12);
-    await page.locator('[data-pick="quality"]').selectOption('Low').catch(()=>{});
     await page.locator('#calm').click();
     await page.screenshot({path:'captures/'+id+'-home.png'});
     await page.locator('#launch').click();
@@ -50,10 +51,10 @@ try{
     await page.locator('#reset').click();
     await page.waitForFunction(()=>!sagotAirfield.flight.crashed&&sagotAirfield.flight.gearExtension>.99&&sagotAirfield.flight.battery>.99);
     await page.locator('#pause').click();await page.locator('#back-home').click();
-    await page.waitForSelector('#aircraft-select');
+    await page.waitForSelector('[data-aircraft]');
   }
-  await page.selectOption('#aircraft-select','angel-f3a');
-  await page.waitForFunction(()=>!sagotAirfield.flight.config&&sagotAirfield.aircraft.userData.loaded,null,{timeout:60000});
+  await page.click('[data-aircraft="angel-f3a"]');
+  await page.waitForFunction(()=>sagotAirfield.flight.config.aircraft_id==='angel-f3a'&&sagotAirfield.aircraft.userData.loaded,null,{timeout:60000});
   assert.deepEqual(errors,[]);
   console.log('PASS: catalogue, two GLBs, 12-strip HUD, controls, PIP, FPV, reset and ANGEL restoration.');
 }finally{await browser.close();}
