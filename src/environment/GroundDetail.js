@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Close-range ground. Each tile is a top-down picture of real-scale turf with
 // its normals. Only its contrast is used: the survey atlas keeps the colour of
-// every parcel. A site photograph can replace a file without further edits.
+// every parcel. Rebake the tile to match site photographs.
 export const TURF_M=2.4;
 const files={turf:'ground_turf_diff.jpg',turfNormal:'ground_turf_nor.jpg'};
 
@@ -44,6 +44,8 @@ export const groundDetail={
       vec3 ratio=mix(fineTurf,vec3(1.),smoothstep(16.,60.,turfRange));
       ratio*=mix(vec3(1.),wideTurf,.5+.4*mixAB);
       float cover=.75+.25*pasture;
+      // Bare soil and gravel take the relief of the tile but not its greens.
+      ratio=mix(vec3(dot(ratio,vec3(.3,.6,.1))),ratio,pasture);
       diffuseColor.rgb*=mix(vec3(1.),clamp(ratio,.12,2.9),cover*turfNear)*vec3(1.17,1.10,1.10);
       // Drier crowns and damp hollows over several metres.
       float dry=smoothstep(.42,.66,texture2D(grain,q/93.).g*.6+texture2D(grain,q/310.).b*.4);

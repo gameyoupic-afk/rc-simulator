@@ -1,0 +1,6 @@
+{
+  "plaster": {"map": "plaster_diff.jpg", "metres": 4, "roughness": 0.92, "tint": true, "gain": 1.42},
+  "tile": {"map": "tile_diff.jpg", "normalMap": "tile_nor.jpg", "metres": 3, "roughness": 0.62, "tint": true, "gain": 1.5},
+  "cladding": {"map": "cladding_diff.jpg", "normalMap": "cladding_nor.jpg", "metres": 4, "roughness": 0.5, "tint": true, "gain": 1.3},
+  "concrete": {"map": "concrete_diff.jpg", "metres": 4, "roughness": 0.95, "tint": true, "gain": 1.35}
+}

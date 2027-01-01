@@ -3,6 +3,7 @@ import { ConfiguredFlight } from '../core/ConfiguredFlight.js';
 import { createAngel } from './Angel.js';
 import { createConfiguredModel } from './ConfiguredModel.js';
 import {WheelRig} from './WheelRig.js';
+import {DamageRig} from './DamageRig.js';
 
 const base=new URL('../../',import.meta.url);
 export async function loadAircraftCatalog(fetcher=fetch) {
@@ -40,6 +41,9 @@ export function instantiateAircraft(entry,surface) {
     const wheels=new WheelRig(aircraft,flight,regions),update=aircraft.userData.update;
     aircraft.userData.update=(...args)=>{update?.(...args);wheels.update(args[3]);};
   }
+  const damage=aircraft.userData.damageRig=new DamageRig(aircraft,flight),pose=aircraft.userData.update;
+  // A replay shows the recorded damage but must not drop new fragments.
+  aircraft.userData.update=(...args)=>{pose?.(...args);damage.update(args[3]??flight,!args[3]?.scratch);};
   return {aircraft,flight,
     audioType:entry.propulsion_type==='EDF'?'edf':'prop'};
 }

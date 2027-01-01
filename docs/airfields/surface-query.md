@@ -41,3 +41,9 @@ The flight model handles contact response. A downward query cannot resolve
 swept wing collisions, lateral impacts, buoyancy or motion through openings
 below the highest surface. An aircraft beneath a bridge needs a start height
 below the deck. Default top-down samples treat the bridge as the ground.
+
+Meshes with `userData.kerb` are raised edging blocks. `sample` reports their top,
+while `sampleGround` leaves them out. `kerbContact(centre, previousCentre, radius)`
+tests a sphere against the blocks in the runway frame and returns the face normal,
+overlap and contact point, so wheels, propellers and airframes meet a wall instead
+of a sudden step in ground height.

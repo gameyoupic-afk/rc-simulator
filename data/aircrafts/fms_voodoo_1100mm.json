@@ -207,7 +207,9 @@
       "strut_travel_m": 0.025,
       "rolling_friction_asphalt": 0.025,
       "rolling_friction_grass": 0.11,
-      "gear_break_impulse_ns": 18.0,
+      "gear_break_impulse_ns": 3.4,
+      "gear_side_break_impulse_ns": 2.6,
+      "wheel_radius_m": [0.0325, 0.014],
       "wing_break_impulse_ns": 32.0,
       "prop_strike_clearance_m": 0.035,
       "brake_friction": 0.92
