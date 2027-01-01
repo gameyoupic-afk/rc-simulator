@@ -53,8 +53,14 @@ export class PropAudio {
     filter.frequency.setValueAtTime(hard?1700:430,t);
     filter.frequency.exponentialRampToValueAtTime(hard?560:180,t+.13);
     filter.Q.value=hard?3.6:.75;
-    const gain=c.createGain();
-    gain.gain.setValueAtTime(Math.max(.001,Math.min(.2,event.impulse*.035)*(hard?1:.6)/(1+dist/10)),t);
+    const gain=c.createGain(),snap=event.type==='break';
+    // A breaking part cracks: louder, and the propeller higher than a wing.
+    if(snap){
+      filter.frequency.setValueAtTime(event.part==='prop'?3100:event.level===3?900:1900,t);
+      filter.Q.value=1.1;
+    }
+    gain.gain.setValueAtTime(snap?(.2+.06*event.level)/(1+dist/14):
+      Math.max(.001,Math.min(.2,event.impulse*.035)*(hard?1:.6)/(1+dist/10)),t);
     gain.gain.exponentialRampToValueAtTime(.0002,t+.15);
     source.connect(filter).connect(gain).connect(this.master);source.start(t);source.stop(t+.17);
     source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};

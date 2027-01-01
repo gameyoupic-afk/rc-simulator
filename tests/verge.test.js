@@ -5,12 +5,14 @@ import {createRunway,SAGOT_AIRFIELD} from '../src/airfields/SagotRiAirfield.js';
 import {local} from '../src/airfields/SagotRiLayout.js';
 import {addVerge} from '../src/airfields/SurveyVerge.js';
 
-test('survey curb reaches shoulder while keeping the runway contact plane',()=>{
+test('raised survey curb reaches the shoulder while keeping the runway contact plane',()=>{
   const runway=createRunway(new THREE.Scene(),true);
   const curb=runway.getObjectByName('Concrete edging');
+  const asphalt=runway.getObjectByName('Runway asphalt and painted lines');
   const shoulder=runway.getObjectByName('Runway shoulders');
   const top=mesh=>mesh.position.y+mesh.geometry.parameters.height*.5;
-  assert.ok(Math.abs(top(curb)-.135)<1e-6);
+  assert.ok(Math.abs(top(curb)-.135-SAGOT_AIRFIELD.kerb.heightM)<1e-6);
+  assert.ok(Math.abs(top(asphalt)-.135)<1e-6);
   assert.ok(Math.abs(top(shoulder)+.065)<1e-6);
   assert.ok(top(curb)-curb.geometry.parameters.height<=top(shoulder));
 });

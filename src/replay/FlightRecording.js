@@ -1,4 +1,5 @@
 import {Quaternion,Vector3} from 'three';
+import {DamageState} from '../physics/Damage.js';
 import {FLIGHT_STEP} from '../core/PhysicsClock.js';
 
 // One flight, stored twice on purpose:
@@ -58,7 +59,7 @@ export class FlightRecording {
     const at=this.states.next(),d=this.states.data,{position:p,quaternion:q,velocity:v,angularVelocity:w,servos:s,power}=f;
     d.set([p.x,p.y,p.z,q.x,q.y,q.z,q.w,v.x,v.y,v.z,w.x,w.y,w.z,s.roll,s.pitch,s.yaw,s.throttle,s.flap??0,
       f.rpm,power.phase??0,f.airspeed,f.alpha,f.gForce,f.agl,f.gearExtension,f.battery,power.voltageV,power.currentA,f.thrustN,
-      f.controlAngles?.flap??0,...f.wheels.map(wheel=>wheel.compression),f.grounded?1:0],at);
+      f.controlAngles?.flap??0,...f.wheels.map(wheel=>wheel.compression),(f.grounded?1:0)|(f.damage?.mask??0)<<1],at);
   }
   sample(seconds,out){
     const n=this.states.count;if(!n)return out;
@@ -77,7 +78,8 @@ export class FlightRecording {
     out.gearExtension=mix('gear');out.thrustN=mix('thrust');out.power.voltageV=mix('voltage');out.power.currentA=mix('current');
     out.controlAngles.flap=mix('flapAngle');
     out.wheels.forEach((wheel,k)=>{wheel.compression=mix('strut'+k);});
-    out.grounded=d[(t<.5?a:b)+S.flags]>0;out.time=Math.min(seconds,this.duration);
+    // Bit 0: on the ground. Higher bits: broken parts, see DamageState.
+    const flags=d[(t<.5?a:b)+S.flags];out.grounded=!!(flags&1);out.damage.load(flags>>1);out.time=Math.min(seconds,this.duration);
     return out;
   }
   path(stride=3){
@@ -125,7 +127,7 @@ export function replayFlight(flight){
     controlAngles:own({...flight.controlAngles}),controls:own({mode:0,high:false}),
     wheels:own(flight.wheels.map(wheel=>Object.create(wheel,{compression:own(0),sought:own(null)}))),
     rpm:own(0),airspeed:own(0),alpha:own(0),gForce:own(1),agl:own(0),gearExtension:own(1),battery:own(1),thrustN:own(0),
-    grounded:own(false),time:own(0),brake:own(0),startHeight:own(0),
+    grounded:own(false),damage:own(new DamageState()),time:own(0),brake:own(0),startHeight:own(0),
     crashed:own(false),crashReason:own(''),impact:own(null),landedUntil:own(0)
   });
 }

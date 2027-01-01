@@ -11,8 +11,13 @@ export function normalizeGround(raw){
     bottom_out_stiffness_multiplier:raw.bottom_out_stiffness_multiplier??8,
     bottom_out_restitution:raw.bottom_out_restitution??.48,
     bounce_sink_rate_threshold_m_s:raw.bounce_sink_rate_threshold_m_s??1.2,
+    wheel_radius_m:raw.wheel_radius_m??[.03,.015],
+    gear_side_break_impulse_ns:raw.gear_side_break_impulse_ns??raw.gear_break_impulse_ns*.6,
+    airframe_damage_j_per_kg:raw.airframe_damage_j_per_kg??3.5,
+    airframe_total_j_per_kg:raw.airframe_total_j_per_kg??18,
     surface_restitution_multiplier:{asphalt:1,grass:.45,...raw.surface_restitution_multiplier}};
   for(const key of ['strut_spring_k','strut_travel_m','strut_damper_bump_c','strut_damper_rebound_c','gear_break_impulse_ns',
+    'gear_side_break_impulse_ns','airframe_damage_j_per_kg','airframe_total_j_per_kg',
     'tire_restitution','bottom_out_stiffness_multiplier','bottom_out_restitution','bounce_sink_rate_threshold_m_s']){
     if(!Number.isFinite(n[key])||n[key]<0)throw Error('Invalid ground parameter '+key);
   }
@@ -37,7 +42,7 @@ export function solveWheel(gear,wheel,contact,dt,staticLoad){
   const {gap,sink,invMass,surface}=contact;
   if(gap>=0){
     wheelState(wheel);
-    return {reaction:0,pulse:0,breakImpulse:0,bounced:false};
+    return {reaction:0,pulse:0,load:0,breakImpulse:0,bounced:false};
   }
   const compression=-gap,first=!wheel.touching,bottom=compression>gear.strut_travel_m,firstBottom=bottom&&!wheel.bottomed;
   if(first){wheel.touching=true;wheel.contactTime=0;wheel.accumulatedImpulse=0;}
@@ -68,7 +73,7 @@ export function solveWheel(gear,wheel,contact,dt,staticLoad){
   const predicted=first||firstBottom?Math.max(0,sink)/invMass:0;
   const impulse=Math.max(predicted,pulse,reaction*dt,wheel.accumulatedImpulse);
   wheel.impulse=impulse;
-  return {reaction,pulse,breakImpulse:impulse>=gear.gear_break_impulse_ns?impulse:0,bounced,kind,first,bottom};
+  return {reaction,pulse,load:impulse,breakImpulse:impulse>=gear.gear_break_impulse_ns?impulse:0,bounced,kind,first,bottom};
 }
 export function steeringVectors(steer,normal,forward,side){
   forward.set(-Math.sin(steer),0,-Math.cos(steer)).projectOnPlane(normal).normalize();

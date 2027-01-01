@@ -116,6 +116,8 @@ let entry=catalog.find(e=>e.aircraft_id===requested&&e.ready)??catalog.find(e=>e
 picker.value=entry.aircraft_id;
 let {aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery);
 scene.add(aircraft);
+const wireDamage=()=>{aircraft.userData.damageRig.shed=(part,meshes)=>breakup.shed(aircraft,flight,part,meshes);};
+wireDamage();
 const effects=new FlightEffects(scene);
 const binocular=new BinocularView(renderer,scene,el('binocular'));
 const aircraftShadow=new AircraftShadow(root,runwayGroup);
@@ -232,7 +234,7 @@ picker.onchange=()=>{
   if(!deck.home){picker.value=entry.aircraft_id;return;}
   scene.remove(aircraft);entry=next;
   ({aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery));
-  scene.add(aircraft);
+  scene.add(aircraft);wireDamage();
   track.clear();views.flight=live=present(flight);tx.aircraftProfile=!!flight.config;
   audio.setAircraft(audioType,flight);
   el('aircraft-switch-map').hidden=!flight.config;
@@ -330,6 +332,7 @@ function frame(ms){
     breakup.update(hud.stopped?0:dt);
     aircraft.visible=false;
   }
+  if(!hud.stopped)breakup.updateLoose(dt);
   if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
   audio.listen(camera,deck.home?1:views.mode,dt);
   if(!replaying)for(const event of flight.drainFeedback())if(event.type!=='damage'){audio.contact(event);effects.contact(event);}

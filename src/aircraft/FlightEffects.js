@@ -59,10 +59,11 @@ export class FlightEffects{
   }
   contact(event){
     if(!event.point||this.particleData.length>140)return;
-    const grass=event.surface==='grass',count=Math.min(10,Math.ceil(event.impulse*2));
+    const snap=event.type==='break',grass=event.surface==='grass'||snap;
+    const count=snap?6+event.level*5:Math.min(10,Math.ceil(event.impulse*2));
     for(let i=0;i<count;i++){
       const mesh=new THREE.Mesh(new THREE.SphereGeometry(grass?.022:.008,4,3),
-        new THREE.MeshBasicMaterial({color:grass?0xa7977a:0xffcc82,transparent:true,opacity:.65,depthWrite:false}));
+        new THREE.MeshBasicMaterial({color:snap?0xd8d2c4:grass?0xa7977a:0xffcc82,transparent:true,opacity:.65,depthWrite:false}));
       mesh.position.copy(event.point);this.particles.add(mesh);
       this.particleData.push({mesh,smoke:grass,velocity:new THREE.Vector3((Math.random()-.5)*2,Math.random()*1.4,(Math.random()-.5)*2),age:0,life:grass?.55:.24});
     }
