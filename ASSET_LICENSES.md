@@ -6,6 +6,8 @@
 
 - `assets/terrain/ground_turf_{diff,nor}.jpg`는 `tools/bake-ground.mjs`가 직접 작성한 풀잎 모형을 렌더링한 결과다. 외부 사진은 사용하지 않았다.
 
+- `assets/buildings/*.jpg`는 `tools/bake-buildings.mjs`가 만든 절차적 질감이다. 외부 사진은 사용하지 않았다.
+
 - VergeFloor.js의 토양 입자와 마른 풀 텍스처, SurveyVerge.js의 풀잎, SurveyReeds.js의 가는 이삭은 직접 작성한 생성 코드로 만든다. 새 외부 원본과 드론 촬영물은 사용하지 않았다.
 
 - SurveyRange.js의 확대 식생은 프로젝트 코드로 생성한다. 기존 Three.js의 BufferGeometryUtils를 사용한다. 새 외부 사진이나 원본 드론 자료는 아직 포함하지 않았다.

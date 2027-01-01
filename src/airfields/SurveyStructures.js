@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {controls,objects,datum} from './SurveyData.js';
+import {Builder,house as dwelling,factory} from './Buildings.js';
 import {rng} from './SagotRiLayout.js';
 
 // Namyang bridge axis follows H04–H07. Coordinates of the junctions resolve
@@ -64,7 +65,7 @@ export function crossing(root){
 }
 
 export function village(root,{ground}){
-  const rand=rng(412),blocks=[],tanks=[],bounds=[],roofs=[];
+  const blocks=[],bounds=[],builder=new Builder();
   const dummy=new THREE.Object3D();
   const toWorld=(a,b)=>[(a-1317)/1.433,(b-1335)/1.433];
   // Polytunnels with curved film and hoops, following the garden parcel.
@@ -91,10 +92,7 @@ export function village(root,{ground}){
   }
   function house(a,b,w,d,h,angle,style='house'){
     const [x,z]=toWorld(a,b),theta=angle*Math.PI/180,c=Math.cos(theta),s=Math.sin(theta);
-    const base=ground(x,z),industrial=style==='factory',van=style==='van';
-    const wall=industrial?0xb2b6b3:van?0xe4e0d3:0xc6b89c;
-    const roof=industrial?0xbfc5c3:van?0xdfdfd2:[0x697575,0x9f5138,0x655d54,0x526877][Math.floor(rand()*4)];
-    const rise=Math.min(d*.21,h*.22),y=h-rise;
+    const base=ground(x,z),van=style==='van',wall=0xe4e0d3,roof=0xdfdfd2;
     function block(u,v,t,width,height,depth,color,pitch=0){
       blocks.push([x+u*c-t*s,base+v,z+t*c+u*s,width,height,depth,color,-theta,pitch]);
     }
@@ -117,24 +115,7 @@ export function village(root,{ground}){
       bounds.push([x,z,Math.abs(w*c)+Math.abs(d*s),Math.abs(d*c)+Math.abs(w*s),base+h]);
       return;
     }
-    const sink=base-low+.24;
-    block(0,(y-sink)/2,0,w,y+sink,d,wall);
-    const pitch=Math.atan2(rise,d*.5);
-    for(const side of [-1,1]){
-      block(0,y+rise/2,side*d/4,w+.45,.18,(d*.5+.4)/Math.cos(pitch),roof,side*pitch);
-      const count=industrial?14:3;
-      for(let i=0;i<count;i++){
-        const u=w*((i+.5)/count-.5);
-        block(u,y*.61,side*(d/2+.04),w*.56/count,y*.27,.1,0x384547);
-        if(industrial){
-          block(u-w/(2*count),y/2,side*(d/2+.1),.27,y,.25,0x767f81);
-          if(i%3===0)block(u,y*.19,side*(d/2+.1),4,y*.4,.16,0x525f66);
-          if(i%2)block(u,y+rise*.65,side*d*.24,2,.74,2.2,0x858885);
-        }
-      }
-      const u=w/2*side;
-      for(const [v,t] of [[y,-d/2*side],[h,0],[y,d/2*side]])roofs.push(x+u*c-t*s,base+v,z+t*c+u*s);
-    }
+    (style==='factory'?factory:dwelling)(builder,{x,y:base,z,w,d,h,angle:theta,sink:base-low+.24,seed:a*31+b});
     bounds.push([x,z,Math.abs(w*c)+Math.abs(d*s),Math.abs(d*c)+Math.abs(w*s),base+h]);
   }
   for(const [x,y] of [[566,1272],[608,1301],[570,1368],[644,1353],[696,1303],[726,1322],[736,1244],[677,1271]])house(x,y,15,10,objects[6],-24);
@@ -151,10 +132,7 @@ export function village(root,{ground}){
   house(1848,794,42,17,6,-42,'factory');
   for(const [a,b] of [[1776,731],[1805,708],[1806,754]]){
     const [x,z]=toWorld(a,b),y=ground(x,z);
-    tanks.push([x,y+objects[4]/2-.15,z,7.6,objects[4]+.3,7.6,0xd2d2c2,0,0]);
-    tanks.push([x,y+objects[4]-.28,z,7.75,.25,7.75,0x777d7c,0,0]);
-    for(const f of [.13,.46,.82])tanks.push([x,y+objects[4]*f,z,7.68,.12,7.68,0x959f9c,0,0]);
-    tanks.push([x,y+objects[4]-.12,z,1.4,.24,1.4,0xa6aeae,0,0]);
+    builder.drum(x,y-.15,z,7.6,objects[4]+.15);
     bounds.push([x,z,15,15,y+objects[4]]);
   }
   // Small provisional sluice across the connecting channel at basin 5.
@@ -165,16 +143,14 @@ export function village(root,{ground}){
   blocks.push([gx,1.75,gz,9.2,.32,1.1,0x586464,.716,0]);
   blocks.push([gx,-.68,gz,8,1.9,.28,0x57665e,.716,0]);
   bounds.push([gx,gz,6.9,6.1,1.91]);
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(roofs,3));g.computeVertexNormals();
-  root.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0xaba897,side:THREE.DoubleSide})));
-  for(const [geo,items] of [[new THREE.BoxGeometry(),blocks],[new THREE.CylinderGeometry(1,1,1,32),tanks]]){
+  for(const mesh of builder.meshes())root.add(mesh);
+  for(const [geo,items] of [[new THREE.BoxGeometry(),blocks]]){
     const batch=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:.77}),items.length);
     items.forEach(([x,y,z,w,h,d,col,theta,pitch],i)=>{
       dummy.position.set(x,y,z);dummy.rotation.set(pitch,theta,0,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix();
       batch.setMatrixAt(i,dummy.matrix);batch.setColorAt(i,new THREE.Color(col));
     });
-    if(items===blocks)batch.userData.collisionBoxes=bounds;
+    batch.userData.collisionBoxes=bounds;
     batch.castShadow=batch.receiveShadow=true;
     root.add(batch);
   }
