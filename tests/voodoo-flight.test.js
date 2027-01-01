@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Vector3} from 'three';
 import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
+import {grounds} from '../src/physics/Damage.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {ConfiguredPowertrain} from '../src/physics/ConfiguredPowertrain.js';
 import {AircraftSwitches} from '../src/input/AircraftSwitches.js';
@@ -61,12 +62,15 @@ test('supplied tip reduction lets the outer wing stall earlier',()=>{
   const normal=first(c),reduced=first(voodoo());
   assert(normal-reduced>1&&normal-reduced<1.4,[normal,reduced].join());
 });
-test('wheel brakes stop the roll, respect the surface and lift the tail without up elevator',()=>{
+test('wheel brakes stop the roll, respect the surface and lift the tail without up elevator',t=>{
   const stop=(surface,brake,pitch=0)=>{
     const f=new ConfiguredFlight(voodoo(),ground(surface));f.velocity.z=-9;let t=0;
     for(;t<8&&f.velocity.length()>.3&&!f.crashed;t+=dt)f.step(dt,{throttle:0,brake,pitch,highRate:true,gyro:0});
     return {t,f};
   };
+  // Rough ground would break the aircraft first; compare the brakes on a flat field.
+  const field={...grounds.grass};t.after(()=>Object.assign(grounds.grass,field));
+  Object.assign(grounds.grass,{bump:0,snag:0});
   const paved=stop('runway',1,1),grass=stop('grass',1,1),none=stop('runway',0);
   assert(paved.t<grass.t&&grass.t<none.t&&!paved.f.crashed);
   const e=new ConfiguredFlight(read('freewing_vulcan_70mm'));e.step(dt,{brake:1});assert.equal(e.brake,0);
@@ -89,9 +93,9 @@ test('take-off flap roll without elevator keeps the propeller clear; flaps need 
     for(let i=0;i<240*5&&!f.crashed&&f.agl<f.gearHeight+.3;i++)f.step(dt,{flap:1,gyro:0,yaw:.2,throttle:Math.min(1,i*dt/ramp)});
     return f;
   };
-  for(const ramp of [.3,1.3,3]){const f=roll(c,ramp);assert(!f.crashed&&f.agl>f.gearHeight+.2,'ramp '+ramp+' '+f.impact?.part);}
+  for(const ramp of [.3,1.3,3]){const f=roll(c,ramp);assert(!f.damage.level&&f.agl>f.gearHeight+.2,'ramp '+ramp+' '+f.damage.describe());}
   const old=voodoo();old.aircraft_physics.aerodynamics_advanced.flap_downwash_factor=0;
-  assert.equal(roll(old,1.3).impact?.part,'prop');
+  assert(roll(old,1.3).damage.prop);
   // Lifting-line wake angle agrees with the supplied take-off mix within 0.5 degrees.
   const p=c.aircraft_physics,wake=2*p.aerodynamics.delta_cl_flaps_takeoff/(Math.PI*p.geometry.aspect_ratio)*180/Math.PI;
   assert(Math.abs(wake+c.default_tx_profile.flap_elevator_mix_deg.takeoff)<.5);

@@ -8,6 +8,9 @@ export const SAGOT_AIRFIELD = Object.freeze({
   name: 'Bluesky RC 비행장',
   origin: { latitude: 37.151573, longitude: 126.742989 },
   runway: { lengthM: 341.5, asphaltWidthM: 14, shoulderWidthM: 3, headingDeg: 47, surface: 'asphalt' },
+  // Raised blocks along both asphalt edges. The pilot confirmed that aircraft
+  // hit them; height and width are estimates until the site photos arrive.
+  kerb: Object.freeze({ heightM:.10, widthM:.16, source:'estimate' }),
   // User-marked simulator view, approximate metres along 047° and toward
   // the wetland. The runway origin and survey calibration remain unchanged.
   lineup: Object.freeze({ u:-63.5, v:3.5, pilotV:8.55, windsockV:-9.5, windsockRightM:5 }),
@@ -80,7 +83,7 @@ function createWindsock() {
 }
 
 export function createRunway(scene,survey=false) {
-  const {runway}=SAGOT_AIRFIELD;
+  const {runway,kerb}=SAGOT_AIRFIELD;
   const {lengthM,asphaltWidthM,shoulderWidthM,headingDeg}=runway;
   const group = new THREE.Group();
   group.name='Sagot-ri surveyed runway and shoulders';
@@ -101,11 +104,14 @@ export function createRunway(scene,survey=false) {
   slab('Runway asphalt and painted lines',asphaltWidthM,survey ? .25 : 0.12,lengthM,0,survey ? .01 : 0.075,0,
     pavement('runway',0x505152,runway,survey),'runway');
 
-  // Flush concrete edging, provisional section. The grooves are visual only.
+  // Raised edging blocks stand outside the surveyed asphalt width. They are
+  // solid for wheels, propellers and airframes (AirfieldSurfaceQuery.kerbContact).
   const curb=pavement('curb',0xb7b3a7,runway,survey);
-  const depth=survey ? .22:.095;
+  const depth=(survey ? .22:.095)+kerb.heightM;
   for(const side of [-1,1]) {
-    slab('Concrete edging',.16,depth,lengthM,side*(asphaltWidthM/2+.08),.135-depth/2,0,curb,'concrete');
+    slab('Concrete edging',kerb.widthM,depth,lengthM,side*(asphaltWidthM+kerb.widthM)/2,.135+kerb.heightM-depth/2,0,curb,'concrete');
+    group.children.at(-1).userData.kerb=true;
+    group.children.at(-1).castShadow=true;
   }
   // Local X already crosses the runway. The 88.2° report angle belongs to
   // the Namyang bridge and does not define this transverse approach.
