@@ -164,8 +164,7 @@ const ratePanel=new RatePanel(el('rates'),()=>{
 tx.shape=(axis,stick)=>rates.output(axis,stick,switches.highRate);
 function useRates(){rates=new RateSettings(entry.config);rates.apply(flight.controls);ratePanel.show(rates);bench=new ServoBench(flight);}
 useRates();
-const surfaceHud=new SurfaceMonitor(el('surface-hud')),surfaceSetup=new SurfaceMonitor(el('surface-setup'));
-el('surface-box').querySelector('summary').onclick=e=>e.currentTarget.blur();
+const surfaceSetup=new SurfaceMonitor(el('surface-setup'));
 const servoCamera=new THREE.PerspectiveCamera(31,16/9,.05,14000),servoCanvas=el('servo-view'),servoInk=servoCanvas.getContext('2d');
 // Draws the aircraft from behind into the transmitter tab. Uses a corner of the
 // main canvas, which the normal frame then paints over.
@@ -411,7 +410,6 @@ function frame(ms){
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
   if(setup&&aircraft.userData.loaded&&!breakup.active)drawServoView();
   if(setup){surfaceSetup.update(shown);ratePanel.update(shown,shown.controlAngles,switches.highRate);}
-  else if(!deck.home)surfaceHud.update(shown);
   if(deck.home){el('binocular').hidden=true;showroom.render(scene,qualityName!=='Low'&&el('dof').checked);}
   else {
     if(showroom.target)showroom.release();

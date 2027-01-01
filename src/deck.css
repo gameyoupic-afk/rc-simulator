@@ -248,8 +248,3 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 .surface-monitor dl>div{padding:0;border:0;display:flex;justify-content:space-between;gap:6px}
 .surface-monitor dt{color:#b9d3e6;font-weight:400}
 .surface-monitor dd{margin:0;color:#f1f7fc;font-weight:650;white-space:nowrap}
-#surface-box{width:344px;max-width:100%;margin-bottom:6px}
-#surface-hud{display:grid;grid-template-columns:184px 1fr;gap:12px;align-items:center}
-#surface-hud dl{grid-template-columns:1fr}
-#surface-box summary{cursor:pointer;color:#d8edff}
-@media(max-width:600px),(max-height:560px){#surface-box{width:150px}#surface-hud{grid-template-columns:1fr}#surface-hud dl{display:none}}

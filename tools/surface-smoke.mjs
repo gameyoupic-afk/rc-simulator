@@ -48,17 +48,17 @@ try{
   await page.click('#launch');await page.click('[data-view="2"]');
   assert(await page.evaluate(()=>sagotAirfield.switches.gearDown));
   await page.keyboard.down('ArrowLeft');await page.keyboard.down('KeyA');await moved('Aileron_L',3);
-  if(flaps){await page.keyboard.press('KeyL');await until(()=>document.querySelector('#surface-hud [data-row=flap] dd').textContent.startsWith('▼'));}
+  if(flaps){await page.keyboard.press('KeyL');await until(()=>parseFloat(document.querySelector('[data-aircraft-action=flap]').textContent.slice(5))>5);}
   await shot('ground');
-  console.log('HUD',await page.innerText('#surface-hud'));
+  console.log('HUD',await page.innerText('#aircraft-switch-toolbar'));
   for(const k of ['ArrowLeft','KeyA'])await page.keyboard.up(k);
   if(flaps){
     // Lift the aircraft by hand: gear travel must follow the switch in the air.
     await page.evaluate(()=>{const f=sagotAirfield.flight;f.position.y+=60;f.velocity.set(18,0,-17);});
     await page.keyboard.press('KeyG');
-    await until(()=>/^\d+%$/.test(document.querySelector('#surface-hud [data-row=gear] dd').textContent));
+    await until(()=>/^GEAR \d+%$/.test(document.querySelector('[data-aircraft-action=gear]').textContent));
     await shot('gear-moving');
-    await until(()=>document.querySelector('#surface-hud [data-row=gear] dd').textContent==='올림'||sagotAirfield.flight.crashed);
+    await until(()=>document.querySelector('[data-aircraft-action=gear]').textContent==='GEAR UP'||sagotAirfield.flight.crashed);
     assert(!await page.evaluate(()=>sagotAirfield.flight.crashed));await shot('gear-up');
   }
   assert.deepEqual(errors,[]);console.log('PASS',id);
