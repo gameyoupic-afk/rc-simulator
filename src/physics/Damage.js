@@ -14,7 +14,7 @@ const bits=['prop','wheel0','wheel1','wheel2',...airframeParts];
 export class DamageState {
   constructor(){this.reset();}
   reset(){
-    this.parts=new Set();this.bent=new Set();this.energy=0;this.destroyed=false;
+    this.parts=new Set();this.bent=new Set();this.energy=0;this.blows={};this.destroyed=false;
     this.cause='';this.speed=0;
   }
   get prop(){return this.parts.has('prop');}
