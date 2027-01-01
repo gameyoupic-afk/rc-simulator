@@ -21,6 +21,7 @@ export class ControlSurfaces {
     model.traverse(node=>{
       const {control,gear,axis,side}=node.userData;
       const rest={node,position:node.position.clone(),quaternion:node.quaternion.clone()};
+      if(control||gear)node.userData.rest={position:rest.position,quaternion:rest.quaternion};
       if(control)this.surfaces.push({...rest,axis:new Vector3(...axis),key:control==='aileron'?(side<0?'aileronLeft':'aileronRight'):control});
       if(gear)this.legs.push({...rest,...gear,axis:new Vector3(...gear.axis)});
     });

@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createHeightmapTerrain } from '../airfields/HeightmapTerrain.js';
 import { rng } from '../airfields/SagotRiLayout.js';
+import {cloudTile,cloudPars} from './CloudLayer.js';
+import {SunCascade} from './SunCascade.js';
+import {groundDetail,loadGroundDetail} from './GroundDetail.js';
 import {rootShade,dryThatch,vergeFloor} from './VergeFloor.js';
 
 // Tileable noise shared by the sky, fields and water. Mips filter distant ripples.
@@ -102,18 +105,13 @@ const clouds = survey => `
   float blue=smoothstep(-.015,.32,direction.y);
   vec3 clearSky=mix(vec3(.64,.77,.91),vec3(.046,.215,.51),sqrt(blue));
   retColor=mix(retColor*vec3(.39,.52,.72),clearSky,.71*smoothstep(.05,.34,vSunDirection.y));
-  vec2 uvCloud = direction.xz / max(direction.y + 0.045,0.045) * ${survey?'0.010':'0.024'} + drift * 0.000025;
-  vec2 p = uvCloud;
-  float cloud=0.;
-  float weight=0.52;
-  for(int i=0;i<6;i++){
-    cloud += texture2D(grain,p).r * weight;
-    p=mat2(1.68,1.22,-1.22,1.68)*p;
-    weight*=0.5;
-  }
-  float a=smoothstep(.43,.73,cloud+cover${survey?'+.22*(texture2D(grain,uvCloud*.22).r-.45)':''})*smoothstep(.015,.19,direction.y);
-  vec3 lightCloud=mix(vec3(${survey?'0.38,0.46,0.55':'0.55,0.64,0.75'}),vec3(2.4,2.39,2.3),smoothstep(.49,.74,cloud));
-  lightCloud*=mix(vec3(1.0,0.51,0.23),vec3(1.),smoothstep(.015,.36,vSunDirection.y));
+  vec3 layer=cloudLayer(direction,vSunDirection,${survey?'1.':'2.4'});
+  float a=layer.z*smoothstep(.015,.19,direction.y);
+  vec3 sunlit=vec3(2.55,2.50,2.38)*mix(vec3(1.,.55,.27),vec3(1.),smoothstep(.015,.36,vSunDirection.y));
+  vec3 shaded=vec3(.50,.59,.71)*mix(vec3(.70,.60,.66),vec3(1.),smoothstep(.0,.30,vSunDirection.y));
+  vec3 lightCloud=mix(shaded,sunlit,smoothstep(.16,.92,layer.x));
+  // Thin edges scatter light forward around the sun.
+  lightCloud+=sunlit*layer.y*.55*pow(max(0.,dot(direction,vSunDirection)),12.);
   retColor=mix(retColor,lightCloud,a);
   retColor=mix(vec3(.54,.65,.73),retColor,smoothstep(-.04,.13,direction.y));
   retColor=mix(vec3(.003,.007,.021),retColor,smoothstep(-.12,.14,vSunDirection.y));
@@ -143,6 +141,7 @@ const landscape = `
     vec3 earth=mix(vec3(.073,.079,.027),vec3(.18,.133,.074),dusty);
     diffuseColor.rgb=mix(diffuseColor.rgb,earth*(.41+.85*mid.b+.36*detail.b),
       max(dusty,strip*(.16+.42*patches)));
+    ${groundDetail.color}
     ${vergeFloor}
   #endif
   #ifdef CULTIVATED
@@ -153,23 +152,36 @@ const landscape = `
   #endif
 `;
 const ripple = `
-  vec2 q = vField.xz * vec2(.006,.021);
-  vec2 waves=texture2D(grain,q+drift*.00084).rg+texture2D(grain,q.yx*.31-drift*.00052).gb-1.;
-  vec3 worldNormal=normalize(vec3(waves.x*.135,1.,waves.y*.17));
-  normal = mat3(viewMatrix)*worldNormal;
-  float fresnel=pow(1.-clamp(dot(normalize(cameraPosition-vField),worldNormal),0.,1.),4.);
+  // Wind ripples, wavelets and slow swell. Slopes smaller than a pixel turn
+  // into roughness, so distant water becomes a soft sheen without sparkle.
+  float waterRange=distance(cameraPosition,vField);
+  vec2 wq=vField.xz;
+  vec2 chop=texture2D(grain,wq/38.+drift*.0011).rg-.5;
+  vec2 wavelet=texture2D(grain,mat2(.8,.6,-.6,.8)*wq/131.-drift*.00047).gb-.5;
+  vec2 swellSlope=texture2D(grain,mat2(.6,-.8,.8,.6)*wq/570.+drift*.00019).br-.5;
+  float ruffled=.55+.9*texture2D(grain,wq/5200.+drift*.00008).g;
+  vec2 slope=(chop*.15*(1.-smoothstep(25.,140.,waterRange))+wavelet*.13*(1.-smoothstep(120.,620.,waterRange))+swellSlope*.06)*ruffled;
+  vec3 worldNormal=normalize(vec3(slope.x,1.,slope.y));
+  normal=mat3(viewMatrix)*worldNormal;
+  vec3 waterView=normalize(cameraPosition-vField);
+  float facing=clamp(dot(waterView,worldNormal),0.,1.);
+  // Rough water never reaches full mirror reflection at grazing angles.
+  float fresnel=.02+.72*pow(1.-facing,5.);
+  float waterGloss=1.;
+  roughnessFactor=mix(.10,.24,smoothstep(40.,700.,waterRange));
   #ifdef SURVEY_CHANNEL
     vec3 river=mix(vec3(.065,.101,.049),vec3(.135,.186,.11),texture2D(grain,vField.xz/8500.).g);
     float swell=texture2D(grain,vField.xz/1900.+drift*.00014).r;
     river*=.87+.23*swell;
-    diffuseColor.rgb=mix(river,vec3(.29,.40,.49),fresnel);
+    diffuseColor.rgb=river*.62;
     // Dense reed beds still cover the water when individual blades become
     // subpixel. Match the openings and height classes in SurveyField.
     vec2 label=texture2D(alphaMap,vAlphaMapUv).rb*255.;
     if(label.g<=105.){
       float edge=smoothstep(4.,96.,label.g+(swell-.5)*17.);
       vec3 shallows=mix(vec3(.055,.077,.027),vec3(.108,.096,.052),swell);
-      diffuseColor.rgb=mix(diffuseColor.rgb,shallows,edge*(.85-.21*fresnel));
+      diffuseColor.rgb=mix(diffuseColor.rgb,shallows,edge*.85);
+      waterGloss*=1.-.45*edge;
       roughnessFactor+=edge*.21;
     }
     if(abs(label.r-96.)<2. && label.g>110.){
@@ -181,11 +193,24 @@ const ripple = `
       tips*=.55+.5*detail+.33*density;
       float blend=cover*smoothstep(25.,115.,distance(cameraPosition,vField));
       diffuseColor.rgb=mix(diffuseColor.rgb,tips,blend);
-      roughnessFactor=mix(roughnessFactor,.96,blend);
+      roughnessFactor=mix(roughnessFactor,.96,blend);waterGloss*=1.-blend;
     }
   #else
-    diffuseColor.rgb=mix(vec3(.043,.125,.112),vec3(.34,.50,.64),fresnel);
+    diffuseColor.rgb=vec3(.036,.086,.078);
   #endif
+`;
+// Mirror the rendered sky, including its clouds and dusk colours.
+const mirror=`
+  #ifdef ENVMAP_TYPE_CUBE_UV
+    vec3 bounce=reflect(-waterView,worldNormal);
+    bounce.y=abs(bounce.y)+.012;
+    vec3 mirrored=textureCubeUV(envMap,normalize(bounce),.06+.22*smoothstep(60.,700.,waterRange)).rgb;
+    // Banks and trees stand in front of the lowest few degrees of sky.
+    mirrored*=mix(vec3(.50,.56,.46),vec3(1.),smoothstep(.015,.075,bounce.y));
+    vec3 body=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
+    outgoingLight=mix(outgoingLight,body*(1.-fresnel)+mirrored*fresnel+reflectedLight.directSpecular,waterGloss);
+  #endif
+  #include <opaque_fragment>
 `;
 
 export class Landscape {
@@ -196,10 +221,11 @@ export class Landscape {
     this.sun=sun;
     this.scene=scene;
     this.renderer=renderer;
-    this.shared={groundShade:{value:groundOcclusion(root)},grain:{value:noiseMap()},drift:{value:new THREE.Vector2()},cover:{value:0}};
+    this.shared={groundShade:{value:groundOcclusion(root)},grain:{value:noiseMap()},drift:{value:new THREE.Vector2()},cover:{value:0},cloudTile:{value:cloudTile()}};
     if(root.userData.sampleTerrain){
       this.shared.rootShade={value:rootShade(root)};
       this.shared.thatch={value:dryThatch()};
+      Object.assign(this.shared,loadGroundDetail());
     }
     const sky=this.sky=new Sky();
     sky.scale.setScalar(10000);
@@ -211,7 +237,7 @@ export class Landscape {
     uniforms.mieCoefficient.value=.005;
     uniforms.mieDirectionalG.value=.8;
     const cloudLayer=clouds(!!root.userData.sampleTerrain);
-    sky.material.fragmentShader='uniform sampler2D grain; uniform vec2 drift; uniform float cover;\n'+
+    sky.material.fragmentShader='uniform sampler2D grain; uniform vec2 drift; uniform float cover;\n'+cloudPars+
       sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor',cloudLayer+'\ngl_FragColor = vec4( retColor');
     scene.add(sky);
     // Original procedural lens glare, angularly gated to sunlight near the view.
@@ -235,7 +261,7 @@ export class Landscape {
       if(m.name==='rice'||m.name==='field')m.defines={CULTIVATED:1};
       if(!water&&m.map)m.defines={SURVEY_SOIL:1};
       if(water&&m.alphaMap)m.defines={SURVEY_CHANNEL:1};
-      if(water) {m.roughness=.19;m.metalness=.22;}
+      if(water) {m.roughness=.19;m.metalness=0;}
       m.customProgramCacheKey=()=>water?'sagot-water':'sagot-land';
       m.onBeforeCompile=shader=>{
         Object.assign(shader.uniforms,this.shared);
@@ -243,13 +269,16 @@ export class Landscape {
           '#include <begin_vertex>\nvField=(modelMatrix*vec4(position,1.)).xyz;');
         const key=water?'#include <normal_fragment_maps>':'#include <color_fragment>';
         shader.fragmentShader='uniform sampler2D grain; uniform sampler2D groundShade; uniform sampler2D rootShade; uniform sampler2D thatch; uniform vec2 drift; varying vec3 vField;\n'+
+          (!water&&m.map?groundDetail.pars:'')+
           shader.fragmentShader.replace(key,key+(water?ripple:landscape));
+        if(water)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',mirror);
         if(!water)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
           vec2 fieldDetailUV=vField.xz/5.5;
           vec2 fieldGrain=texture2D(grain,fieldDetailUV).rg-.5;
           float detailFade=1.-smoothstep(12.,58.,distance(cameraPosition,vField));
           vec3 bump=mat3(viewMatrix)*vec3(fieldGrain.x,0.,fieldGrain.y);
           normal=normalize(normal+(bump-normal*dot(normal,bump))*.32*detailFade);
+          ${groundDetail.normal}
         `);
       };
     });
@@ -257,7 +286,9 @@ export class Landscape {
     scene.add(sun.target);
     sun.shadow.normalBias=.009;
     sun.shadow.bias=-.000005;
+    this.cascade=new SunCascade(renderer,scene,root);
     this.direction=new THREE.Vector3();
+    this.right=new THREE.Vector3();this.up=new THREE.Vector3();this.centre=new THREE.Vector3();
     this.haze=new THREE.Color(0xcad8e1);
     this.night=new THREE.Color(0x0b1428);
   }
@@ -267,6 +298,8 @@ export class Landscape {
     for(const m of this.verge){
       const distance=m.boundingSphere.distanceToPoint(camera.position);
       m.visible=m.userData.enabled&&distance<(m.userData.detailRange??65);
+      const levels=m.userData.levels;
+      if(levels)m.geometry=levels[distance>(m.geometry===levels[0]?15:13)?1:0];
     }
     const sunDirection=this.direction.copy(sun.position).normalize();
     sky.material.uniforms.sunPosition.value.copy(sunDirection).multiplyScalar(400000);
@@ -287,7 +320,7 @@ export class Landscape {
     sun.intensity*=1.4-Math.max(0,cloud);
     const span=this.shadowRadius??32;
     // Avoid rasterising subpixel blades into the overview's kilometre-wide map.
-    const fine=sun.castShadow&&span<=32&&sunDirection.y>.015;
+    const fine=sun.castShadow&&span<=33&&sunDirection.y>.015;
     if(fine!==this.fine){
       for(const mesh of this.windCasters)mesh.castShadow=fine;
       this.fine=fine;
@@ -297,8 +330,16 @@ export class Landscape {
       Object.assign(sc,{left:-span,right:span,bottom:-span,top:span,near:Math.max(20,700-span*1.45),far:700+span*1.45});
       sc.updateProjectionMatrix();
     }
-    sun.target.position.copy(focus);
-    sun.position.add(focus);
+    // Step the map by whole texels so that still shadows do not shimmer.
+    this.cascade.update(sunDirection);
+    sun.shadow.autoUpdate=this.shadowLive??true;
+    const texel=2*span/Math.max(1,sun.shadow.mapSize.x);
+    const right=this.right.set(sunDirection.z,0,-sunDirection.x).normalize(),up=this.up.crossVectors(sunDirection,right);
+    const a=focus.dot(right),b=focus.dot(up);
+    const centre=this.centre.copy(focus).addScaledVector(right,Math.round(a/texel)*texel-a)
+      .addScaledVector(up,Math.round(b/texel)*texel-b);
+    sun.target.position.copy(centre);
+    sun.position.add(centre);
     if(!this.env || Math.abs(this.lastSun-sunDirection.y)>.1 || this.lastCover!==cloud) {
       this.env?.dispose();
       this.lastSun=sunDirection.y;

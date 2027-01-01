@@ -4,6 +4,8 @@ const step = 1 / 120;
 const up = new Vector3(0,1,0);
 const point = new Vector3(), arm = new Vector3(), axis = new Vector3();
 const turn = new Quaternion();
+const directions=[];
+for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++) if (x||y||z) directions.push(new Vector3(x,y,z));
 
 // Approximate ANGEL seams in metres in the registered body frame.
 // Each triangle goes to exactly one piece. Include both stationary prop blades.
@@ -101,6 +103,26 @@ function fragment(parts, aircraft, impact, severity) {
     inertia:Math.max(.002,bounds.getSize(point).lengthSq()/12) };
 }
 
+// Outermost vertices of already separated meshes, for a part that came off
+// while the rest of the aircraft is still moving.
+function measure(meshes) {
+  const node=new Group(), bounds=new Box3(), samples=directions.map(dir=>({dir,max:-Infinity,v:new Vector3()}));
+  for (const mesh of meshes) {
+    node.add(mesh);
+    mesh.castShadow=mesh.receiveShadow=true;
+    const p=mesh.geometry.attributes.position;
+    for (const index of new Set(mesh.geometry.index.array)) {
+      point.fromBufferAttribute(p,index).applyMatrix4(mesh.matrix);
+      bounds.expandByPoint(point);
+      for (const d of samples) {
+        const dot=point.dot(d.dir);
+        if (dot>d.max) { d.max=dot; d.v.copy(point); }
+      }
+    }
+  }
+  return { node, bounds, samples:samples.map(d=>d.v) };
+}
+
 function advance(piece,query) {
   const { node,velocity,spin,samples,last,inertia }=piece;
   piece.age+=step;
@@ -108,10 +130,18 @@ function advance(piece,query) {
   velocity.y-=9.81*step;
   velocity.multiplyScalar(.996);
   p.addScaledVector(velocity,step);
+  const kerb=query.kerbContact?.(p,point.copy(p).addScaledVector(velocity,-step),.03);
+  if (kerb) {
+    p.addScaledVector(kerb.normal,Math.min(.05,kerb.depth));
+    const into=velocity.dot(kerb.normal);
+    if (into<0) velocity.addScaledVector(kerb.normal,-1.2*into);
+  }
   const rate=spin.length();
   if (rate>1e-6) node.quaternion.premultiply(turn.setFromAxisAngle(axis.copy(spin).normalize(),rate*step)).normalize();
   if ((last.x-p.x)**2+(last.z-p.z)**2>.04**2) {
-    piece.surface=query.sample(p.x,p.z);
+    // Ground only. The top of a tree or shrub envelope is not a floor: it used
+    // to lift fragments by metres, drop them and lift them again.
+    piece.surface=query.sampleGround?.(p.x,p.z) ?? query.sample(p.x,p.z);
     last.copy(p);
     last.y=piece.surface.height ?? 0;
   }
@@ -157,14 +187,51 @@ export class Breakup {
   reset() {
     this.root.clear();
     this.pieces=[];
+    this.loose=[];
+    this.looseTime=0;
     this.elapsed=this.accumulator=this.radius=0;
     this.active=this.settled=false;
   }
 
+  // One part leaves a live aircraft. The camera and the flight stay with it.
+  shed(aircraft,flight,part,meshes) {
+    const { node,bounds,samples }=measure(meshes), center=bounds.getCenter(new Vector3());
+    const holder=new Group();
+    node.position.copy(center).negate();
+    holder.add(node);
+    holder.name='loose '+part;
+    holder.quaternion.copy(aircraft.quaternion);
+    const offset=center.clone().applyQuaternion(aircraft.quaternion);
+    holder.position.copy(offset).add(aircraft.position);
+    const spin=flight.angularVelocity.clone().applyQuaternion(aircraft.quaternion);
+    const velocity=spin.clone().cross(offset).add(flight.velocity).multiplyScalar(.8);
+    if (part==='prop') {
+      velocity.addScaledVector(offset.clone().setY(0).normalize(),1.5).y+=1.6;
+      spin.set(9,14,5);
+    } else {
+      velocity.y+=.6;
+      spin.add(point.set(center.z*9,center.x*6,-center.x*12).applyQuaternion(aircraft.quaternion));
+    }
+    this.root.add(holder);
+    this.loose.push({ node:holder, velocity, spin:spin.clampLength(0,18), samples:samples.map(v=>v.sub(center)), age:0,
+      last:new Vector3(Infinity,0,Infinity), inertia:Math.max(.002,bounds.getSize(new Vector3()).lengthSq()/12) });
+  }
+
+  updateLoose(dt) {
+    this.looseTime=Math.min(.1,this.looseTime+dt);
+    while (this.looseTime>=step) {
+      this.looseTime-=step;
+      for (const piece of this.loose) if (piece.node.visible && !piece.resting) advance(piece,this.query);
+    }
+  }
+
   start(aircraft,impact) {
     // A proxy may have been used while the GLB was still downloading.
-    if (this.source!==aircraft.levels[0].object.children[0]) {
+    // Parts that already came off are missing from the mesh, so split it again.
+    const key=aircraft.userData.damageRig?.mask??0;
+    if (this.source!==aircraft.levels[0].object.children[0] || this.key!==key) {
       this.source=aircraft.levels[0].object.children[0];
+      this.key=key;
       this.parts=split(aircraft);
     }
     const severity=Math.min(1,impact.sink/12+impact.velocity.length()/70);

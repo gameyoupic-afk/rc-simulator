@@ -18,7 +18,7 @@ test('woodland changes only the frontal viewing sector',()=>{
 
 test('each crown profile has tapered branch geometry and a cheaper distant mesh',()=>{
   const silhouettes=new Set();
-  for(let id=0;id<5;id++){
+  for(let id=0;id<7;id++){
     let n=Infinity;
     for(const level of [0,1,2]){
       const g=crownGeometry(id,level);
@@ -35,7 +35,7 @@ test('each crown profile has tapered branch geometry and a cheaper distant mesh'
       if(!level)silhouettes.add(g.boundingBox.max.toArray().join());
     }
   }
-  assert.equal(silhouettes.size,5);
+  assert.equal(silhouettes.size,7);
   const map=leafSpray(),pixels=map.image.data;
   let solid=0;
   for(let k=3;k<pixels.length;k+=4)if(pixels[k])solid++;

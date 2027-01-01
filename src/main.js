@@ -44,13 +44,16 @@ if(/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cloud.url)&&cloud.publishableKey.s
 }
 stage(15,'그래픽 준비 중');
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.05,14000);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.25,14000);
 const canvas=document.createElement('canvas');
 if(!canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'})){
   el('load').textContent='WebGL 2가 필요합니다. 브라우저의 그래픽 가속 설정을 확인해 주세요.';
   throw Error('WebGL 2 unavailable');
 }
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',
+  // Writing depth from the fragment shader would switch off early rejection of
+  // hidden leaves and grass, so views set their own near plane instead.
+  logarithmicDepthBuffer:false});
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=.92;
@@ -85,7 +88,7 @@ const root=survey?.root??createSagotRiEnvironment(scene);
 const runwayGroup=createRunway(scene,!!survey);
 if(survey){
   const slab=runwayGroup.getObjectByName('Runway asphalt and painted lines');
-  import('./airfields/RunwayScan.js').then(({loadRunwayScan})=>loadRunwayScan(slab.material,lineup.u))
+  import('./airfields/RunwayScan.js').then(({loadRunwayScan})=>loadRunwayScan(slab.material))
     .catch(error=>console.warn('Runway textures unavailable',error));
 }
 const sock=runwayGroup.userData.windsock;
@@ -119,6 +122,8 @@ let entry=catalog.find(e=>e.aircraft_id===requested&&e.ready)??catalog.find(e=>e
 picker.value=entry.aircraft_id;
 let {aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery);
 scene.add(aircraft);
+const wireDamage=()=>{aircraft.userData.damageRig.shed=(part,meshes)=>breakup.shed(aircraft,flight,part,meshes);};
+wireDamage();
 const effects=new FlightEffects(scene);
 const binocular=new BinocularView(renderer,scene,el('binocular'));
 const aircraftShadow=new AircraftShadow(root,runwayGroup);
@@ -183,6 +188,7 @@ window.sagotAirfield={survey,scene,camera,breakup,runwayGroup,surfaceQuery,mapCa
 
 const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const recorder=new FlightRecorder();
+let wasAloft=false,shadowTurn=0;
 let accumulator=0,cmd={throttle:0},previous,physicsPrevious=performance.now(),frames=0,elapsed=0,progress=0;
 function reset(){
   windControl.cycle.reset();
@@ -225,6 +231,7 @@ function quality(name){
   sun.shadow.map=null;
   sun.shadow.mapSize.set(mapSize,mapSize);
   aircraftShadow.quality(name);
+  landscape.cascade.quality(name);
   root.traverse(o=>{
     if(o.userData.fineVerge)o.userData.enabled=name!=='Low';
     if(o.material?.name==='reeds'&&o.isInstancedMesh) o.count=Math.ceil(o.instanceMatrix.count*vegetation);
@@ -265,7 +272,7 @@ picker.onchange=()=>{
   if(!deck.home){picker.value=entry.aircraft_id;return;}
   scene.remove(aircraft);entry=next;
   ({aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery));
-  scene.add(aircraft);
+  scene.add(aircraft);wireDamage();
   track.clear();views.flight=live=present(flight);tx.aircraftProfile=!!flight.config;
   audio.setAircraft(audioType,flight);
   el('aircraft-switch-map').hidden=!flight.config;
@@ -377,6 +384,7 @@ function frame(ms){
     breakup.update(hud.stopped?0:dt);
     aircraft.visible=false;
   }
+  if(!hud.stopped)breakup.updateLoose(dt);
   if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
   audio.listen(camera,deck.home?1:views.mode,dt);
   if(!replaying)for(const event of flight.drainFeedback())if(event.type!=='damage'){audio.contact(event);effects.contact(event);}
@@ -388,9 +396,16 @@ function frame(ms){
   const lens=deck.home?showroom.frame(shown.position):camera;
   const free=!deck.home&&views.mode===4;
   const nearGround=1-THREE.MathUtils.smoothstep(shown.position.y,1,12);
-  const orbitSpan=free?THREE.MathUtils.clamp(lens.position.distanceTo(views.orbit.target)*.85,18,460):0;
+  // The field-wide shadow map covers everything beyond this moving window.
+  const orbitSpan=free?THREE.MathUtils.clamp(lens.position.distanceTo(views.orbit.target)*.85,18,60):0;
+  // Once the aircraft is well clear of the ground, the pilot's own foreground
+  // is the only place where moving grass needs fresh shadows. Refresh it every
+  // third frame. The aircraft's shadow has its own map and never waits.
+  const aloft=!deck.home&&views.mode===1&&shown.position.y-views.station.y>10;
   landscape.shadowRadius=deck.home?9:free?orbitSpan:views.mode===1?24:10+12*nearGround;
-  landscape.update(lens,free?views.orbit.target:shown.position,wind,hud.panel.open?0:dt,cloud,visibility);
+  landscape.shadowLive=!aloft||aloft!==wasAloft||++shadowTurn%3===0;
+  wasAloft=aloft;
+  landscape.update(lens,free?views.orbit.target:aloft?views.station:shown.position,wind,hud.panel.open?0:dt,cloud,visibility);
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;

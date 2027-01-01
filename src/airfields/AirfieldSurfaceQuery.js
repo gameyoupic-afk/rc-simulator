@@ -15,6 +15,8 @@ export class AirfieldSurfaceQuery {
     this.cells=new Map();
     this.hits=[];
     this.large=[];
+    this.kerbs=[];
+    this.local=new THREE.Vector3();this.before=new THREE.Vector3();
 
     this.refresh();
   }
@@ -38,6 +40,7 @@ export class AirfieldSurfaceQuery {
     this.cells.clear();
     this.large.length=0;
     this.surfaces.length=0;
+    this.kerbs.length=0;
     this.terrain=null;
     this.scene.updateMatrixWorld(true);
     this.scene.traverse(object=>{
@@ -45,6 +48,10 @@ export class AirfieldSurfaceQuery {
       if(!object.isMesh) return;
       if(object.userData.airfieldSurface) {
         this.surfaces.push(object);
+        if(object.userData.kerb){
+          object.geometry.computeBoundingBox();
+          this.kerbs.push({object,box:object.geometry.boundingBox,inverse:object.matrixWorld.clone().invert()});
+        }
         this.index(new THREE.Box3().setFromObject(object),object,false);
       }
       for(const [x,z,w,d,top] of object.userData.collisionBoxes ?? []) {
@@ -67,7 +74,7 @@ export class AirfieldSurfaceQuery {
     const entries=this.cells.get(key(cell(x),cell(z)));
     for(const entry of this.large.length ? this.large.concat(entries ?? []) : entries ?? []) {
       const {box,object,proxy}=entry;
-      if(groundOnly&&(proxy||object.userData.airfieldSurface==='obstacle'))continue;
+      if(groundOnly&&(proxy||object.userData.kerb||object.userData.airfieldSurface==='obstacle'))continue;
       if(box.max.y<height || box.min.y>startHeight || x<box.min.x || x>box.max.x ||
          z<box.min.z || z>box.max.z) continue;
       if(proxy) {
@@ -133,6 +140,32 @@ export class AirfieldSurfaceQuery {
       best={t:enter,normal,point:start.clone().addScaledVector(delta,enter),object};
     }
     return best;
+  }
+
+  // Sphere against the raised kerb blocks, in the kerb's own frame because the
+  // runway is not aligned with the world axes. `from` is the sphere centre one
+  // step earlier; it decides the face that was struck when the centre is inside.
+  // Ground samples leave kerbs out, so a wheel meets the face, not a jump in height.
+  kerbContact(centre,from,radius){
+    for(const {object,box,inverse} of this.kerbs){
+      const p=this.local.copy(centre).applyMatrix4(inverse);
+      if(p.x<box.min.x-radius||p.x>box.max.x+radius||p.y>box.max.y+radius||
+        p.z<box.min.z-radius||p.z>box.max.z+radius||p.y<box.min.y)continue;
+      const near=new THREE.Vector3().copy(p).clamp(box.min,box.max),normal=p.clone().sub(near);
+      let depth=radius-normal.length();
+      if(depth<=0)continue;
+      if(normal.lengthSq()<1e-10){
+        const q=this.before.copy(from).applyMatrix4(inverse),outside=normal.copy(q).clamp(box.min,box.max).sub(q).negate();
+        if(outside.lengthSq()<1e-10)outside.set(0,1,0);
+        // Strike the face that was furthest away from the previous centre.
+        const axis=['x','y','z'].reduce((a,b)=>Math.abs(outside[b])>Math.abs(outside[a])?b:a),sign=Math.sign(outside[axis]);
+        normal.set(0,0,0);normal[axis]=sign;
+        near.copy(p);near[axis]=sign>0?box.max[axis]:box.min[axis];
+        depth=radius+Math.abs(near[axis]-p[axis]);
+      }
+      return {normal:normal.normalize().transformDirection(object.matrixWorld),depth,point:near.applyMatrix4(object.matrixWorld),object};
+    }
+    return null;
   }
 
   isWater(x,z,startHeight=250) {

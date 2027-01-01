@@ -35,9 +35,15 @@ export class DynamicEnvironment {
       Math.sin(altitude) * distance,
       -Math.cos(azimuth) * Math.cos(altitude) * distance
     );
-    this.sunLight.intensity = 0.12 + daylight * 2.4;
-    this.hemisphereLight.intensity = 0.35 + daylight * 1.25;
-    this.sunLight.color.setHSL(0.10, 0.42, 0.78 + daylight * 0.12);
+    // Near the horizon the bright sky still lights the ground, and the eye and
+    // camera adapt, so neither term falls in proportion to the sun's height.
+    const sine = Math.sin(altitude);
+    const skylight = 0.62 * THREE.MathUtils.smoothstep(sine, -0.10, 0.08);
+    const direct = Math.max(daylight, Math.sqrt(Math.max(0, sine)) * 1.35);
+    this.sunLight.intensity = 0.12 + Math.min(1, direct) * 2.4;
+    this.hemisphereLight.intensity = 0.35 + Math.max(daylight, skylight) * 1.25;
+    const low = 1 - THREE.MathUtils.smoothstep(sine, 0.02, 0.32);
+    this.sunLight.color.setHSL(0.10 - 0.025 * low, 0.42 + 0.48 * low, 0.90 - 0.24 * low);
 
     return { solarAltitudeDeg: THREE.MathUtils.radToDeg(altitude) };
   }

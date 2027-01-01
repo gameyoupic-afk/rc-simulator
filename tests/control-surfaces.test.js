@@ -6,6 +6,7 @@ import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
 import {ServoBench} from '../src/core/ServoBench.js';
 import {ControlSurfaces,surfaceAngles} from '../src/aircraft/ControlSurfaces.js';
 import {RateSettings,defaultRates,shape} from '../src/input/RateSettings.js';
+import {DamageRig} from '../src/aircraft/DamageRig.js';
 import {validRateStore} from '../src/input/RateRules.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {readMesh} from '../tools/seal-voodoo.mjs';
@@ -17,7 +18,7 @@ const entries=JSON.parse(fs.readFileSync(file('data/aircrafts/manifest.json'))).
 function load(entry){
   const config=JSON.parse(fs.readFileSync(file(entry.config_path))),bytes=fs.readFileSync(file(entry.model_path)),holder=new Group(),nodes={};
   for(const n of readMesh(bytes).json.nodes){
-    const mesh=new Mesh(new BufferGeometry());mesh.geometry.setAttribute('position',new BufferAttribute(readMesh(bytes,n.mesh).position,3));
+    const mesh=new Mesh(new BufferGeometry()),part=readMesh(bytes,n.mesh);mesh.geometry.setAttribute('position',new BufferAttribute(part.position,3));mesh.geometry.setIndex(new BufferAttribute(part.index,1));
     if(n.translation)mesh.position.fromArray(n.translation);mesh.name=n.name;mesh.userData=n.extras??{};holder.add(mesh);nodes[n.name]=mesh;
   }
   if(entry.visual_rig==='angel')holder.rotation.y=Math.PI;
@@ -97,4 +98,18 @@ test('stored rates are validated, and a flight with changed expo repeats exactly
 });
 test('aileron differential lowers the down-going side only',()=>{
   const a=surfaceAngles({roll:.3},1.15);assert(Math.abs(a.aileronRight+.3)<1e-12&&Math.abs(a.aileronLeft-.3/1.15)<1e-12);
+});
+test('breakable parts are found in the modelled pose, whatever the gear and surfaces do',()=>{
+  for(const entry of entries.slice(1)){
+    const s=load(entry),group=new Group();group.add(s.holder);s.holder.position.sub(s.flight.cg);group.levels=[{object:s.holder}];
+    const sort=()=>{const rig=new DamageRig(group,s.flight);rig.bind();return rig.skins.map(k=>[k.mesh.name,[...k.parts].map(([id,f])=>[id,f.length])]);};
+    const rest=sort();
+    for(const [leg,wheel] of [['Gear_L','wheel0'],['Gear_R','wheel1'],...(s.nodes.Gear_Nose?[['Gear_Nose','wheel2']]:[])]){
+      const parts=Object.fromEntries(rest.find(([name])=>name===leg)[1]),total=Object.values(parts).reduce((a,b)=>a+b);
+      assert(parts[wheel]>total*.6,leg+' '+JSON.stringify(parts));
+    }
+    Object.assign(s.flight.servos,{roll:1,pitch:-1,yaw:1});s.flight.gearExtension=0;s.rig.update(s.flight);
+    const folded=s.nodes.Gear_L.quaternion.clone();
+    assert.deepEqual(sort(),rest);assert(s.nodes.Gear_L.quaternion.equals(folded));
+  }
 });

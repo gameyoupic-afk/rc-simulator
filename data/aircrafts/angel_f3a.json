@@ -167,7 +167,9 @@
       },
       "rolling_friction_asphalt": 0.025,
       "rolling_friction_grass": 0.1,
-      "gear_break_impulse_ns": 14,
+      "gear_break_impulse_ns": 4.4,
+      "gear_side_break_impulse_ns": 2.9,
+      "wheel_radius_m": [0.029, 0.008],
       "wing_break_impulse_ns": 28,
       "prop_strike_clearance_m": 0.015
     },
