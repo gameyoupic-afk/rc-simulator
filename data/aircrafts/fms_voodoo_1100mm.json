@@ -118,7 +118,8 @@
       "fuselage_side_area_m2": 0.085,
       "fuselage_side_cl_alpha": 1.2,
       "ground_effect_factor": 1.0,
-      "tip_stall_reduction_deg": 1.25
+      "tip_stall_reduction_deg": 1.25,
+      "flap_downwash_factor": 1.0
     },
     "propulsion": {
       "type": "PROPELLER",
