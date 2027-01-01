@@ -21,7 +21,7 @@ function fixture(){
   pass.quality('High');
   const renderer={
     draws:0,target:'previous',getRenderTarget(){return this.target;},
-    setRenderTarget(target){this.target=target;},render(){this.draws++;}
+    setRenderTarget(target){this.target=target;},render(){this.draws++;},clear(){(this.cleared??=[]).push(this.target);}
   };
   const draw=(dir=sun,broken=false)=>pass.update(renderer,air,dir,broken);
   return {air,model,wing,ground,pass,renderer,draw,u:pass.uniforms};
@@ -75,6 +75,16 @@ test('shared geometry keeps controls and FPV shadow active, no stale pass at nig
   assert.equal(renderer.draws,1);
   draw();
   assert.equal(renderer.draws,2);
+});
+
+test('a shadow map first needed at night is still created on the GPU',()=>{
+  const {pass,draw,renderer}=fixture(),night=new THREE.Vector3(0,-1,0);
+  draw(night);draw(night);
+  assert.deepEqual(renderer.cleared,[pass.target]);
+  assert.equal(renderer.target,'previous');
+  pass.quality('Low');draw(night);
+  assert.equal(renderer.cleared.length,2);
+  assert.equal(renderer.draws,0);
 });
 
 test('pavement keeps its shader hooks when the aircraft map changes quality',()=>{
