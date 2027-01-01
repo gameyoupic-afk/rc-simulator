@@ -99,7 +99,9 @@ test('swept obstacle side contact works independently from terrain height',()=>{
   assert.equal(q.sweepObstacle(new Vector3(-1.3,5,0),new Vector3(-.8,5,0)),null);
 });
 test('LOS camera keeps low horizon in bottom 27.5% and transitions 50° to 18°',()=>{
-  near(losFrame(5,0).fov,50);near(losFrame(200,0).fov,18);
+  near(losFrame(13,0).fov,50,.5);near(losFrame(200,0).fov,18);
+  // Before takeoff the airplane sits just below the centre of a tighter picture.
+  near(losFrame(5,-.3).fov,34);near(losFrame(5,-.3).pitch,-.23);
   const frame=losFrame(50,.09),half=frame.fov*Math.PI/360;
   near((1-Math.tan(frame.pitch)/Math.tan(half))/2,.275);
   const high=losFrame(200,1.2);

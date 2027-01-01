@@ -14,6 +14,13 @@ export function solvedAngles(flight){
   return {roll:s.roll*t.aileron*RAD,pitch:s.pitch*t.elevator*RAD,yaw:s.yaw*t.rudder*RAD,flap:(s.flap??0)*t.flap_landing*RAD};
 }
 
+// Key presses move a real surface by 4 to 8 degrees, a few pixels at flying
+// distance. Draw stick surfaces larger so the pilot can see them answer. Order
+// and expo stay readable, large throws level off. Physics and readouts keep the
+// solved angle; flaps and steering wheels are drawn at true size.
+export const DRAW_GAIN=3.2,DRAW_LIMIT=45*RAD;
+export const drawnAngle=a=>DRAW_LIMIT*Math.tanh(DRAW_GAIN*a/DRAW_LIMIT);
+
 // Moves the nodes made by tools/rig-aircraft.mjs. Visual only.
 export class ControlSurfaces {
   constructor(model){
@@ -31,7 +38,7 @@ export class ControlSurfaces {
   }
   update(flight){
     this.angles=surfaceAngles(solvedAngles(flight),flight.p.control_dynamics.aileron_differential_ratio);
-    for(const s of this.surfaces)s.node.quaternion.copy(s.quaternion).multiply(this.turn.setFromAxisAngle(s.axis,this.angles[s.key]));
+    for(const s of this.surfaces)s.node.quaternion.copy(s.quaternion).multiply(this.turn.setFromAxisAngle(s.axis,s.key==='flap'?this.angles.flap:drawnAngle(this.angles[s.key])));
     const stroke=1-clamp(flight.gearExtension??1,0,1);
     // Doors wait for the leg: last to close, first to open.
     const up=smooth(this.doors.length?Math.min(1,stroke/(1-DOOR_SHARE)):stroke),shut=smooth(clamp((stroke-1+DOOR_SHARE)/DOOR_SHARE,0,1));
