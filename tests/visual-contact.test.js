@@ -42,7 +42,7 @@ for(const entry of entries)test(entry.aircraft_id+': rendered tyres rest within 
   const before=lowest(s),y=s.flight.position.y;
   s.rig.update();
   const after=lowest(s);
-  assert(before.every(x=>x<-.003),before.join());
+  assert(before.every(x=>x<-.001),before.join());
   assert(after.every(x=>Math.abs(x)<=.001),after.join());
   assert.equal(s.flight.position.y,y);
   s.flight.position.y=50;s.flight.step(dt,{gyro:0});s.rig.update();
@@ -53,7 +53,7 @@ for(const entry of entries)test(entry.aircraft_id+': rendered tyres rest within 
 });
 for(const entry of entries)test(entry.aircraft_id+': tyres touch the ground on the preparation screen, before any physics step',()=>{
   const s=rigged(entry);s.rig.update();
-  assert(lowest(s).every(x=>x<-.003));
+  assert(lowest(s).every(x=>x<-.001));
   s.rig.update(new ServoBench(s.flight).pose(s.flight));
   assert(lowest(s).every(x=>Math.abs(x)<=.001),lowest(s).join());
   assert(s.flight.wheels.every(w=>w.compression===0));

@@ -37,14 +37,14 @@ function edge(s,name){
 for(const entry of entries){
   test(entry.aircraft_id+': every surface moves the right way, by the drawn angle',()=>{
     const s=load(entry),names=Object.keys(s.nodes).filter(n=>s.nodes[n].userData.control),flaps=!!s.config.aircraft_physics.control_dynamics.max_throw_deg.flap_landing;
-    assert.deepEqual(names.sort(),['Aileron_L','Aileron_R','Elevator_L','Elevator_R','Rudder',...(flaps?['Flap_L','Flap_R']:[])].sort());
+    assert.deepEqual(names.sort(),['Aileron_L','Aileron_R','Elevator_L','Elevator_R','Rudder',...(flaps?['Flap_L','Flap_R']:[]),...(s.nodes.Flap_Root_L?['Flap_Root_L','Flap_Root_R','Flap_Mid_L','Flap_Mid_R']:[])].sort());
     s.rig.update(s.flight);const rest=Object.fromEntries(names.map(n=>[n,edge(s,n)]));
     assert(rest.Aileron_L.x<0&&rest.Aileron_R.x>0&&rest.Elevator_L.x<0&&rest.Elevator_R.x>0);
     const move=servos=>{Object.assign(s.flight.servos,{roll:0,pitch:0,yaw:0,flap:0},servos);s.rig.update(s.flight);return Object.fromEntries(names.map(n=>[n,edge(s,n).sub(rest[n])]));};
     let d=move({roll:1});assert(d.Aileron_R.y>.003&&d.Aileron_L.y<-.003);assert(Math.abs(d.Rudder.x)<1e-9);
     d=move({pitch:1});assert(d.Elevator_L.y>.003&&d.Elevator_R.y>.003);
     d=move({yaw:1});assert(d.Rudder.x>.003);
-    d=move({flap:1});if(flaps)assert(d.Flap_L.y<-.005&&d.Flap_R.y<-.005);
+    d=move({flap:1});for(const n of names.filter(n=>n.startsWith('Flap')))assert(d[n].y<-.005,n);
     const node=s.nodes.Rudder;move({yaw:.5});
     assert(Math.abs(2*Math.acos(node.quaternion.w)*DEG-drawnAngle(.5*s.config.aircraft_physics.control_dynamics.max_throw_deg.rudder/DEG)*DEG)<1e-6);
   });
@@ -131,8 +131,15 @@ test('Vulcan main gear doors hang open, wait for the leg and close flat under th
   s.flight.gearExtension=0;s.rig.update(s.flight);
   doors.forEach((n,i)=>{const b=box(s,n);assert(b.lo.y>open[i].lo.y+.008&&b.hi.z>open[i].hi.z+.01,n);});
 });
+test('Corsair gear folds aft into the wing and four doors close under it',()=>{
+  const s=load(entryOf('corsair')),doors=Object.keys(s.nodes).filter(n=>n.startsWith('Gear_Door'));assert.equal(doors.length,4);
+  s.rig.update(s.flight);const open=doors.map(n=>box(s,n));
+  s.flight.gearExtension=0;s.rig.update(s.flight);
+  doors.forEach((n,i)=>{const b=box(s,n);assert(b.hi.x-b.lo.x>.04&&b.lo.y>open[i].lo.y+.03,n);});
+  for(const n of ['Gear_L','Gear_R']){const b=box(s,n);assert(!s.nodes[n].visible&&b.lo.y>.12&&b.hi.z>-.03,n+JSON.stringify(b));}
+});
 test('the drawn steering wheel turns by the ground contact angle and centres when stowed',()=>{
-  for(const [id,name,turn] of [['angel','Tail_Wheel',1],['voodoo','Tail_Wheel',1],['vulcan','Nose_Wheel',-1]]){
+  for(const [id,name,turn] of [['angel','Tail_Wheel',1],['voodoo','Tail_Wheel',1],['vulcan','Nose_Wheel',-1],['corsair','Tail_Wheel',1]]){
     const s=load(entryOf(id)),q=s.nodes[name],max=s.flight.gear.nose_or_tail_steering_max_deg;
     s.flight.servos.yaw=1;s.rig.update(s.flight);
     assert(Math.abs(2*Math.asin(q.quaternion.y)*DEG-turn*max)<1e-6,id);

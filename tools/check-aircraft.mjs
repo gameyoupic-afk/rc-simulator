@@ -20,7 +20,7 @@ try{
   await page.evaluate(()=>{const q=document.querySelector('#quality');q.value='Low';q.dispatchEvent(new Event('change'));});
   assert.equal(await page.locator('[data-aircraft]').count(),3);
   await mkdir('captures',{recursive:true});
-  for(const id of ['freewing_vulcan_70mm_edf_6s','fms_p51_voodoo_1100mm_4s']){
+  for(const id of ['freewing_vulcan_70mm_edf_6s','fms_p51_voodoo_1100mm_4s','fms_f4u_corsair_1400mm']){
     await page.click(`[data-aircraft="${id}"]`);
     await page.waitForFunction(id=>sagotAirfield.flight.config?.aircraft_id===id&&sagotAirfield.aircraft.userData.loaded,id,{timeout:60000});
     assert.equal(await page.evaluate(()=>sagotAirfield.flight.strips.length),12);

@@ -10,7 +10,7 @@ import {AirfieldSurfaceQuery} from '../src/airfields/AirfieldSurfaceQuery.js';
 import {losFrame} from '../src/Views.js';
 import {partitionPropeller} from '../src/aircraft/ConfiguredModel.js';
 const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
-const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm'];
+const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
 const ground=surface=>({sample:()=>({height:0,hit:true,surface,normal:new Vector3(0,1,0)})});
 const run=(f,n,cmd={},wind={})=>{for(let i=0;i<n;i++)f.step(dt,cmd,wind);};
 const near=(a,b,tol=1e-8)=>assert(Math.abs(a-b)<tol,[a,b]);
@@ -39,7 +39,7 @@ test('OFF has local aerodynamic roll damping rather than artificial zero rates',
   assert(f.torque.z<0&&f.angularVelocity.z>0&&f.angularVelocity.z<1);
 });
 test('legacy ground defaults and all specified type-based tuning values',()=>{
-  const expected=[[.48,.52,1.4],[.38,.45,1.1],[.42,.50,1.3]];
+  const expected=[[.48,.52,1.4],[.38,.45,1.1],[.42,.50,1.3],[.38,.45,1.1]];
   names.forEach((n,i)=>{
     const g=normalizeGround(config(n).aircraft_physics.ground_and_damage);
     assert.deepEqual([g.tire_restitution,g.bottom_out_restitution,g.bounce_sink_rate_threshold_m_s],expected[i]);

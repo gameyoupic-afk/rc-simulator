@@ -23,7 +23,7 @@ try{
   await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});
   await page.waitForFunction(()=>document.querySelector('#load').hidden,null,{timeout:90000});
   assert.equal(await page.evaluate(()=>!!sagotAirfield.survey),terrain==='survey');
-  for(const id of ['angel-f3a','fms_p51_voodoo_1100mm_4s','freewing_vulcan_70mm_edf_6s']){
+  for(const id of ['angel-f3a','fms_p51_voodoo_1100mm_4s','freewing_vulcan_70mm_edf_6s','fms_f4u_corsair_1400mm']){
     await page.evaluate(id=>{document.querySelector(`[data-aircraft="${id}"]`).click();},id);
     await page.waitForFunction(id=>sagotAirfield.aircraft.userData.loaded&&sagotAirfield.flight.config.aircraft_id===id,id,{timeout:90000});
     const data=await page.evaluate(()=>{

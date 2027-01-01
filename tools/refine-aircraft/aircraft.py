@@ -1,9 +1,9 @@
 """Rebuild the game's aircraft meshes from their source GLBs and repair smeared paint.
 
-  python3 aircraft.py angel|voodoo|vulcan SOURCE.glb OUTPUT.glb
+  python3 aircraft.py angel|voodoo|vulcan|corsair SOURCE.glb OUTPUT.glb
   python3 aircraft.py vulcan vulcan_70mm_source.glb ../../assets/models/vulcan_70mm_optimized.glb
 
-ANGEL and Voodoo start from the supplied 2 M triangle originals, Vulcan from the
+ANGEL, Voodoo and Corsair start from the supplied 2 M triangle originals, Vulcan from the
 supplied optimized file (no original available).  Never feed an output back in.
 Needs numpy numba scipy Pillow, `npm i --no-save meshoptimizer`, and FONT_DIR with
 the OFL fonts named below (github.com/google/fonts).
@@ -86,6 +86,58 @@ def voodoo():
     s.finish();reduce(m,(125000,2600,6000));encode(m,ON,ok)
     Q=np.array([[0,.2795,.434],[0,.2795,.470],[0,.292,.470],[0,.292,.434]])
     for sx,F in ((1,[[0,2,1],[0,3,2]]),(-1,[[0,1,2],[0,2,3]])):append(m,Q+[sx*.0012,0,0],np.tile([sx,0,0],(4,1)),F,yel)
+    return m,None
+def transform_corsair(h,pitch=7.3):
+    """Original faces the other way, has an arbitrary scale and sits 7.3 degrees nose up
+    (read from the chords of wing and tail plane). Level it: -Z is the datum line, tyres at y=0."""
+    lo,hi=h.P.min(0),h.P.max(0);k=1.4/(hi[0]-lo[0]);P=h.P*[-k,k,-k]+[(lo[0]+hi[0])/2*k,-lo[1]*k,.802+lo[2]*k]
+    c,s=np.cos(np.radians(pitch)),np.sin(np.radians(pitch));turn=lambda a:np.stack([a[:,0],a[:,1]*c+a[:,2]*s,a[:,2]*c-a[:,1]*s],1)
+    h.P=turn(P);h.P[:,1]-=h.P[:,1].min();h.N=unit(turn(h.N*[-1,1,-1]))
+def insignia(blue,white,red,size=1200):
+    """US national insignia (1947 pattern), drawn, not copied from the smeared scan."""
+    r=size//4;im=Image.new('RGBA',(size+80,2*r+80),(*blue,0));D=ImageDraw.Draw(im);cx,cy=im.width/2,im.height/2;e=r/16
+    bar=lambda g,c,y=.5,y0=-.0:D.rectangle([cx-2*r-g,cy-r*y/1-g+y0,cx+2*r+g,cy+r*y+g+y0],fill=(*c,255))
+    bar(e,blue,.25);bar(0,white,.25);bar(0,red,.25/3);D.ellipse([cx-r-e,cy-r-e,cx+r+e,cy+r+e],fill=(*blue,255))
+    pts=[(cx+(r if i%2==0 else r*.382)*np.sin(i*np.pi/5),cy-(r if i%2==0 else r*.382)*np.cos(i*np.pi/5)) for i in range(10)];D.polygon(pts,fill=(*white,255));return im
+def corsair():
+    m=Model(SOURCE);m.color=half(m.color,2048);m.mr=half(m.mr,1024);transform_corsair(m)
+    hub=(0.,.2575);split_rotor(m,-.4125,hub,.0265,'F4U_Corsair_1400mm')
+    # The scanned blades span 0.45 m, lean forward unequally and are not square to each
+    # other. Bring them to the supplied 14 x 8 inch propeller, 90 degrees apart.
+    a,b=m.parts[2];q=m.P[a:b].copy();X,Y=q[:,0]-hub[0],q[:,1]-hub[1];R=np.hypot(X,Y)
+    for sx in (-1,1):
+        for sy in (-1,1):
+            k=(np.sign(X)==sx)&(np.sign(Y)==sy);e=k&(R>R[k].max()-.004);tip=np.array([X[e].mean(),Y[e].mean()]);top=R[k].max()
+            t=(np.arctan2(sy,sx)-np.arctan2(tip[1],tip[0]))*ramp(R[k],.03,.06);f=.1778/top
+            m.P[a:b][k]=np.stack([hub[0]+f*(X[k]*np.cos(t)-Y[k]*np.sin(t)),hub[1]+f*(X[k]*np.sin(t)+Y[k]*np.cos(t)),q[k,2]-(q[e,2].mean()+.427)*R[k]/top],1)
+    ON,ok=detail_normals(m);s=Paint(m,[(47,56,77),(226,226,226),(36,33,96),(190,40,48)]);ax=np.abs(s.x);flat=np.zeros(len(s.P),bool)
+    from scipy.spatial import cKDTree
+    def erase(zone):
+        """Unreadable lettering: take the paint of the surrounding skin."""
+        nonlocal flat
+        from scipy.ndimage import binary_dilation
+        navy=(np.abs(s.C-s.pal[0]).max(1)<26);bad=zone&~navy;im=np.zeros(s.ok.shape,bool);im[s.yy[bad],s.xx[bad]]=True;bad=zone&binary_dilation(im,iterations=3)[s.yy,s.xx]
+        good=zone&~bad;d,i=cKDTree(s.P[good]).query(s.P[bad],k=24,workers=-1);s.C[bad]=s.C[good][i].mean(1);flat|=zone
+    top=s.N[:,1]>.3;bot=s.N[:,1]<-.3
+    side=np.abs(s.N[:,0])>.3
+    for zone in (top&s.box(x=(-.668,-.448),z=(-.0865,.003)),top&s.box(x=(.436,.66),z=(-.0865,-.025)),
+                 bot&s.box(x=(.482,.668),z=(-.094,-.008)),bot&s.box(x=(-.668,-.47),z=(-.094,-.022)),
+                 side&s.box(z=(.580,.650),y=(.245,.2795))&(ax>.0135),
+                 (s.y>.3222+(s.z-.6)*.0957)&s.box(z=(.690,.722),y=(.32,.346))&(ax<.03),
+                 s.box(x=(-.03,0),z=(.545,.6005),y=(.364,.378)),side&s.box(x=(-.2,0),z=(-.2835,-.2435),y=(.237,.249))):erase(zone)
+    smooth_detail(m,ON,s,flat,.003)
+    # Reducing the mesh bends the paint a little. Read every texel again from the full
+    # surface, then place the drawn markings on the final mesh so that they stay straight.
+    full=np.hstack([s.P,s.N*.004]);old=s.C;detail=ON[s.yy,s.xx];rough=np.array(Image.fromarray(m.mr).resize((2048,2048),Image.BILINEAR))[s.yy,s.xx]
+    reduce(m,(125000,1800,5000));s=Paint(m,s.pal);d,i=cKDTree(full).query(np.hstack([s.P,s.N*.004]),k=3,workers=-1);w=1/(d+1e-4)**2;w=(w/w.sum(1,keepdims=True))[:,:,None]
+    from shape import dilate
+    s.C=(old[i]*w).sum(1);ON=np.zeros((2048,2048,3));ON[s.yy,s.xx]=unit((detail[i]*w).sum(1))
+    mr=np.zeros((2048,2048,3),np.uint8);mr[s.yy,s.xx]=(rough[i]*w).sum(1);m.mr=half(dilate(mr,s.ok),1024)
+    star=insignia((33,32,89),(226,226,226),(190,40,48));code=text('66 F','BarlowCondensed-SemiBold.ttf',(226,226,226),sx=1.15)
+    # Place and order follow the maker's photographs of its other blue F4U of this size.
+    s.decal('top',(-.535,-.074),.185,star);s.decal('bot',(.535,-.074),.185,star)
+    s.decal('top',(.535,-.060),.15,code);s.decal('bot',(-.535,-.060),.15,code)
+    ok=s.ok;s.finish();encode(m,ON,ok)
     return m,None
 def vulcan():
     m=Model(SOURCE);s=Paint(m,[(226,156,32),(178,177,177),(18,39,82),(44,43,46),(10,9,11),(230,232,232)]);Y,Gy,B,C,K,W=range(6)

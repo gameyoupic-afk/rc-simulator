@@ -1,6 +1,6 @@
 // Thumbnail list of the preparation screen. Everything shown comes from the
 // manifest and the aircraft file, so a new aircraft needs no code here.
-const categories={F3A:'F3A 곡예',WARBIRD_RACER:'워버드 레이서',EDF_JET:'EDF 제트'};
+const categories={F3A:'F3A 곡예',WARBIRD_RACER:'워버드 레이서',WARBIRD:'워버드',EDF_JET:'EDF 제트'};
 export const categoryName=id=>categories[id]??id.replaceAll('_',' ');
 // From this many aircraft on, show two columns, category buttons and search.
 export const MANY=7;

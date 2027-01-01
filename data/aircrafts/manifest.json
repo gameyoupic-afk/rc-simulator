@@ -34,6 +34,17 @@
       "short_name": "VULCAN 70mm",
       "thumbnail_path": "assets/thumbnails/freewing-vulcan-70.webp",
       "accent_color": "#ffd257"
+    },
+    {
+      "aircraft_id": "fms_f4u_corsair_1400mm",
+      "display_name": "FMS 1400mm F4U-4 Corsair V3 (4S)",
+      "category": "WARBIRD",
+      "propulsion_type": "PROPELLER",
+      "config_path": "data/aircrafts/fms_f4u_corsair_1400mm.json",
+      "model_path": "assets/models/f4u_corsair_rigged.glb",
+      "short_name": "F4U CORSAIR",
+      "thumbnail_path": "assets/thumbnails/fms-f4u-corsair-1400.webp",
+      "accent_color": "#6fa8dc"
     }
   ]
 }

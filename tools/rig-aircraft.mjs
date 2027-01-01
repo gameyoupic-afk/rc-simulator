@@ -1,5 +1,5 @@
-// Builds the three *_rigged.glb files from the untouched supplied models.
-//   node tools/rig-aircraft.mjs
+// Builds the *_rigged.glb files from the untouched supplied models.
+//   node tools/rig-aircraft.mjs [angel|voodoo|vulcan|corsair]
 // The supplied skins are single merged meshes. Cut them along the hinge lines,
 // end gaps and gear legs that are visible in the scans, close every cut and give
 // each moving piece its own node. At rest the picture is the same as before.
@@ -75,7 +75,28 @@ const aircraft={
   ],
     steer:[{name:'Nose_Wheel',parent:'Gear_Nose',planes:[over(1,.064,-1)],pivot:[0,.064,-.44],turn:-1}],
     // The scan shows the main gear doors open: plates hanging ahead of the strut bay.
-    doors:[-1,1].map(s=>({name:s<0?'Gear_Door_L':'Gear_Door_R',from:[s*.1775,.0985,.0725],to:[s*.0845,.0925,.0535],half:.0032,bottom:.074,angle:-88}))}
+    doors:[-1,1].map(s=>({name:s<0?'Gear_Door_L':'Gear_Door_R',from:[s*.1775,.0985,.0725],to:[s*.0845,.0925,.0535],half:.0032,bottom:.074,angle:-88}))},
+  // Gull wing: three flap panels a side, each with its own straight hinge.
+  corsair:{source:'models/f4u_corsair_sealed.glb',out:'models/f4u_corsair_rigged.glb',right:1,parts:[
+    ...pair('Flap_Root','flap',{hinge:[[.0745,.0818],[.1875,.0828]],aft:1,y:[.15,.235],ends:[.0745,.1877]}),
+    ...pair('Flap_Mid','flap',{hinge:[[.188,.0815],[.241,.0760]],aft:1,y:[.144,.205],ends:[.1879,.2421]}),
+    // The rockets hang just below the outer panel and stay with the wing.
+    ...pair('Flap','flap',{hinge:[[.2435,.0740],[.41,.0408]],aft:1,y:[.148,.235],ends:[.2423,[[.4075,.04],[.413,.095]]]})
+      .map(p=>({...p,skip:q=>q[2]<.0625&&q[1]<.150+(Math.abs(q[0])-.25)*.145})),
+    ...pair('Aileron','aileron',{hinge:[[.4125,.0400],[.651,.0042]],aft:1,y:[.165,.27],ends:[[[.4077,.04],[.4132,.095]],.6515]}),
+    ...pair('Elevator','elevator',{hinge:[[.031,.67],[.24,.67]],aft:1,y:[.272,.325],ends:[[[.0325,.66],[.0185,.742]]]}),
+    {name:'Rudder',control:'rudder',thickness:0,along:[0,1,0],y:[.305,1],chord:.14,hinge:sideLine([.325,.5985],[.453,.6065],[.4,.68]),ends:[sideLine([.3262,.6005],[.3352,.715],[.4,.66])]}
+  ],gear:[
+    // F4U legs swing aft while the wheel turns flat, on top of the leg.
+    ...[-1,1].map(s=>({name:s<0?'Gear_L':'Gear_R',side:s,planes:[over(0,s*.185,s),over(0,s*.262,-s),over(2,-.24),sideLine([0,-.124],[.146,-.153],[.05,-.18]),over(1,.1415,-1)],
+      pivot:[s*.2155,.1415,-.163],wheel:[s*.2155,.0428,-.1785],stow:[0,0,1],face:1,lift:.0095,hide:true})),
+    {name:'Gear_Tail',side:0,planes:[over(0,-.0135),over(0,.0135,-1),over(2,.555),over(2,.625,-1),over(1,.21,-1)],
+      pivot:[0,.21,.5705],wheel:[0,.1715,.5935],stow:[0,0,-1],lift:.022}
+  ],
+    steer:[{name:'Tail_Wheel',parent:'Gear_Tail',planes:[over(1,.192,-1)],pivot:[0,.192,.5785],turn:1}],
+    doors:[-1,1].flatMap(s=>[['Inner',.140,.1655,.1535,1],['Outer',.2435,.2675,.2555,-1]].map(([n,a,b,x,turn])=>({name:'Gear_Door_'+n+(s<0?'_L':'_R'),
+      planes:[over(0,s*a,s),over(0,s*b,-s),over(2,-.0865),over(2,.0575,-1),sideLine([.1405,-.067],[.1475,.055],[0,0])],
+      slot:[s*a,s*b,-.0865,.0575],pivot:[s*x,.1478+(turn<0?.0009:0),-.005],axis:unit([0,.085,1]),angle:s*turn*90})))}
 };
 
 // Growable copy of the mesh. New corners keep interpolated paint and normals.
@@ -206,8 +227,8 @@ function shells(skin,mesh,box,side){
   return face=>ok.get(find(id[face]))===true;
 }
 // Rotation taking the leg to its stowed direction with the wheel lying flat.
-function fold({pivot,wheel,stow,side}){
-  const leg=unit(sub(wheel,pivot)),out=side?[side,0,0]:[1,0,0],a1=unit(mad(out,leg,-dot(out,leg))),b1=side?[0,-1,0]:[1,0,0];
+function fold({pivot,wheel,stow,side,face=-1}){
+  const leg=unit(sub(wheel,pivot)),out=side?[side,0,0]:[1,0,0],a1=unit(mad(out,leg,-dot(out,leg))),b1=side?[0,face,0]:[1,0,0];
   const A=[leg,a1,cross(leg,a1)],B=[unit(stow),b1,cross(unit(stow),b1)];
   const R=[0,1,2].map(r=>[0,1,2].map(c=>A.reduce((s,_,k)=>s+B[k][r]*A[k][c],0)));
   const angle=Math.acos(Math.max(-1,Math.min(1,(R[0][0]+R[1][1]+R[2][2]-1)/2)));
@@ -216,6 +237,15 @@ function fold({pivot,wheel,stow,side}){
 export function build(spec,source){
   const mesh=readMesh(source),skin=new Skin(mesh),pieces=[];let body=skin.faces;
   for(const door of spec.doors??[]){
+    if(door.planes){
+      const s=skin.take(body,door.planes),top=s.cuts.at(-1);body=s.rest;
+      plugs(skin,top,s.kept,[0,1,0]);
+      // A plain strip closes the slot that the door root leaves in the wing.
+      const [xa,xb,za,zb]=door.slot,{n,d}=door.planes.at(-1),on=(x,z)=>[x,(d-n[0]*x-n[2]*z)/n[1]+.0004,z],v=top[0][0],down=[0,-1,0];
+      skin.quad(body,v,v,[on(xa,za),on(xa,zb)],[on(xb,za),on(xb,zb)],[down,down],[down,down],down);
+      pieces.push({name:door.name,faces:s.kept,origin:door.pivot,extras:{door:{axis:door.axis,angle:door.angle*Math.PI/180}}});
+      continue;
+    }
     const line=sub(door.to,door.from),across=unit([line[2],0,-line[0]]),along=unit([line[0],0,line[2]]),mid=dot(across,door.from);
     // Top plane holds the hinge line and the chord direction, kept side below it.
     let up=unit(cross(line,across));if(up[1]<0)up=up.map(x=>-x);
@@ -256,9 +286,9 @@ export function build(spec,source){
     pieces.push({name:wheel.name,faces:s.kept,origin:wheel.pivot,parent:wheel.parent,extras:{steer:wheel.turn}});
   }
   for(const part of spec.parts){
-    const [near,far]=inBand(skin,body,p=>p[1]>=part.y[0]&&p[1]<=part.y[1]);
+    const [near,far]=inBand(skin,body,p=>p[1]>=part.y[0]&&p[1]<=part.y[1]&&!part.skip?.(p));
     // The last plane only keeps surfaces farther aft out of the cut.
-    const chord={n:part.hinge.n.map(x=>-x),d:-(part.hinge.d+.085)};
+    const chord={n:part.hinge.n.map(x=>-x),d:-(part.hinge.d+(part.chord??.085))};
     const s=skin.take(near,[part.hinge,...part.ends,chord]),faces=s.kept.slice();body=[...far,...s.rest];
     const u=part.along,line=midline(skin,s.cuts[0],u,part.thickness),forward=part.hinge.n.map(x=>-x);
     nose(skin,s.cuts[0],faces,line,u,part.thickness,forward);wall(skin,s.cuts[0],body,line,u,part.thickness,part.hinge.n);
@@ -299,5 +329,6 @@ export function build(spec,source){
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const at=p=>new URL('../assets/'+p,import.meta.url);
-  for(const spec of Object.values(aircraft))writeFileSync(at(spec.out),build(spec,readFileSync(at(spec.source))));
+  const only=process.argv.slice(2);
+  for(const [id,spec] of Object.entries(aircraft))if(!only.length||only.includes(id))writeFileSync(at(spec.out),build(spec,readFileSync(at(spec.source))));
 }

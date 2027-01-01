@@ -38,7 +38,7 @@ export function strike(name,speed,angle,throttle=0,side=-1,seconds=6){
   return {f,deepest,rest:fit(f,name),drift:f.position.distanceTo(from),twist:f.quaternion.angleTo(turn)*180/Math.PI,spin:f.angularVelocity.length()};
 }
 if(process.argv[1]===new URL(import.meta.url).pathname){
-  for(const n of ['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm'])
+  for(const n of ['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'])
     for(const side of [-1,1])for(const [s,a,t] of [[5,30,0],[7,25,0],[9,20,0],[9,40,0],[12,20,0],[6,35,1],[10,20,1],[10,35,1]]){
       const r=strike(n,s,a,t,side);
       console.log(n.slice(0,7),side<0?'왼쪽':'오른쪽',`${s}@${a}${t?' 이륙':''}`.padEnd(10),'L'+r.f.damage.level,'max',(r.deepest*100).toFixed(1),'| rest depth',(r.rest.depth*100).toFixed(1),'cm gap',(r.rest.clearance*100).toFixed(1),

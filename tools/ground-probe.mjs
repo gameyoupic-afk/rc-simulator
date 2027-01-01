@@ -11,7 +11,7 @@ import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 const scene=new Scene();createRunway(scene,true);
 const query=new AirfieldSurfaceQuery(scene);
 const meadow={sampleGround:()=>({hit:true,surface:'grass',height:0,normal:new Vector3(0,1,0)})};
-const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm'];
+const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
 const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
 const turn=new Quaternion(),up=new Vector3(0,1,0);
 
@@ -21,7 +21,7 @@ export function run(f,seconds=5,command={}){
   for(let i=0;i<seconds/dt&&!f.crashed;i++){
     f.step(dt,{gyro:0,...command});
     if(f.grounded){touched=true;if(airborne)hops++;airborne=false;}
-    else if(touched&&f.agl>.45)airborne=true;
+    else if(touched&&f.agl>.45*Math.max(1,f.gearHeight/.15))airborne=true;
     if(touched)peak=Math.max(peak,f.agl);
   }
   return {level:f.damage.level,text:f.damage.describe(),cause:f.damage.causeText,peak,hops,speed:f.velocity.length(),base};
@@ -34,9 +34,9 @@ export function prepareRun(name,speed,angleDeg,throttle=0,q=query,side=-1){
   f.motor.update(throttle,0,1);
   return f;
 }
-export function towardsKerb(name,speed,angleDeg,{query:q=query,throttle=0}={}){
+export function towardsKerb(name,speed,angleDeg,{query:q=query,throttle=0,pitch=0}={}){
   const f=prepareRun(name,speed,angleDeg,throttle,q);
-  return [f,run(f,4,{throttle})];
+  return [f,run(f,4,{throttle,pitch,highRate:!!pitch})];
 }
 export function touchdown(name,speed,sink,{query:q=query,at=[0,0],turnDeg=0,height=.05}={}){
   const f=new ConfiguredFlight(config(name),q),[x,z]=world(...at),g=q.sampleGround(x,z).height;

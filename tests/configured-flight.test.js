@@ -8,12 +8,12 @@ import {FlightControls} from '../src/physics/FlightControls.js';
 import {FLIGHT_STEP} from '../src/core/FlightDynamics.js';
 import {loadAircraftCatalog} from '../src/aircraft/Registry.js';
 const read=name=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+name+'.json',import.meta.url),'utf8'));
-const configs=['freewing_vulcan_70mm','fms_voodoo_1100mm'].map(read);
+const configs=['freewing_vulcan_70mm','fms_voodoo_1100mm','fms_f4u_corsair_1400mm'].map(read);
 const run=(f,seconds,cmd={})=>{for(let n=0;n<Math.round(seconds/FLIGHT_STEP);n++)f.step(FLIGHT_STEP,cmd);};
 const close=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`);
 test('catalog loads original manifest, ANGEL and both configured aircraft without changing assets',async()=>{
   const list=await loadAircraftCatalog(async u=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(u,'utf8'))}));
-  assert.deepEqual(list.map(e=>e.propulsion_type),['PROPELLER','PROPELLER','EDF']);
+  assert.deepEqual(list.map(e=>e.propulsion_type),['PROPELLER','PROPELLER','EDF','PROPELLER']);
   assert(list.every(e=>e.ready));
   for(const c of configs){
     const file=new URL('../assets/models/'+c.model_asset.file,import.meta.url);

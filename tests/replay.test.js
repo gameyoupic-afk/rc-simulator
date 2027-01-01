@@ -23,7 +23,7 @@ function record(name,seconds,{surface=ground,boundaryM=800}={}){
   return {c,flight,recorder,recording:recorder.latest};
 }
 test('the same inputs fly the identical flight for every aircraft, gusts and switches included',()=>{
-  for(const name of ['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm']){
+  for(const name of ['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm']){
     const {c,flight,recording}=record(name,9);
     assert(flight.position.distanceTo(new Vector3())>25,name);
     const again=refly(recording,new ConfiguredFlight(c,ground));

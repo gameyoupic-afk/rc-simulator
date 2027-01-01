@@ -4,14 +4,14 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 def transform_voodoo(h):
     """Original faces the other way and is 3.9 % larger than the game's 1.10 m model."""
     s=.962364499797227;h.P=h.P*[-s,s,-s]+[-.00126644,0,-.05473838];h.N=unit(h.N*[-1,1,-1]);h.P[:,1]-=h.P[:,1].min()
-def split_rotor(h,z=-.4305,hub=(0,.214),r=.0365):
+def split_rotor(h,z=-.4305,hub=(0,.214),r=.0365,name='P51_Voodoo_1100mm'):
     """Body, spinner and blades as separate parts (same rule as the earlier sealed model)."""
     V=h.P[h.F];rot=(V[:,:,2]<=z).all(1);far=(np.hypot(V[:,:,0]-hub[0],V[:,:,1]-hub[1])>r).any(1);M=np.where(~rot,0,np.where(far,2,1))
     P,N,T,F,K=[],[],[],[],[];h.parts=[];off=0
     for k in range(3):
         f=h.F[M==k];u,i=np.unique(f,return_inverse=True);P.append(h.P[u]);N.append(h.N[u]);T.append(h.T[u]);F.append(i.reshape(-1,3)+off);K.append(np.full(len(f),k));h.parts.append((off,off+len(u)));off+=len(u)
     h.P,h.N,h.T,h.F,h.M=[np.concatenate(x) for x in (P,N,T,F,K)]
-    h.json['nodes']=[{'name':'P51_Voodoo_1100mm','mesh':0,'children':[1,2]},{'name':'Spinner','mesh':1},{'name':'Propeller','mesh':2}];h.json['scenes']=[{'nodes':[0]}];h.json['meshes']=[{'name':n,'primitives':h.json['meshes'][0]['primitives']} for n in ('P51_Voodoo_1100mm','Spinner','Propeller')]
+    h.json['nodes']=[{'name':name,'mesh':0,'children':[1,2]},{'name':'Spinner','mesh':1},{'name':'Propeller','mesh':2}];h.json['scenes']=[{'nodes':[0]}];h.json['meshes']=[{'name':n,'primitives':h.json['meshes'][0]['primitives']} for n in (name,'Spinner','Propeller')]
 def detail_normals(h,size=2048):
     """Object-space normal of the full-resolution surface for every texel."""
     tri,bc,_=raster(h.T,h.F,size);yy,xx=np.nonzero(tri>=0);t=tri[yy,xx];w=bc[yy,xx][:,:,None];N=unit((h.N[h.F[t]]*w).sum(1))

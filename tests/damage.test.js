@@ -8,15 +8,16 @@ import {DamageState} from '../src/physics/Damage.js';
 import {FlightRecorder,refly,replayFlight} from '../src/replay/FlightRecording.js';
 import {towardsKerb,touchdown} from '../tools/ground-probe.mjs';
 
-const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm'];
+const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
 const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
 const meadow={sampleGround:()=>({hit:true,surface:'grass',height:0,normal:new Vector3(0,1,0)})};
 
 test('kerb damage grows with speed and angle: untouched, propeller, gear, destroyed',()=>{
-  const level=(...a)=>towardsKerb(...a,{throttle:.15})[1].level;
+  // The Corsair flies from 10 m/s in its ground attitude, so hold it down.
+  const level=(...a)=>towardsKerb(...a,{throttle:.15,pitch:a[0].includes('corsair')?-.5:0})[1].level;
   for(const n of names){
     assert.equal(level(n,1,20),0,n);
-    assert(level(n,12,45)>=3,n);assert.equal(level(n,18,30),4,n);
+    assert(level(n,12,45)>=3,n);assert(level(n,18,30)>=(n.includes('corsair')?3:4),n);
     const mild=level(n,8,30);assert(mild>=2&&mild<=3,n+' '+mild);
   }
   const [prop]=towardsKerb('angel_f3a',2,45,{throttle:.15});

@@ -100,7 +100,7 @@ export function createConfiguredModel(entry){
       rotor.position.copy(hub);
       for(const part of [bladeSkin,spinner])if(part){part.position.copy(hub).negate();rotor.add(part);}
       const dark=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.8,side:THREE.DoubleSide});
-      if(spinner){
+      if(spinner&&!m.visual_propeller.solid_hub){
         // Close the blade-root openings and the annulus behind the hollow spinner.
         const core=new THREE.Mesh(new THREE.ConeGeometry(.0325,.056,32),dark);
         core.rotation.x=-Math.PI/2;core.position.z=-.0105;rotor.add(core);
