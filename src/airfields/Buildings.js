@@ -7,7 +7,8 @@ import {rng} from './SagotRiLayout.js';
 const V=THREE.Vector3;
 const folder=new URL('../../assets/buildings/',import.meta.url);
 
-// Walls are measured in metres, so a photograph only needs its real width.
+// Walls are measured in metres. Site photographs are references for remaking
+// these materials; they are not pasted onto the walls.
 export function surfaces(load=typeof document!=='undefined'){
   const set={};
   for(const name of ['plaster','tile','cladding','concrete'])
@@ -25,7 +26,7 @@ export function surfaces(load=typeof document!=='undefined'){
         map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.setScalar(1/(spec.metres??4));map.anisotropy=8;
         if(slot==='map'){
           map.colorSpace=THREE.SRGBColorSpace;
-          // A photograph brings its own colour.
+          // A coloured picture brings its own paint.
           if(spec.tint===false)material.vertexColors=false;
         }
         material[slot]=map;material.needsUpdate=true;

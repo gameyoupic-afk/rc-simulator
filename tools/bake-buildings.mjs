@@ -1,5 +1,5 @@
 // Generate neutral, repeating wall and roof pictures: node tools/bake-buildings.mjs
-// Replace any of them with a site photograph in assets/buildings/materials.json.
+// Use site photographs as references for the colours and relief made here.
 import {chromium} from 'playwright-core';
 import {writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
