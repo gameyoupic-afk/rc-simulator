@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 
 const browser=await chromium.launch({channel:'chrome'});
 try {
-  const page=await browser.newPage();
+  const page=await browser.newPage({reducedMotion:'reduce'});
   await page.route('http://127.0.0.1:8173/**',route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html>'});

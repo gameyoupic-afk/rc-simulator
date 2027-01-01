@@ -5,7 +5,7 @@ import {mkdir} from 'node:fs/promises';
 const [tag='local',url='http://127.0.0.1:8173/']=process.argv.slice(2);
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--enable-gpu','--disable-background-timer-throttling',...(process.env.CHROME_PATH?['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[])]});
 try {
-  const page=await browser.newPage({viewport:{width:1920,height:1080}});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1920,height:1080}});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack);});
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());if(['error','warning'].includes(m.type()))console.log(m.type(),m.text().slice(0,2000))});

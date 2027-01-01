@@ -9,7 +9,7 @@ const site=process.argv[2]||'http://127.0.0.1:8173/';
 const tag=process.argv[2]?'live':'local';
 const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu']});
 try{
-  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:390,height:844},serviceWorkers:'block'});
   let requests=0,signup=0;
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));

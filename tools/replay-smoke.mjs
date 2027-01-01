@@ -8,7 +8,7 @@ const url='http://127.0.0.1:8173/?terrain=classic';
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),
   args:['--enable-gpu',...(process.env.CHROME_PATH?['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']:[])]});
 try{
-  const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1280,height:720},deviceScaleFactor:1});
   page.setDefaultTimeout(90000);
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack);});

@@ -11,7 +11,7 @@ await mkdir('captures',{recursive:true});
 await mkdir(folder);
 const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu']});
 try {
-  const page=await browser.newPage({viewport:{width:1920,height:904}});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1920,height:904}});
   const errors=[];
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   page.on('pageerror',e=>errors.push(e.message));

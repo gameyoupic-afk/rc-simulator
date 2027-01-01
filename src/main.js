@@ -14,7 +14,7 @@ import { Breakup } from './aircraft/Breakup.js';
 import { AircraftShadow } from './aircraft/AircraftShadow.js';
 import {loadAircraftCatalog,instantiateAircraft} from './aircraft/Registry.js';
 import {releaseAircraft} from './aircraft/Release.js';
-import {AircraftPicker} from './AircraftPicker.js';
+import {AircraftPicker,keyFigures} from './AircraftPicker.js';
 import {FlightEffects,BinocularView} from './aircraft/FlightEffects.js';
 import {ServoBench} from './core/ServoBench.js';
 import {RatePanel,RateSettings} from './input/RateSettings.js';
@@ -29,6 +29,7 @@ import {ReplayView} from './replay/ReplayView.js';
 
 import {LoadingScreen,finalStage} from './LoadingScreen.js';
 import {Showroom} from './Showroom.js';
+import {ShowStage} from './ShowStage.js';
 import {WindControl} from './environment/WindControl.js';
 import {WindField} from './environment/WindField.js';
 import {cloud} from './cloud/config.js?pilot-id-v1';
@@ -143,13 +144,20 @@ for(const button of document.querySelectorAll('[data-aircraft-action]'))
 tx.aircraftProfile=!!flight.config;
 el('aircraft-switch-map').hidden=!flight.config;
 function aircraftLabels(){
-  el('aircraft-title').textContent=entry.display_name;
+  el('aircraft-title').textContent=entry.short_name??entry.display_name;
+  el('aircraft-full').textContent=entry.display_name===entry.short_name?'':entry.display_name;
   el('hud-aircraft').textContent=entry.short_name??entry.display_name;
   el('poster-aircraft').textContent=entry.display_name;
   el('aircraft-category').textContent=entry.visual_rig==='angel'?'SKYWING　 /　 48″':entry.category.replaceAll('_',' ')+'　 /　 '+entry.config.sku;
-  const p=entry.config?.aircraft_physics;
-  el('aircraft-details').textContent=
-    '날개폭 '+Math.round(p.geometry.wingspan_m*1000)+' mm · '+p.mass_and_inertia.auw_mass_kg+' kg · '+p.propulsion.battery_cells_s+'S';
+  el('aircraft-details').replaceChildren(...keyFigures(entry).map(([name,value,unit])=>{
+    const cell=document.createElement('div'),label=document.createElement('dt'),figure=document.createElement('dd'),small=document.createElement('small');
+    label.textContent=name;small.textContent=unit;figure.append(value,small);cell.append(label,figure);
+    return cell;
+  }));
+  el('briefing').style.setProperty('--accent',entry.accent_color??'#92d5ff');
+  // Restart the arrival of the name plate.
+  const plate=document.querySelector('.plane-note');
+  plate.classList.remove('arrive');void plate.offsetWidth;plate.classList.add('arrive');
 }
 aircraftLabels();
 // Expo and rates of the selected aircraft act on flight, servo check and meters.
@@ -184,7 +192,7 @@ window.sagotAirfield={survey,scene,camera,breakup,runwayGroup,surfaceQuery,mapCa
 
 const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const recorder=new FlightRecorder();
-let wasAloft=false,shadowTurn=0;
+let wasCalm=false,shadowTurn=0;
 let accumulator=0,cmd={throttle:0},previous,physicsPrevious=performance.now(),frames=0,elapsed=0,progress=0;
 function reset(){
   windControl.cycle.reset();
@@ -286,19 +294,26 @@ function chooseAircraft(id){
   aircraftLabels();useRates();reset();deck.log.reset();lastPreview='';
   const url=new URL(location.href);url.searchParams.set('aircraft',entry.aircraft_id);
   history.replaceState(null,'',url);
-  showroom.span=entry.config.aircraft_physics.geometry.wingspan_m;
+  present3d();
   releaseAircraft(retired);
 }
 
 startSync?.();
 const showroom=new Showroom(renderer,el('orbit-pad'));
-showroom.span=entry.config.aircraft_physics.geometry.wingspan_m;
+const stageRing=new ShowStage(scene);
+function present3d(){
+  const g=entry.config.aircraft_physics.geometry;
+  showroom.span=Math.max(g.wingspan_m,g.length_m);
+  stageRing.place(startX,surfaceQuery.sample(startX,startZ).height,startZ,Math.max(g.wingspan_m,g.length_m)*.56,entry.accent_color??'#92d5ff');
+  showroom.enter();
+}
+present3d();
 if(!showroom.samples){
   el('dof').disabled=true;
   el('lens-note').textContent='현재 그래픽 환경에서는 배경 흐림을 지원하지 않습니다.';
 }
 const started=performance.now();
-let lastPreview='',lastPreviewTime=0;
+let lastPreview='',lastPreviewTime=0,showroomTime;
 const forward=new THREE.Vector3();
 const modes={clear:[-.095,3700],cloudy:[.13,2550],mist:[.04,950]};
 let benchTime=0,benching=false;
@@ -332,15 +347,21 @@ function frame(ms){
   const adaptive=el('adaptive').checked;
   if(!adaptive&&density!==maxDensity){density=maxDensity;resizePending=true;}
   if(deck.home&&el('load').hidden&&!resizePending){
+    const gap=ms-(showroomTime??ms);
+    // High refresh displays gain nothing from drawing a slow turn more often.
+    if(gap>0&&gap<12&&!deck.snapshot)return;
+    showroomTime=ms;
+    // Hold still behind the settings screen and until the model has arrived.
+    if(!hud.panel.open&&!el('cloud-dialog').open&&ready)showroom.advance(gap/1000);
     // No flight dynamics in the hangar. Redraw immediately for input and
     // camera moves, but avoid running the full-screen pass on idle frames.
-    const key=[showroom.yaw,showroom.pitch,stats.pixels,qualityName,entry.aircraft_id,aircraft.userData.loaded,aircraft.userData.failed,reliefReady,
+    const key=[showroom.yaw,showroom.entry,showroom.pitch,stats.pixels,qualityName,entry.aircraft_id,aircraft.userData.loaded,aircraft.userData.failed,reliefReady,
       ...['brightness','time','weather','wind-speed'].map(id=>el(id).value),el('dof').checked,
       windControl.from,windControl.pattern,hud.panel.open,setup,bench.signature].join('/');
     if(!deck.snapshot&&key===lastPreview&&ms-lastPreviewTime<240)return;
     lastPreviewTime=ms;
     lastPreview=key;
-  }else lastPreview='';
+  }else{lastPreview='';showroomTime=undefined;}
   const realDt=(ms-(previous??ms))/1000;
   // Never feed time spent in the preparation menu to the flight integrator.
   const dt=Math.min(.1,stats.home&&!deck.home?0:realDt);
@@ -377,6 +398,8 @@ function frame(ms){
   clock.setTime(hours==='live'?Date.now()+9*3600000:now.getTime()+9*3600000);
   if(hours!=='live')clock.setUTCHours(+hours,0,0,progress*1000);
   const wind=windControl.apply(environment.update(clock));
+  // Keep the aircraft recognisable while choosing one at night.
+  if(deck.home)hemisphere.intensity=Math.max(hemisphere.intensity,1.1);
   if(replaying)Object.assign(wind,replay.wind,{burst:false});
   const [cloud,visibility]=modes[el('weather').value];
   if(flight.crashed)cmd={throttle:0};
@@ -402,6 +425,7 @@ function frame(ms){
   sock.userData.update(sceneTime,mastWind,0);
   updateSagotVegetationWind(sceneTime,wind);
   if(!deck.home)hud.showWind(wind);
+  stageRing.update(deck.home&&ready,showroom.arrival,showroom.yaw/Math.PI);
   const lens=deck.home?showroom.frame(shown.position):camera;
   const free=!deck.home&&views.mode===4;
   const nearGround=1-THREE.MathUtils.smoothstep(shown.position.y,1,12);
@@ -412,8 +436,10 @@ function frame(ms){
   // third frame. The aircraft's shadow has its own map and never waits.
   const aloft=!deck.home&&views.mode===1&&shown.position.y-views.station.y>10;
   landscape.shadowRadius=deck.home?9:free?orbitSpan:views.mode===1?24:10+12*nearGround;
-  landscape.shadowLive=!aloft||aloft!==wasAloft||++shadowTurn%3===0;
-  wasAloft=aloft;
+  // Nothing but the grass moves on the preparation screen either.
+  const calm=aloft||deck.home&&el('load').hidden;
+  landscape.shadowLive=!calm||calm!==wasCalm||++shadowTurn%3===0;
+  wasCalm=calm;
   landscape.update(lens,free?views.orbit.target:aloft?views.station:shown.position,wind,hud.panel.open?0:dt,cloud,visibility);
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
