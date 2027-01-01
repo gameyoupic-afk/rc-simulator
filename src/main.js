@@ -359,7 +359,7 @@ function frame(ms){
   if(!el('load').hidden){
     const loaded=aircraft.userData.loaded||aircraft.userData.failed;
     if((loaded&&reliefReady)||ms-started>9000){
-      binocular.collect();
+      binocular.collect(views.station);
       stage(100,'준비 완료');
       el('load').hidden=true;
       el('briefing').hidden=false;

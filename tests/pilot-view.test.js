@@ -5,7 +5,7 @@ import {PoseTrack} from '../src/core/PoseTrack.js';
 import {GazeTracker} from '../src/core/GazeTracker.js';
 import {FLIGHT_STEP} from '../src/core/PhysicsClock.js';
 import {Views} from '../src/Views.js';
-import {belowSight} from '../src/aircraft/FlightEffects.js';
+import {BinocularView,belowSight,inSight} from '../src/aircraft/FlightEffects.js';
 
 const canvas=()=>({addEventListener(){},removeEventListener(){},setPointerCapture(){},style:{},clientHeight:1080,
   getRootNode:()=>({addEventListener(){},removeEventListener(){}})});
@@ -89,4 +89,22 @@ test('binoculars skip only plants that stay under the sight line',()=>{
   assert(belowSight(box(10,20,1.9),eye,.05));
   assert(!belowSight(box(10,20,3),eye,.05));
   assert(!belowSight(box(-5,5,1.2),eye,-.01),'aircraft at or below eye level');
+});
+
+test('binoculars keep plants that reach into the sight line',()=>{
+  const eye=new Vector3(10,1.6,0),spread=.03;
+  assert(inSight([40,1,1],eye,50,0,spread));
+  assert(!inSight([40,5,1],eye,50,0,spread),'beside the view');
+  assert(!inSight([-20,0,1],eye,50,0,spread),'behind the pilot');
+  assert(inSight([-20,0,1, 40,1.5,1],eye,50,0,spread));
+});
+
+test('the binocular inset opens at 50 m and closes below 47 m',()=>{
+  const frame={hidden:true,getBoundingClientRect:()=>({left:0,top:0,bottom:10,width:16,height:10})};
+  const renderer={domElement:{getBoundingClientRect:()=>({left:0,bottom:90,width:160,height:90})},shadowMap:{autoUpdate:true},
+    getSize:v=>v.set(160,90),getScissorTest:()=>false,getViewport(){},getScissor(){},setScissorTest(){},setScissor(){},
+    setViewport(){},clear(){},render(){}};
+  const view=new BinocularView(renderer,null,frame),views={mode:1,station:new Vector3()};
+  const open=d=>{view.render(views,{position:new Vector3(d,2,0)},true);return !frame.hidden;};
+  assert.deepEqual([45,49,51,48,46,49].map(open),[false,false,true,true,false,false]);
 });

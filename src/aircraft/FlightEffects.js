@@ -143,6 +143,26 @@ export function belowSight(box,eye,lowest){
   const dx=Math.max(box.min.x-eye.x,0,eye.x-box.max.x),dz=Math.max(box.min.z-eye.z,0,eye.z-box.max.z);
   return lowest>0&&box.max.y+.05<eye.y+Math.hypot(dx,dz)*Math.tan(lowest);
 }
+// Ground-plan test: does any plant [x,z,radius] reach into the sight line?
+export function inSight(plants,eye,dx,dz,spread){
+  const l=Math.hypot(dx,dz);if(!l)return true;
+  for(let i=0;i<plants.length;i+=3){
+    const x=plants[i]-eye.x,z=plants[i+1]-eye.z,r=plants[i+2],along=(x*dx+z*dz)/l;
+    if(along>-r&&Math.abs(x*dz-z*dx)/l<=r+Math.max(0,along)*spread)return true;
+  }
+  return false;
+}
+const grasses=['reeds','Sagot reed fringe'],NEAR=60;
+function footprint(mesh){
+  const out=new Float32Array(mesh.count*3),p=new THREE.Matrix4();
+  if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
+  const {center,radius}=mesh.geometry.boundingSphere,reach=center.length()+radius;
+  for(let i=0;i<mesh.count;i++){
+    p.fromArray(mesh.instanceMatrix.array,i*16).premultiply(mesh.matrixWorld);
+    out[i*3]=p.elements[12];out[i*3+1]=p.elements[14];out[i*3+2]=reach*p.getMaxScaleOnAxis();
+  }
+  return out;
+}
 export class BinocularView {
   constructor(renderer,scene,frame){
     this.renderer=renderer;this.scene=scene;this.frame=frame;
@@ -151,15 +171,19 @@ export class BinocularView {
   }
   // Plant batches around the pilot surround the camera, so frustum culling
   // keeps them although the narrow view passes over them. Measure them once.
-  collect(){
+  // Low grass near the field is left out of the inset altogether.
+  collect(eye){
     this.plants=[];
     this.scene.traverse(o=>{
-      if(o.isInstancedMesh)this.plants.push({mesh:o,box:new THREE.Box3().setFromObject(o)});
+      if(!o.isInstancedMesh)return;
+      const box=new THREE.Box3().setFromObject(o),near=box.distanceToPoint(eye)<NEAR;
+      const grass=near&&grasses.includes(o.material.name);
+      this.plants.push({mesh:o,box,grass,plan:near&&!grass?footprint(o):null});
     });
   }
   render(views,flight,show){
     const distance=views.station.distanceTo(flight.position);
-    const active=show&&views.mode===1&&distance>(this.frame.hidden?80:77)&&!flight.crashed;
+    const active=show&&views.mode===1&&distance>(this.frame.hidden?50:47)&&!flight.crashed;
     this.frame.hidden=!active;
     if(!active)return;
     const r=this.renderer,box=this.frame.getBoundingClientRect(),canvas=r.domElement.getBoundingClientRect();
@@ -176,8 +200,10 @@ export class BinocularView {
     r.shadowMap.autoUpdate=false;
     const eye=views.station,lowest=Math.asin(THREE.MathUtils.clamp((flight.position.y-eye.y)/distance,-1,1))
       -THREE.MathUtils.degToRad(this.camera.fov/2);
+    const dx=flight.position.x-eye.x,dz=flight.position.z-eye.z;
+    const spread=Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2))*this.camera.aspect*1.2;
     const skipped=[];
-    for(const {mesh,box} of this.plants??[])if(belowSight(box,eye,lowest)){
+    for(const {mesh,box,grass,plan} of this.plants??[])if(grass||belowSight(box,eye,lowest)||plan&&!inSight(plan,eye,dx,dz,spread)){
       skipped.push([mesh,mesh.layers.mask]);mesh.layers.mask=0;
     }
     r.getViewport(this.viewport);r.getScissor(this.scissor);
