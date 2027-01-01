@@ -144,7 +144,7 @@ export class Hud {
     const gyro=(f.p.control_dynamics.gyro_system==='FMS_Reflex_V2'?
       ['OFF','OPTIMIZED','STABILIZED']:['OFF','SPORT','SAFE'])[f.controls.mode],mode=f.controls.high?'HIGH':'LOW';
     el('telemetry-data').textContent='AoA '+(f.alpha*180/Math.PI).toFixed(1)+'° · '+f.gForce.toFixed(1)+' G · '+
-      p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'% · AGL '+Math.max(0,f.agl).toFixed(1)+' m';
+      p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'% · AGL '+Math.max(0,f.agl).toFixed(1)+' m'+(f.brake>0?' · BRAKE '+Math.round(f.brake*100)+'%':'');
     const labels={gear:'GEAR '+(!f.gear.retractable?'FIXED':gear>.999?'DOWN':gear<.001?'UP':Math.round(gear*100)+'%'),
       flap:'FLAP '+(!f.p.control_dynamics.max_throw_deg.flap_landing?'N/A':(flaps*180/Math.PI).toFixed(1)+'°'),gyro:'GYRO '+gyro,rate:'RATE '+mode,debug:'공력 F1'};
     for(const b of el('aircraft-switch-toolbar').querySelectorAll('button')){

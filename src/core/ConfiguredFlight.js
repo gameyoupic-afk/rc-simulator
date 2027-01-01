@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_STEP } from './PhysicsClock.js';
 import { ConfiguredPowertrain } from '../physics/ConfiguredPowertrain.js';
 import { FlightControls } from '../physics/FlightControls.js';
-import {normalizeGround,wheelState,solveWheel,inverseEffectiveMass,steeringVectors,rollingCoefficient} from '../physics/GroundContact.js';
+import {normalizeGround,wheelState,solveWheel,inverseEffectiveMass,steeringVectors,rollingCoefficient,surfaceKind} from '../physics/GroundContact.js';
 import {WindField} from '../environment/WindField.js';
 
 const G=9.81,RHO=1.225,RAD=Math.PI/180,UP=new Vector3(0,1,0);
@@ -159,9 +159,10 @@ export class ConfiguredFlight {
     this.airspeed=this.air.length();this.alpha=Math.atan2(-this.air.y,-this.air.z);
     if(this.airspeed<.05)this.alpha=0;
     const q=.5*RHO*this.airspeed**2;
+    this.brake=this.gear.brake_friction?clamp(cmd.brake??0,0,1):0;
     this.power=this.motor.update(cmd.throttle??0,-this.air.z,dt,RHO);this.thrustN=this.power.thrustN;
     this.rpm=this.power.rpm;this.battery=1-this.power.capacityUsed;
-    const washQ=this.p.propulsion_advanced.propwash_factor*this.thrustN/this.motor.diskArea;
+    const washQ=this.p.propulsion_advanced.propwash_factor*Math.max(0,this.thrustN)/this.motor.diskArea;
     this.controlAngles=this.controls.update(cmd,{roll:q+washQ*.12,pitch:q+washQ,yaw:q+washQ,flap:q},this.quaternion,this.angularVelocity,dt);
     const angles=this.controlAngles,throws=this.p.control_dynamics.max_throw_deg;
     this.servos={roll:angles.roll/(throws.aileron*RAD),pitch:angles.pitch/(throws.elevator*RAD),
@@ -184,7 +185,13 @@ export class ConfiguredFlight {
     const p=this.p,a=p.aerodynamics,b=p.aerodynamics_advanced,g=p.geometry,s=this.controlAngles;
     const flap=p.control_dynamics.max_throw_deg.flap_landing?clamp(s.flap/(p.control_dynamics.max_throw_deg.flap_landing*RAD),0,1):0;
     const stallLimit=lerp(a.stall_aoa_clean_deg,a.stall_aoa_flaps_full_deg,flap)*RAD;
-    const maxCl=lerp(a.cl_max_clean,a.cl_max_flaps_full,flap);
+    // Three supplied settings where available: clean, take-off and landing flap.
+    const throws=p.control_dynamics.max_throw_deg,takeoff=throws.flap_landing?throws.flap_takeoff/throws.flap_landing:0;
+    const staged=(clean,mid,full)=>mid===undefined||!takeoff?lerp(clean,full,flap):
+      flap<takeoff?lerp(clean,mid,flap/takeoff):lerp(mid,full,(flap-takeoff)/(1-takeoff));
+    const wingMaxCl=staged(a.cl_max_clean,a.cl_max_flaps_takeoff,a.cl_max_flaps_full);
+    const flapCl=staged(0,a.delta_cl_flaps_takeoff,a.delta_cl_flaps_full);
+    const tipLoss=(b.tip_stall_reduction_deg??0)*RAD;
     const gearDrag=a.delta_cd_gear*this.gearExtension;
     const wingHeight=this.agl+this.tmp.copy(this.wingAC).applyQuaternion(this.quaternion).y;
     const ge=clamp(b.ground_effect_factor*(1-clamp(wingHeight/g.wingspan_m,0,1))**2,0,1);
@@ -199,15 +206,18 @@ export class ConfiguredFlight {
       const speed=flow.length(),qs=.5*RHO*speed**2*strip.area;
       const aoa=Math.atan2(-flow.dot(strip.up),flow.dot(strip.fwd));
       strip.aoa=speed>.05?aoa:0;
-      strip.stalled=stallState(strip.stalled,strip.aoa,stallLimit,b.stall_hysteresis_deg*RAD);
+      const limit=stallLimit-tipLoss*smooth((strip.t-.5)/.4);
+      strip.stalled=stallState(strip.stalled,strip.aoa,limit,b.stall_hysteresis_deg*RAD);
       // Outboard aileron and inboard flap footprints are estimates (no hinge mesh).
       const aileronWeight=smooth((strip.t-.48)/.32),flapWeight=1-smooth((strip.t-.55)/.30);
       const sign=strip.side*Math.sign(s.roll),diff=sign<0?1/p.control_dynamics.aileron_differential_ratio:1;
       const control=-strip.side*s.roll*1.75*aileronWeight*diff;
-      const clean=a.cl0_clean+a.cl_alpha_per_rad*strip.aoa+control+a.delta_cl_flaps_full*flap*flapWeight*flapNorm;
+      const clean=a.cl0_clean+a.cl_alpha_per_rad*strip.aoa+control+flapCl*flapWeight*flapNorm;
+      // Only flapped span gains maximum lift; the area average equals the wing value.
+      const maxCl=a.cl_max_clean+(wingMaxCl-a.cl_max_clean)*flapWeight*flapNorm;
       const separated=Math.sign(strip.aoa)*b.post_stall_cl_max*Math.abs(Math.sin(2*strip.aoa))*.92;
       const alphaAbs=Math.abs(strip.aoa);
-      const blend=strip.stalled?Math.max(.52,smooth((alphaAbs-stallLimit)/(35*RAD))):0;
+      const blend=strip.stalled?Math.max(.52,smooth((alphaAbs-limit)/(35*RAD))):0;
       const cl=lerp(clamp(clean,-maxCl,maxCl),separated,blend);
       strip.cl=cl;
       const lift=strip.lift.crossVectors(strip.span,flow).normalize().multiplyScalar(qs*cl*(1+.12*ge));
@@ -229,6 +239,13 @@ export class ConfiguredFlight {
     this.addForce(this.load,this.tailAC);
     const fw=this.flow(this.finAC,this.tmp);
     if(washQ>0)fw.z-=Math.sqrt(2*washQ*.75/RHO);
+    // A clockwise slipstream sweeps to the right above the shaft and meets the
+    // fin from its left. Fades with speed as the propeller adds less velocity.
+    const spiral=p.propulsion_advanced.spiral_wash_ratio??0;
+    if(spiral&&washQ>0){
+      const v=Math.max(0,-this.air.z),added=Math.sqrt(v*v+2*washQ/RHO)-v;
+      fw.x+=spiral*added*Math.sign(this.power.rotorMomentum);
+    }
     const finSpeed=Math.hypot(fw.x,fw.z);
     const beta=Math.atan2(fw.x,-fw.z);
     const finQ=.5*RHO*finSpeed**2;
@@ -291,10 +308,13 @@ export class ConfiguredFlight {
       const steer=wheel.steers?-gear.nose_or_tail_steering_max_deg*RAD*this.servos.yaw:0;
       steeringVectors(steer,localNormal,forward,side);
       localPointVelocity.crossVectors(this.angularVelocity,arm).add(this.localVelocity);
-      const rolling=rollingCoefficient(gear,surface.surface);
+      // Main wheel brakes share one friction circle with the side load.
+      const braking=wheel.steers||!this.brake?0:this.brake*gear.brake_friction*(surfaceKind(surface.surface)==='grass'?.55:1);
+      const rolling=rollingCoefficient(gear,surface.surface)+braking;
+      const sideGrip=braking?Math.sqrt(Math.max(.04,1-(braking/Math.max(.72,gear.brake_friction))**2))*.72:.72;
       this.load.copy(localNormal).multiplyScalar(reaction)
         .addScaledVector(forward,-rolling*reaction*Math.tanh(6*localPointVelocity.dot(forward)))
-        .addScaledVector(side,-.72*reaction*Math.tanh(4*localPointVelocity.dot(side)));
+        .addScaledVector(side,-sideGrip*reaction*Math.tanh(4*localPointVelocity.dot(side)));
       this.addForce(this.load,arm);
     }
     for(const point of this.airframePoints){

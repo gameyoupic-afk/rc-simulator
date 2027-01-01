@@ -3,17 +3,21 @@
 export class AircraftSwitches {
   constructor(tx,enabled,target=window){
     this.tx=tx;this.enabled=enabled;
-    this.config=null;this.mapping={gear:'',flap:'',gyro:'',rate:''};this.previous={};
+    this.config=null;this.mapping={gear:'',flap:'',gyro:'',rate:'',brake:''};this.brakeKey=false;this.previous={};
     target.addEventListener('keydown',e=>{
       if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||!this.enabled()||
         e.target?.closest?.('input,select,textarea'))return;
       const key={KeyG:'gear',KeyL:'flap',KeyY:'gyro',KeyR:'rate',F1:'debug'}[e.code];
       if(key){e.preventDefault();this.toggle(key);}
+      if(e.code==='KeyB'){e.preventDefault();this.brakeKey=true;}
     });
+    // Brakes act only while held; never leave them on after losing focus.
+    target.addEventListener('keyup',e=>{if(e.code==='KeyB')this.brakeKey=false;});
+    target.addEventListener('blur',()=>{this.brakeKey=false;});
   }
   reset(config){
     this.config=config;this.gearDown=true;this.flap=0;this.gyro=config?.default_tx_profile.gyro_default_mode??0;
-    this.highRate=false;this.debug=false;this.previous={};
+    this.highRate=false;this.debug=false;this.brakeKey=false;this.previous={};
   }
   toggle(key){
     if(key==='gear'&&this.config?.aircraft_physics.ground_and_damage.retractable)this.gearDown=!this.gearDown;
@@ -24,10 +28,15 @@ export class AircraftSwitches {
   }
   read(cmd){
     if(!this.config)return cmd;
-    const pad=this.tx.currentPad();
+    const pad=this.tx.currentPad();let brake=this.brakeKey?1:0;
     if(pad)for(const [key,map] of Object.entries(this.mapping)){
       if(!map)continue;
       const [kind,id]=map.split(':'),index=Number(id);
+      if(key==='brake'){
+        const value=kind==='button'?(pad.buttons[index]?.value??0):((pad.axes[index]??-1)+1)/2;
+        brake=Math.max(brake,Math.min(1,Math.max(0,value)));
+        continue;
+      }
       if(kind==='button'){
         const pressed=!!pad.buttons[index]?.pressed;
         if(pressed&&!this.previous[key])this.toggle(key);
@@ -41,10 +50,10 @@ export class AircraftSwitches {
     }
     if(!this.config.aircraft_physics.ground_and_damage.retractable)this.gearDown=true;
     if(!this.config.aircraft_physics.control_dynamics.max_throw_deg.flap_landing)this.flap=0;
-    return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate};
+    return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,brake};
   }
   mount(root){
-    for(const key of ['gear','flap','gyro','rate']){
+    for(const key of ['gear','flap','gyro','rate','brake']){
       const select=root.querySelector('[data-aircraft-switch="'+key+'"]');
       select.onchange=()=>{this.mapping[key]=select.value;this.previous[key]=false;};
     }

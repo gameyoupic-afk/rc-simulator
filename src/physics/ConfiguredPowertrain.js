@@ -1,3 +1,4 @@
+import {BrushlessMotor} from './BrushlessMotor.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export class ConfiguredPowertrain {
   constructor(config) {
@@ -9,9 +10,14 @@ export class ConfiguredPowertrain {
     this.diameter=this.isEDF?this.p.fan_diameter_m:this.p.prop_diameter_m;
     this.blades=this.isEDF?this.p.fan_blades:this.p.prop_blades;
     this.diskArea=Math.PI*(this.diameter/2)**2;
+    const {p,a}=this;
+    if(a.motor_model==='brushless')this.shaft=new BrushlessMotor({kv:this.kv,ratedRPM:p.pitch_speed_m_s/p.prop_pitch_m*60,
+      ratedCurrent:p.max_continuous_current_a,ratedVoltage:p.battery_nominal_voltage_v+.5*p.battery_cells_s-
+        p.max_continuous_current_a*a.battery_internal_res_ohm,
+      staticThrust:p.static_thrust_n,inertia:a.prop_inertia_kg_m2,pitch:p.prop_pitch_m,burstCurrent:1.5*p.esc_amps});
     this.reset();
   }
-  reset(){this.phase=0;this.windRPM=0;this.spool=0;this.usedAh=0;this.burst=0;this.elapsed=0;this.rpm=0;this.prevRpm=0;}
+  reset(){this.phase=0;this.windRPM=0;this.spool=0;this.usedAh=0;this.burst=0;this.elapsed=0;this.rpm=0;this.prevRpm=0;this.shaft?.reset();}
   update(throttle,forward=0,dt=0,density=1.225) {
     const p=this.p,a=this.a;
     this.elapsed+=dt;
@@ -20,6 +26,7 @@ export class ConfiguredPowertrain {
     const ocv=p.battery_nominal_voltage_v+p.battery_cells_s*(0.5*soc-0.27*(1-soc)**3);
     const available=p.battery_cutoff_v?Math.max(0,(ocv-p.battery_cutoff_v)/a.battery_internal_res_ohm):Infinity;
     const limit=Math.min(p.esc_amps,p.peak_current_a,available,(p.battery_c_rating??Infinity)*p.battery_capacity_mah/1000);
+    if(this.shaft)return this.runShaft(soc>0?clamp(throttle,0,1):0,Math.max(0,forward),dt,density,ocv,limit);
     const target=soc>0?clamp(throttle,0,Math.min(1,(limit/p.max_continuous_current_a)**(1/2.7))):0;
     this.spool+=(target-this.spool)*(-Math.expm1(-dt/p.spool_time_constant_tau_s));
     // Brief spin-up current, limited by both pack/motor and ESC. The reference
@@ -58,5 +65,24 @@ export class ConfiguredPowertrain {
       reactionTorque:shaftTorque,remainingAh:Math.max(0,p.battery_capacity_mah/1000-this.usedAh),
       ratedEnduranceS:this.reference.flight_time_s,expectedAvgCurrentA:(p.battery_capacity_mah/1000)*3600/this.reference.flight_time_s,
       estimatedRemainingS:current>1?Math.max(0,p.battery_capacity_mah/1000-this.usedAh)*3600/current:Infinity,motorKv:this.kv, ratedRPM:rpmNom,blades:this.blades};
+  }
+  // Torque balance for propeller aircraft with a full motor description.
+  runShaft(duty,speed,dt,density,ocv,limit){
+    const p=this.p,a=this.a,m=this.shaft,before=m.omega;
+    // ESC input smoothing only; rotor lag comes from its inertia.
+    this.spool+=(duty-this.spool)*(-Math.expm1(-dt/.02));
+    if(dt>0)m.step(dt,this.spool,ocv,a.battery_internal_res_ohm,limit,speed);
+    const current=m.current,capacity=p.battery_capacity_mah/1000,voltage=Math.max(0,ocv-current*a.battery_internal_res_ohm);
+    this.usedAh+=current*dt/3600;
+    this.rpm=m.omega*30/Math.PI;
+    this.phase=(this.phase+(before+m.omega)*.5*dt)%(2*Math.PI);
+    const direction=a.rotation_dir_from_pilot==='CW'?-1:1;
+    return {phase:this.phase,throttle:this.spool,rpm:this.rpm,thrustN:m.thrust(speed)*density/1.225,ramDragN:0,voltageV:voltage,currentA:current,
+      capacityUsed:clamp(this.usedAh/capacity,0,1),rotorMomentum:direction*a.prop_inertia_kg_m2*m.omega,
+      // The stator feels exactly the torque that drives the shaft.
+      reactionTorque:m.motorTorque*direction*a.torque_roll_gain,remainingAh:Math.max(0,capacity-this.usedAh),
+      ratedEnduranceS:this.reference.flight_time_s,expectedAvgCurrentA:capacity*3600/this.reference.flight_time_s,
+      estimatedRemainingS:current>1?Math.max(0,capacity-this.usedAh)*3600/current:Infinity,motorKv:this.kv,
+      ratedRPM:m.rated*30/Math.PI,blades:this.blades};
   }
 }
