@@ -53,6 +53,8 @@ const aircraft={
     ...pair('Elevator','elevator',{hinge:[[.0135,.407],[.172,.407]],aft:1,y:[.135,.18],ends:[.0135,.1725]}),
     {name:'Rudder',control:'rudder',thickness:0,along:[0,1,0],y:[.1,1],hinge:sideLine([.1345,.4425],[.31,.4517],[.2,.48]),ends:[]}
   ],gear:[-1,1].map(s=>({name:s<0?'Gear_L':'Gear_R',shells:{lo:[.15,-1,-.272],hi:[.2,.143,-.172]},side:s,
+    // The door is a loose shell; strut and wheel are joined to the wing skin just below it.
+    planes:[over(0,s*.15,s),over(0,s*.2,-s),over(2,-.272),over(2,-.1795,-1),over(1,.1165,-1)],
     pivot:[s*.18,.128,-.19],wheel:[s*.172,.033,-.235],stow:[-s,0,-.19],lift:.006}))},
   vulcan:{source:'models/vulcan_70mm_optimized.glb',out:'models/vulcan_rigged.glb',right:1,
     // The scan carries the stowed wheels 29 mm below their wells. Seat them flush.
@@ -208,15 +210,14 @@ function fold({pivot,wheel,stow,side}){
 export function build(spec,source){
   const mesh=readMesh(source),skin=new Skin(mesh),pieces=[];let body=skin.faces;
   for(const gear of spec.gear??[]){
-    let kept;
+    let kept=[];
     if(gear.shells){
-      const member=shells(skin,mesh,gear.shells,gear.side),rest=[];kept=[];
+      const member=shells(skin,mesh,gear.shells,gear.side),rest=[];
       for(let i=0;i<body.length;i+=3)(body[i]<mesh.position.length/3&&member(body[i])?kept:rest).push(...body.slice(i,i+3));
       body=rest;
-    }else{
-      const s=skin.take(body,gear.planes),top=s.cuts.at(-1);kept=s.kept;body=s.rest;
-      plugs(skin,top,kept,[0,1,0]);plugs(skin,top,body,[0,-1,0]);
     }
+    const s=skin.take(body,gear.planes),top=s.cuts.at(-1);body=s.rest;
+    plugs(skin,top,s.kept,[0,1,0]);plugs(skin,top,body,[0,-1,0]);kept=kept.concat(s.kept);
     const {axis,angle}=fold(gear);
     pieces.push({name:gear.name,faces:kept,origin:gear.pivot,extras:{gear:{axis,angle,lift:gear.lift,hide:!!gear.hide}}});
   }
@@ -258,7 +259,7 @@ export function build(spec,source){
   };
   const {json}=mesh,rootName=json.nodes.find(n=>n.mesh===0).name,others=json.nodes.filter(n=>n.mesh>0);
   const skins=[pack(rootName,body),...pieces.map(p=>pack(p.name,p.faces,p.origin)),...others.map(n=>{
-    const m=readMesh(source,n.mesh);return {name:n.name,pos:m.position,nor:m.normal,uv:m.uv,index:m.index};})];
+    const m=readMesh(source,n.mesh);return {name:n.name,pos:m.position,nor:m.normal,uv:m.uv,index:Uint32Array.from(m.index)};})];
   const nodes=[{name:rootName,mesh:0,children:skins.slice(1).map((_,i)=>i+1)},
     ...pieces.map((p,i)=>({name:p.name,mesh:i+1,translation:p.origin,extras:p.extras})),
     ...others.map((n,i)=>({name:n.name,mesh:pieces.length+1+i}))];
