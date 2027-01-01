@@ -125,7 +125,7 @@ export class FlightDeck {
       el('wind-menu').append(el('wind-panel'));
       el('title').textContent=this.home?'비행 준비':'비행 일시정지';
       el('back-home').hidden=el('new-flight').hidden=this.home;
-      el('continue').textContent=this.home?'준비 화면으로':'비행 계속　→';
+      el('continue').textContent=this.home?'메인메뉴로':'비행 계속　→';
       markPaused(!this.home);
       tab(name);
       panel.showModal();
@@ -144,7 +144,8 @@ export class FlightDeck {
       reset();
       this.log.reset();
     };
-    el('back-home').onclick=()=>{
+    el('main-menu').onclick=el('back-home').onclick=()=>{
+      hud.replay?.close();
       startOver();
       this.home=true;
       el('hud').hidden=true;

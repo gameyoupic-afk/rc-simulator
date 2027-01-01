@@ -47,6 +47,7 @@
   <symbol id="soundwave" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-15v10m5-8v6"/></symbol>
   <symbol id="keys-icon" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1M9 9h.1m4 0h.1m4 0h.1M6 12h.1M10 12h.1m4 0h.1m4 0h.1M8 15h8"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="house" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"/></symbol>
   <symbol id="spin" viewBox="0 0 24 24"><path d="M6 7C-3 10 1 17 12 17s15-7 6-10m-9 7 3 3-3 3m3-17v7"/></symbol>
 </defs></svg>
 <div id="load" role="status">
@@ -112,6 +113,7 @@
       <button data-view="3">FPV</button><button data-view="4">자유</button>
     </nav>
     <div class="actions glass">
+      <button id="main-menu" title="메인메뉴 · 기체 선택" aria-label="메인메뉴 · 기체 선택"><svg class="glyph" aria-hidden="true"><use href="#house"/></svg><span>메인메뉴</span></button>
       <button id="pause" title="일시정지 (P)" aria-label="일시정지"></button>
       <button id="reset" title="재시작 (Space)" aria-label="재시작"></button>
       <button id="replay-open" title="다시보기 (V)" aria-label="다시보기" disabled></button>
@@ -186,7 +188,7 @@
     <label>시각 (한국)<select id="time"><option value="8">아침 08:00</option><option value="14" selected>오후 14:00</option><option value="17">저녁 17:00</option><option value="22">밤 22:00</option><option value="live">실시간</option></select></label>
 
         </div>
-        <small>지도를 바꾸면 비행 준비 화면으로 돌아갑니다.</small>
+        <small>지도를 바꾸면 메인메뉴로 돌아갑니다.</small>
         <div id="wind-menu"></div>
         <h3>그래픽</h3>
         <div class="grid">
@@ -241,6 +243,7 @@
       <dt>1 / 2 / 3 / 4</dt><dd>조종자 / 추적 / FPV / 자유</dd>
       <dt>드래그 · 휠</dt><dd>추적 각도 · 거리, 자유 시점 이동</dd>
       <dt>Space / P·Esc</dt><dd>재시작 / 일시정지·계속</dd>
+      <dt>화면 위 메인메뉴</dt><dd>비행을 끝내고 기체 선택으로</dd>
       <dt>V</dt><dd>최근 비행 다시보기 · 닫기 (←/→ 1초, 쉼표/마침표 한 장면)</dd>
       <dt>T</dt><dd>송신기 표시 / 숨김</dd>
       <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
@@ -269,7 +272,7 @@
       <button data-cloud="save">설정 저장</button>
       <button data-cloud="load">설정 불러오기</button>
     </div>
-    <button id="back-home">준비 화면으로 초기화</button>
+    <button id="back-home">메인메뉴로 · 기체 선택</button>
     <button id="new-flight">재시작</button>
     <button class="primary" id="continue"></button>
   </div>
