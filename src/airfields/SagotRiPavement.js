@@ -136,7 +136,7 @@ export function pavement(kind,color,runway,survey=false) {
   });
   material.defines={...material.defines,['SAGOT_'+kind.toUpperCase()]:1};
   if(survey)material.defines.SAGOT_SURVEY=1;
-  material.customProgramCacheKey=()=>'sagot-paving-v2-'+kind+'-'+survey;
+  material.customProgramCacheKey=()=>'sagot-paving-v3-'+kind+'-'+survey;
   material.onBeforeCompile=shader=>{
     shader.uniforms.halfWidth={value:runway.asphaltWidthM/2};
     shader.uniforms.shoulderWidth={value:runway.shoulderWidthM};
@@ -148,6 +148,16 @@ export function pavement(kind,color,runway,survey=false) {
         vBumpMapUv=position.xz*0.255;
       #else
         vBumpMapUv=position.xz*0.62;
+      #endif
+      #ifdef SAGOT_CURB
+        // Seen from the side, a top-down pattern smears into vertical streaks.
+        if(abs(normal.x)>.7){
+          vBumpMapUv=vec2(position.z,position.y)*0.62;
+          vPaving.x+=position.y;
+        }else if(abs(normal.z)>.7){
+          vBumpMapUv=vec2(position.x,position.y)*0.62;
+          vPaving.z+=position.y;
+        }
       #endif
     `);
     shader.fragmentShader='uniform float halfWidth; uniform float halfLength; uniform float shoulderWidth;\n'+helpers+

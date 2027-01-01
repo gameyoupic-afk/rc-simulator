@@ -104,6 +104,9 @@ export class ConfiguredFlight {
       {part:'canopy',arm:v([0,config.model_asset.glb_bounds_m.height_y,0]).sub(this.cg)}
     ];
     if(o.airframe_contact_xyz)this.airframePoints=Object.entries(o.airframe_contact_xyz).map(([part,xyz])=>({part,arm:v(xyz).sub(this.cg)}));
+    // Points on the real skin (tools/contact-points.mjs). Six marker points let
+    // a kerb pass through the wing and fuselage between them.
+    if(o.airframe_hull)this.airframePoints=o.airframe_hull.map(([part,...xyz])=>({part,arm:v(xyz).sub(this.cg)}));
     if(this.gear.prop_strike_clearance_m>0)this.airframePoints.push({part:'prop',
       arm:this.thrustArm.clone().add(v([0,-(this.motor.diameter/2+this.gear.prop_strike_clearance_m),0]))});
     this.damage=new DamageState();
@@ -356,8 +359,13 @@ export class ConfiguredFlight {
   }
   // Grade a blow to the airframe by the energy that the struck part absorbs.
   hurt(part,arm,cause,hit){
-    const g=this.gear,energy=hit.energy/this.massKg;
-    if(energy>g.airframe_damage_j_per_kg*.25)this.damage.energy+=energy;
+    if(part.startsWith('stub'))part='body';
+    const g=this.gear,own=hit.energy/this.massKg;
+    if(own<.04)return;
+    // One blow lands on several skin points within a few steps: add them up.
+    const blow=this.damage.blows[part]??={energy:0,time:0},energy=blow.energy*Math.exp((blow.time-this.time)/.12)+own;
+    blow.energy=energy;blow.time=this.time;
+    if(energy>g.airframe_damage_j_per_kg*.25)this.damage.energy+=own;
     if(energy>=g.airframe_total_j_per_kg||this.damage.energy>=g.airframe_total_j_per_kg){
       this.damage.note(cause,hit.closing);this.damage.destroyed=true;
       this.crash(cause==='obstacle'?'obstacle':'airframe',part,hit.closing,hit.impulse);return;
@@ -368,6 +376,13 @@ export class ConfiguredFlight {
     // The propeller sits in front of everything the nose can touch.
     if(part==='nose'&&!this.motor.isEDF)this.breakProp(arm,cause,hit.closing);
     this.emit({type:'break',part,level:3,time:this.time,impulse:hit.impulse,surface:'asphalt',point:this.worldPoint(arm),speed:hit.closing});
+  }
+  // Parts that lie somewhere else by now cannot hold the aircraft up.
+  // The stub of a leg only matters once its wheel has gone.
+  cameOff(part){
+    if(!part)return false;
+    if(part.startsWith('stub'))return !this.damage.parts.has('wheel'+part[4]);
+    return part!=='body'&&part!=='canopy'&&this.damage.parts.has(part);
   }
   wheelArm(wheel,target){
     target.copy(wheel.arm);target.y+=(1-this.gearExtension)*Math.max(.12,Math.abs(wheel.arm.y));
@@ -391,10 +406,10 @@ export class ConfiguredFlight {
       item.struck=this.time;
       this.emit({type:'kerb',time:this.time,part:item.name??item.part,impulse:hit.impulse,sink:hit.closing,surface:'asphalt',point:this.worldPoint(arm),speed:this.airspeed});
     };
-    const push=depth=>Math.min(.3,depth*6);
+    const push=depth=>Math.min(.5,depth*10);
     for(const point of this.airframePoints){
-      if(point.part==='prop'&&this.damage.prop)continue;
-      const contact=touch(point,point.arm,point.part==='prop'?.004:.02);
+      if(this.cameOff(point.part))continue;
+      const contact=touch(point,point.arm,point.part==='prop'?.004:.008);
       if(!contact)continue;
       if(point.part==='prop'){
         const hit=this.collide(arm,normal,{cap:.25});
@@ -498,7 +513,7 @@ export class ConfiguredFlight {
       this.addForce(this.load,arm);
     }
     for(const point of this.airframePoints){
-      if(point.part==='prop'&&this.damage.prop)continue;
+      if(this.cameOff(point.part))continue;
       const {surface,gap,sink,impulse}=assess(point,point.arm);
       if(gap>=0){point.touching=false;continue;}
       this.surface=surface;
@@ -532,7 +547,7 @@ export class ConfiguredFlight {
     if(!query?.sweepObstacle)return;
     const start=new Vector3(),end=new Vector3(),normal=new Vector3(),vel=new Vector3(),arm=new Vector3();
     for(const point of [...this.airframePoints,...(this.gearExtension>.1?this.wheels:[])]){
-      if(point.lost||point.part==='prop'&&this.damage.prop)continue;
+      if(point.lost||this.cameOff(point.part))continue;
       if(point.part)arm.copy(point.arm);else this.wheelArm(point,arm);
       start.copy(arm).applyQuaternion(this.quaternion).add(this.position);
       vel.crossVectors(this.angularVelocity,arm).add(this.localVelocity).applyQuaternion(this.quaternion);

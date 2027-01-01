@@ -27,11 +27,15 @@ export function run(f,seconds=5,command={}){
   return {level:f.damage.level,text:f.damage.describe(),cause:f.damage.causeText,peak,hops,speed:f.velocity.length(),base};
 }
 // Rolling on the runway towards the kerb: heading offset turns to the left side.
-export function towardsKerb(name,speed,angleDeg,{query:q=query,throttle=0}={}){
-  const f=new ConfiguredFlight(config(name),q),[x,z]=world(0,-4);
-  f.reset(new Vector3(x,.135,z),SAGOT_AIRFIELD.runway.headingDeg-angleDeg);
+export function prepareRun(name,speed,angleDeg,throttle=0,q=query,side=-1){
+  const f=new ConfiguredFlight(config(name),q),[x,z]=world(0,4*side);
+  f.reset(new Vector3(x,.135,z),SAGOT_AIRFIELD.runway.headingDeg+side*angleDeg);
   f.velocity.set(0,0,-speed).applyQuaternion(f.quaternion);f.velocity.y=0;
   f.motor.update(throttle,0,1);
+  return f;
+}
+export function towardsKerb(name,speed,angleDeg,{query:q=query,throttle=0}={}){
+  const f=prepareRun(name,speed,angleDeg,throttle,q);
   return [f,run(f,4,{throttle})];
 }
 export function touchdown(name,speed,sink,{query:q=query,at=[0,0],turnDeg=0,height=.05}={}){

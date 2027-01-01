@@ -63,6 +63,9 @@ export class FlightRecording {
       f.rpm,power.phase??0,f.airspeed,f.alpha,f.gForce,f.agl,f.gearExtension,f.battery,power.voltageV,power.currentA,f.thrustN,
       f.controlAngles?.flap??0,...f.wheels.map(wheel=>wheel.compression),(f.grounded?1:0)|(f.damage?.mask??0)<<1],at);
   }
+  markDamage(f){
+    if(this.states.count)this.states.data[(this.states.count-1)*stateStride+S.flags]=(f.grounded?1:0)|(f.damage?.mask??0)<<1;
+  }
   sample(seconds,out){
     const n=this.states.count;if(!n)return out;
     const x=clamp(seconds/(STATE_EVERY*FLIGHT_STEP),0,n-1),i=Math.min(Math.floor(x),Math.max(0,n-2)),t=n>1?x-i:0;
@@ -178,6 +181,10 @@ export class FlightRecorder {
     this.pending=false;
     if(!this.moved&&flight.velocity.lengthSq()>1)this.moved=true;
     if(this.current.inputs.count%STATE_EVERY===0)this.current.state(flight);
-    if(flight.crashed)this.current.header.end=flight.crashReason;
+    if(flight.crashed){
+      this.current.header.end=flight.crashReason;
+      // The parts that broke since the last sample belong in the last picture.
+      this.current.markDamage(flight);
+    }
   }
 }

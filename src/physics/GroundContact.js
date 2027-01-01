@@ -13,7 +13,7 @@ export function normalizeGround(raw){
     bounce_sink_rate_threshold_m_s:raw.bounce_sink_rate_threshold_m_s??1.2,
     wheel_radius_m:raw.wheel_radius_m??[.03,.015],
     gear_side_break_impulse_ns:raw.gear_side_break_impulse_ns??raw.gear_break_impulse_ns*.6,
-    airframe_damage_j_per_kg:raw.airframe_damage_j_per_kg??3.5,
+    airframe_damage_j_per_kg:raw.airframe_damage_j_per_kg??2.4,
     airframe_total_j_per_kg:raw.airframe_total_j_per_kg??18,
     surface_restitution_multiplier:{asphalt:1,grass:.45,...raw.surface_restitution_multiplier}};
   for(const key of ['strut_spring_k','strut_travel_m','strut_damper_bump_c','strut_damper_rebound_c','gear_break_impulse_ns',

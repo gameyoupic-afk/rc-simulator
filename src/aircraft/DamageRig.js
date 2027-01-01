@@ -10,8 +10,7 @@ export function regionOf(flight){
   const shown=flight.config.model_asset.visual_propeller;
   const hub=shown?new Vector3(...shown.hub_xyz).sub(flight.cg):flight.thrustArm;
   const radius=flight.motor.isEDF?0:shown?.visual_radius_m??flight.motor.diameter/2;
-  const bottom=Math.min(...flight.wheels.map(w=>w.arm.y));
-  const belly=flight.airframePoints.find(a=>a.part==='body')?.arm.y??bottom+.1;
+  const o=p.local_offsets_threejs,belly=o.airframe_contact_xyz?.body?o.airframe_contact_xyz.body[1]-flight.cg.y:-flight.cg.y*.65;
   // Cut just behind the spinner, or ahead of a jet's nose leg.
   const noseZ=radius?hub.z+.07:Math.min(...flight.wheels.map(w=>w.arm.z))-.05,tailZ=g.length_m*.36;
   return (x,y,z)=>{
