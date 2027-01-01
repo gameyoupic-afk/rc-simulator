@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PlaceLearner,guessSticks,inputName,validPlaces} from '../src/input/InputPlaces.js';
 import {Preferences} from '../src/cloud/Preferences.js';
+import {AircraftSwitches} from '../src/input/AircraftSwitches.js';
 
 const pad=()=>({axes:[0,0,0,1,-1,0],buttons:Array.from({length:24},()=>({pressed:false}))});
 const skipTo=(learner,id)=>{while(learner.target!==id)learner.next();};
@@ -51,4 +52,31 @@ test('places are saved with account settings and damaged ones are rejected',()=>
   store.connect({version:1,values:{[key]:{'button:1':'SA'}}});
   assert.deepEqual(store.snapshot().values[key],{'button:1':'SA'});
   for(const bad of [null,[],{'button:x':'SA'},{'button:1':'<b>'}])assert.ok(!validPlaces(bad));
+});
+
+test('switch assignments return per device and a latched switch is not a press',()=>{
+  const values=new Map();
+  globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  const device=(id,down)=>({id,axes:[0,0,0,0,-1],buttons:[{pressed:false},{pressed:down}]});
+  const make=pad=>{
+    const s=new AircraftSwitches({currentPad:()=>pad,settings:{axis:{roll:2,pitch:1,yaw:0,throttle:3}}},()=>true,new EventTarget());
+    s.reset({default_tx_profile:{},aircraft_physics:{ground_and_damage:{retractable:true},control_dynamics:{max_throw_deg:{flap_landing:30}}}});
+    return s;
+  };
+  const first=make(device('A',false));
+  first.read({});
+  Object.assign(first.mapping,{gear:'button:1',flap:'axis:4',rate:'axis:2'});
+  first.save();
+  const pad=device('A',true),again=make(pad);
+  assert.equal(again.read({}).gearDown,true); // already on at start
+  assert.deepEqual(again.mapping,{gear:'button:1',flap:'axis:4',gyro:'',rate:'',brake:''}); // axis 3 is a stick
+  pad.buttons[1].pressed=false;again.read({});
+  pad.buttons[1].pressed=true;
+  assert.equal(again.read({}).gearDown,false);
+  const other=make(device('B',false));other.read({});
+  assert.equal(other.mapping.gear,'');
+  const store=new Preferences();
+  store.connect(null,{length:1,key:()=>'sagot.tx.switches.v1.A',getItem:k=>values.get(k)});
+  assert.equal(Object.keys(store.snapshot().values).length,1);
+  delete globalThis.localStorage;
 });

@@ -21,6 +21,10 @@ const inputKey=/^(axis|button):\d{1,2}$/;
 export const validPlaces=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&
   Object.keys(value).length<=96&&Object.entries(value).every(([key,id])=>inputKey.test(key)&&places.has(id));
 
+const switchNames=['gear','flap','gyro','rate','brake'];
+export const validSwitches=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&
+  Object.entries(value).every(([name,key])=>switchNames.includes(name)&&typeof key==='string'&&inputKey.test(key));
+
 export function inputName(key){
   const [kind,index]=key.split(':');
   return (kind==='axis'?'축 ':'버튼 ')+(Number(index)+1);

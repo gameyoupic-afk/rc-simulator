@@ -98,7 +98,10 @@ try{
   assert.ok(await page.evaluate(()=>{const o=document.querySelector('#options');return o.scrollWidth<=o.clientWidth+1;}));
   await shot('mobile');
   await page.setViewportSize({width:1500,height:800});
-  await open(); // places survive a reload
+  await open(); // places and switch assignments survive a reload
+  await page.waitForFunction(()=>document.querySelector('[data-aircraft-switch=gear]').value==='button:1');
+  assert.equal(await page.inputValue('[data-aircraft-switch=flap]'),'axis:4');
+  assert.deepEqual(await page.evaluate(()=>[sagotAirfield.switches.mapping.gear,sagotAirfield.switches.mapping.flap]),['button:1','axis:4']);
   await page.selectOption('[data-axis=yaw]','1');
   await page.waitForFunction(()=>document.querySelector('.tx-marker').dataset.place==='LY'&&!document.querySelector('.tx-marker').hidden);
   await page.click('#close');
