@@ -127,7 +127,7 @@ export function addReedRange(root,terrain,reeds){
       mesh.position.copy(lod.position).negate();
       mesh.name='Wetland stems';shadePlant(mesh);
       mesh.computeBoundingSphere();mesh.boundingSphere.radius+=1.5;
-      lod.addLevel(mesh,[0,82,235][level],level?.13:0);
+      lod.addLevel(mesh,[0,50,180][level],level?.13:0);
     }
     root.add(lod);
   }

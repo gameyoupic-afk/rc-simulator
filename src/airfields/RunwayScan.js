@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Rob Tuytel / Poly Haven, Asphalt 02, CC0. Three metres per repeat.
 // Keep the original pavement alive until all channels are available.
-export async function loadRunwayScan(material,centerU) {
+export async function loadRunwayScan(material) {
   const loader=new THREE.TextureLoader();
   const channels=['diff','nor_gl','rough'];
   const loaded=await Promise.allSettled(channels.map(channel=>
@@ -22,12 +22,11 @@ export async function loadRunwayScan(material,centerU) {
   material.addEventListener('dispose',()=>maps.forEach(map=>map.dispose()));
   const compile=material.onBeforeCompile;
   const key=material.customProgramCacheKey();
-  material.customProgramCacheKey=()=>key+'-photo-1';
+  material.customProgramCacheKey=()=>key+'-photo-2';
   material.onBeforeCompile=shader=>{
     compile(shader);
     Object.assign(shader.uniforms,{
-      scanColor:{value:maps[0]},scanNormal:{value:maps[1]},scanRough:{value:maps[2]},
-      lineupU:{value:centerU}
+      scanColor:{value:maps[0]},scanNormal:{value:maps[1]},scanRough:{value:maps[2]}
     });
     shader.vertexShader='varying vec3 scanT;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -35,7 +34,6 @@ export async function loadRunwayScan(material,centerU) {
     `);
     shader.fragmentShader=`
       uniform sampler2D scanColor, scanNormal, scanRough;
-      uniform float lineupU;
       varying vec3 scanT;
     `+shader.fragmentShader
       .replace('#include <color_fragment>',surface+'\n#include <color_fragment>')
@@ -55,11 +53,7 @@ export async function loadRunwayScan(material,centerU) {
 }
 
 const surface=`
-  // Photo 1 ground footprint in runway metres, with soft margins.
-  float forwardM=p.x+5.56;
-  float rightM=p.y-lineupU+.23;
-  float margin=min(forwardM,min(.69*forwardM+rightM,1.09*forwardM-rightM));
-  float scanWeight=vPaving.y*smoothstep(-1.1,0.,margin);
+  float scanWeight=vPaving.y;
   // Alternate two projections to break up the scan's long seam. Rotate
   // tangent-space normals back into the same local frame before blending.
   vec2 uv=vec2(-p.y,-p.x)/3.+vec2(.54,.1);
@@ -74,10 +68,10 @@ const surface=`
   float gravel=dot(aggregate,vec3(.24,.67,.09));
   vec3 bed=mix(vec3(gravel),aggregate,.45)*vec3(1.66,1.42,1.16);
   bed+=vec3(.041,.034,.026);
-  bed*=clamp(.99+.84*toneVariation-1.28*wear,.51,1.35);
+  bed*=.86*clamp(.99+.84*toneVariation-1.28*wear,.51,1.35);
   float flake=smoothstep(.14,.53,.55*grit.g+.25*stain.b+.2*weather.g);
   vec3 roadPaint=mix(vec3(.76,.405,.085),vec3(.78,.72,.6),white);
-  bed=mix(bed,roadPaint*(.82+.27*stone+.21*toneVariation),paint*flake*.39);
+  bed=mix(bed,roadPaint*(.82+.27*stone+.21*toneVariation),paint*(.35+.65*flake)*.86);
   bed*=1.-stain.a*(.52+.33*weather.b);
   diffuseColor.rgb=mix(diffuseColor.rgb,bed,scanWeight);
 `;
