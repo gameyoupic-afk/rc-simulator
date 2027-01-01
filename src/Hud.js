@@ -177,11 +177,13 @@ export class Hud {
     const touch=!el('sticks').hidden;
     const retry=touch?'↻ 재시작':'Space 재시작';
     const landed=f.grounded&&f.time<f.landedUntil;
-    const msg=f.crashed?(reasons[f.crashReason]??'비행 종료')+'　·　'+retry+(touch?'':'　·　V 다시보기'):
+    // Grade and cause first: the pilot learns what the last approach did.
+    const report=f.damage?.level?f.damage.describe()+(f.damage.causeText?'　·　'+f.damage.causeText:''):'';
+    const msg=f.crashed||report&&!this.paused?(f.crashed&&!f.damage?.destroyed?reasons[f.crashReason]??'비행 종료':report)+'　·　'+retry+(touch?'':'　·　V 다시보기'):
       this.paused?(touch?'일시정지':'일시정지　·　P 계속'):
       landed?'착륙 완료':
       this.tx.device&&!this.tx.armed?this.tx.label:Math.hypot(f.position.x,f.position.z)>690?'훈련 구역 경계 접근':'';
-    el('message').classList.toggle('result',f.crashed||landed);
+    el('message').classList.toggle('result',f.crashed||landed||!!report&&!this.paused);
     el('message').hidden=!msg||!!this.replay?.active;
     txt('message',msg);
     el('assist').hidden=cmd.throttle>.05||!f.grounded||!!this.tx.device;
