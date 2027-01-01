@@ -431,7 +431,9 @@ function frame(ms){
   stats.wind=wind;
   if(!el('load').hidden){
     const loaded=aircraft.userData.loaded||aircraft.userData.failed;
-    if((loaded&&reliefReady)||ms-started>9000){
+    // Distant terrain may still pop in later. The aircraft may not: on a slow
+    // line keep the loading screen up instead of showing its rough stand-in.
+    if(loaded&&(reliefReady||ms-started>9000)||ms-started>45000){
       binocular.collect(views.station);
       stage(100,'준비 완료');
       loading.finish();
