@@ -1,0 +1,300 @@
+[
+ {
+  "id": "angel-f3a",
+  "name": "ANGEL F3A",
+  "rows": [
+   {
+    "key": "level",
+    "name": "최고 수평 속도",
+    "value": 24.665574996113257,
+    "current": "24.7 m/s",
+    "expected": "27 m/s ±5%",
+    "pass": false
+   },
+   {
+    "key": "stall",
+    "name": "실속 속도",
+    "value": 7.513591620275755,
+    "current": "7.5 m/s",
+    "expected": "7.44 m/s ±5%",
+    "pass": true
+   },
+   {
+    "key": "roll",
+    "name": "롤 속도",
+    "value": 215.52811543287527,
+    "current": "216 °/s (좌 218)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "loop",
+    "name": "루프",
+    "value": 2.7750000000000004,
+    "current": "2.8초, 높이 19 m, 롤 흐름 -9°",
+    "expected": "한 바퀴 완성",
+    "pass": true
+   },
+   {
+    "key": "spinLeft",
+    "name": "왼쪽 스핀",
+    "value": 18.159559301721238,
+    "current": "나선 강하, 받음각 18°, 11 → 18 m/s, 회복 0.4초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": false
+   },
+   {
+    "key": "spinRight",
+    "name": "오른쪽 스핀",
+    "value": 18.159559301721224,
+    "current": "나선 강하, 받음각 18°, 11 → 18 m/s, 회복 0.4초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": false
+   },
+   {
+    "key": "snap",
+    "name": "스냅롤",
+    "value": 197.08506257389072,
+    "current": "평균 197 °/s, 최고 290",
+    "expected": "에일러론 롤의 1.5배 이상 (추정)",
+    "pass": false
+   },
+   {
+    "key": "torque",
+    "name": "호버링 회전 반력",
+    "value": 0.13,
+    "current": "모터 토크의 13%",
+    "expected": "40~80% (추정)",
+    "pass": false
+   },
+   {
+    "key": "hover",
+    "name": "호버링 조종력",
+    "value": 371.4693217360688,
+    "current": "엘리베이터 371, 러더 124, 에일러론 0 °/s²",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "slip",
+    "name": "15° 옆미끄럼",
+    "value": 0.6382263547476232,
+    "current": "무게의 64% 지지, 롤 연동 -414, 피치 연동 -26 °/s²",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "tailslide",
+    "name": "테일슬라이드",
+    "value": 2.9458333333333333,
+    "current": "뒤로 10.4 m/s, 2.9초에 기수 낙하",
+    "expected": "뒤로 미끄러진 뒤 기수 낙하",
+    "pass": true
+   },
+   {
+    "key": "glide",
+    "name": "최대 활공비",
+    "value": 9.192907071651256,
+    "current": "9.2 (9.7 m/s)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   }
+  ]
+ },
+ {
+  "id": "fms_p51_voodoo_1100mm_4s",
+  "name": "FMS 1100mm P-51 Voodoo Reno Racer (4S)",
+  "rows": [
+   {
+    "key": "level",
+    "name": "최고 수평 속도",
+    "value": 39.99481321644776,
+    "current": "40.0 m/s",
+    "expected": "40.3 m/s ±5%",
+    "pass": true
+   },
+   {
+    "key": "stall",
+    "name": "실속 속도",
+    "value": 9.84969840659464,
+    "current": "9.8 m/s",
+    "expected": "9.67 m/s ±5%",
+    "pass": true
+   },
+   {
+    "key": "roll",
+    "name": "롤 속도",
+    "value": 272.74240616460986,
+    "current": "273 °/s (좌 278)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "loop",
+    "name": "루프",
+    "value": 2.229166666666667,
+    "current": "2.2초, 높이 19 m, 롤 흐름 -23°",
+    "expected": "한 바퀴 완성",
+    "pass": true
+   },
+   {
+    "key": "spinLeft",
+    "name": "왼쪽 스핀",
+    "value": 22.431932011451384,
+    "current": "나선 강하, 받음각 15°, 15 → 22 m/s, 회복 0.5초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": false
+   },
+   {
+    "key": "spinRight",
+    "name": "오른쪽 스핀",
+    "value": 22.420838803301955,
+    "current": "나선 강하, 받음각 15°, 15 → 22 m/s, 회복 0.5초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": false
+   },
+   {
+    "key": "snap",
+    "name": "스냅롤",
+    "value": 323.99416131350654,
+    "current": "평균 324 °/s, 최고 379",
+    "expected": "에일러론 롤의 1.5배 이상 (추정)",
+    "pass": false
+   },
+   {
+    "key": "torque",
+    "name": "호버링 회전 반력",
+    "value": 0.08328630593159055,
+    "current": "모터 토크의 8%",
+    "expected": "40~80% (추정)",
+    "pass": false
+   },
+   {
+    "key": "hover",
+    "name": "호버링 조종력",
+    "value": 1822.8442001257044,
+    "current": "엘리베이터 1823, 러더 904, 에일러론 0 °/s²",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "slip",
+    "name": "15° 옆미끄럼",
+    "value": 1.5586580082654324,
+    "current": "무게의 156% 지지, 롤 연동 -3921, 피치 연동 -71 °/s²",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "tailslide",
+    "name": "테일슬라이드",
+    "value": 5.25,
+    "current": "뒤로 14.5 m/s, 5.3초에 기수 낙하",
+    "expected": "뒤로 미끄러진 뒤 기수 낙하",
+    "pass": true
+   },
+   {
+    "key": "glide",
+    "name": "최대 활공비",
+    "value": 11.480742267630331,
+    "current": "11.5 (12.5 m/s)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   }
+  ]
+ },
+ {
+  "id": "freewing_vulcan_70mm_edf_6s",
+  "name": "Freewing Vulcan 70mm EDF (6S)",
+  "rows": [
+   {
+    "key": "level",
+    "name": "최고 수평 속도",
+    "value": 51.51131954967822,
+    "current": "51.5 m/s",
+    "expected": "51.4 m/s ±5%",
+    "pass": true
+   },
+   {
+    "key": "stall",
+    "name": "실속 속도",
+    "value": 12.428811004243201,
+    "current": "12.4 m/s",
+    "expected": "12.24 m/s ±5%",
+    "pass": true
+   },
+   {
+    "key": "roll",
+    "name": "롤 속도",
+    "value": 497.7780823844536,
+    "current": "498 °/s (좌 498)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "loop",
+    "name": "루프",
+    "value": 3.9333333333333336,
+    "current": "3.9초, 높이 41 m, 롤 흐름 0°",
+    "expected": "한 바퀴 완성",
+    "pass": true
+   },
+   {
+    "key": "spinLeft",
+    "name": "왼쪽 스핀",
+    "value": 21.738985323504895,
+    "current": "나선 강하, 받음각 22°, 16 → 22 m/s, 회복 0.6초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": false
+   },
+   {
+    "key": "spinRight",
+    "name": "오른쪽 스핀",
+    "value": 21.738985323504917,
+    "current": "나선 강하, 받음각 22°, 16 → 22 m/s, 회복 0.6초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": false
+   },
+   {
+    "key": "snap",
+    "name": "스냅롤",
+    "value": 135.53974646135532,
+    "current": "평균 136 °/s, 최고 395",
+    "expected": "에일러론 롤의 1.5배 이상 (추정)",
+    "pass": false
+   },
+   {
+    "key": "hover",
+    "name": "호버링",
+    "value": 0,
+    "current": "해당 없음",
+    "expected": "",
+    "pass": null
+   },
+   {
+    "key": "slip",
+    "name": "15° 옆미끄럼",
+    "value": 1.6249574323941904,
+    "current": "무게의 162% 지지, 롤 연동 -4133, 피치 연동 -212 °/s²",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "tailslide",
+    "name": "테일슬라이드",
+    "value": 4.008333333333333,
+    "current": "뒤로 15.3 m/s, 4.0초에 기수 낙하",
+    "expected": "뒤로 미끄러진 뒤 기수 낙하",
+    "pass": true
+   },
+   {
+    "key": "glide",
+    "name": "최대 활공비",
+    "value": 15.106790504444358,
+    "current": "15.1 (16.1 m/s)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   }
+  ]
+ }
+]
