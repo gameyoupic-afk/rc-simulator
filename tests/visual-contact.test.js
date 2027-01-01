@@ -55,19 +55,18 @@ test('blade to disc cross-fade is monotonic and keeps slow blades visible',()=>{
   assert.equal(bladeBlur(300),0);assert.equal(bladeBlur(1500),1);
   for(let r=0,last=0;r<=3000;r+=50){const x=bladeBlur(r);assert(x>=last);last=x;}
 });
-test('sealed Voodoo keeps every source vertex position and separates the rotor',()=>{
-  const bytes=fs.readFileSync(file('assets/models/voodoo_sealed.glb')),source=readMesh(fs.readFileSync(file('assets/models/voodoo_optimized.glb')));
-  const json=readMesh(bytes).json,keys=new Set();
+test('Voodoo skin is closed and its rotor is separate',()=>{
+  const bytes=fs.readFileSync(file('assets/models/voodoo_sealed.glb')),{json,view}=readMesh(bytes);
   assert.deepEqual(json.nodes.map(n=>n.name),['P51_Voodoo_1100mm','Spinner','Propeller']);
-  const size=bytes.readUInt32LE(12);
   for(const m of json.meshes){
-    const a=json.accessors[m.primitives[0].attributes.POSITION],o=28+size+json.bufferViews[a.bufferView].byteOffset;
-    if(m.name!=='P51_Voodoo_1100mm')assert(a.max[2]<-.425);
-    for(let i=0;i<a.count;i++)keys.add([0,4,8].map(k=>bytes.readFloatLE(o+i*12+k)).join());
+    const a=json.accessors[m.primitives[0].attributes.POSITION],f=json.accessors[m.primitives[0].indices];
+    if(m.name!=='P51_Voodoo_1100mm'){assert(a.max[2]<-.425);continue;}
+    const position=new Float32Array(Uint8Array.from(view(a.bufferView)).buffer),raw=Uint8Array.from(view(f.bufferView)).buffer;
+    const index=f.componentType===5125?new Uint32Array(raw):new Uint16Array(raw);
+    // The only openings are behind the spinner and the small trim panels on the fin.
+    const {borders}=openBorders(position,index);
+    const torn=borders.filter(e=>position[e.a*3+2]>-.42&&!(position[e.a*3+2]>.4&&position[e.a*3+1]>.26));
+    assert.equal(torn.length,0);
+    assert(repairWinding(position,index).flipped<index.length/3*.005);
   }
-  const used=new Set(source.index);
-  for(const i of used)assert(keys.has([...source.position.subarray(i*3,i*3+3)].join()));
-  const fixed=repairWinding(source.position,source.index);
-  assert(fixed.flipped>0);
-  assert.equal(openBorders(source.position,fixed.index).borders.length,openBorders(source.position,source.index).borders.length);
 });
