@@ -247,30 +247,30 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 .surface-monitor dt{color:#b9d3e6;font-weight:400}
 .surface-monitor dd{margin:0;color:#f1f7fc;font-weight:650;white-space:nowrap}
 
-#aircraft-picker{position:absolute;z-index:1;top:calc(4vh + 56px);right:2vw;max-height:calc(96vh - 56px - 4vh);width:clamp(168px,15vw,290px);display:flex;flex-direction:column;gap:10px;padding:12px;background:#071b32d1;border:1px solid var(--line);border-radius:10px}
-#aircraft-picker.many{width:clamp(230px,20vw,400px)}
-.hangar-head{display:flex;justify-content:space-between;align-items:baseline}
+#aircraft-picker{position:absolute;z-index:1;top:calc(4vh + 56px);right:2vw;max-height:calc(96vh - 56px - 4vh);width:clamp(118px,9vw,174px);display:flex;flex-direction:column;gap:6px;padding:7px;background:#071b32d1;border:1px solid var(--line);border-radius:10px}
+#aircraft-picker.many{width:clamp(190px,12vw,240px)}
+.hangar-head{font-size:13px;display:flex;justify-content:space-between;align-items:baseline}
 .hangar-head span{color:var(--muted);font-size:.84em}
-.hangar-search{flex:none;width:100%;height:36px;padding:0 .8em;border:1px solid var(--line);border-radius:5px;background:#0d2b4b7d;user-select:text}
+.hangar-search{flex:none;width:100%;height:30px;font-size:12px;padding:0 .8em;border:1px solid var(--line);border-radius:5px;background:#0d2b4b7d;user-select:text}
 .hangar-chips{flex:none;display:flex;flex-wrap:wrap;gap:5px}
-#briefing .hangar-chips button{min-height:28px;height:28px;padding:0 .7em;border:1px solid var(--line);font-size:.8em}
-.hangar-list{display:grid;grid-auto-rows:max-content;gap:8px;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#9bc7f073 transparent}
+#briefing .hangar-chips button{min-height:25px;height:25px;padding:0 .6em;border:1px solid var(--line);font-size:11px}
+.hangar-list{display:grid;grid-auto-rows:max-content;gap:6px;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#9bc7f073 transparent}
 .many .hangar-list{grid-template-columns:1fr 1fr}
-#briefing button.hangar-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;align-content:start;text-align:left;padding:0 0 8px;height:auto;min-height:0;border:1px solid var(--line);background:#0d2b4b7d;border-radius:7px;overflow:hidden}
+#briefing button.hangar-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;align-content:start;text-align:left;padding:0 0 5px;height:auto;min-height:0;border:1px solid var(--line);background:#0d2b4b7d;border-radius:7px;overflow:hidden}
 #briefing .hangar-card[aria-pressed=true]{border-color:var(--sky);box-shadow:inset 0 0 0 1px var(--sky);background:#58b9ff38}
 #briefing .hangar-card:focus-visible{outline-offset:-2px}
 .hangar-card:disabled{opacity:.5;cursor:default}
 .hangar-picture{grid-column:1/-1;aspect-ratio:16/9;background:radial-gradient(ellipse at 50% 72%,#4f86b155,transparent 68%);overflow:hidden}
 .hangar-picture img{display:block;width:100%;height:100%;object-fit:contain;padding:3%;transition:transform .2s}
 .hangar-card:not(:disabled):hover img{transform:scale(1.05)}
-.hangar-card strong{grid-column:1/-1;padding:5px 9px 0;font-size:.94em;overflow-wrap:anywhere}
-.hangar-card small{padding:0 9px;color:var(--muted);font-weight:500;font-size:.76em}
-.many .hangar-card small{grid-column:1/-1}
+.hangar-card strong{grid-column:1/-1;padding:3px 6px 0;font-size:12.5px;line-height:1.25;overflow-wrap:anywhere}
+.hangar-card small{grid-column:1/-1;padding:0 6px;color:var(--muted);font-weight:500;font-size:11px}
+.hangar-card small:nth-of-type(1){display:none}
 .hangar-empty{grid-column:1/-1;margin:8px 2px;color:var(--muted);font-size:.9em}
 @media(max-height:650px) and (orientation:landscape){
- #aircraft-picker{top:calc(2.5vh + 46px);max-height:calc(95vh - 46px);width:clamp(130px,15vw,200px);padding:7px;gap:6px}
- #aircraft-picker.many{width:clamp(190px,24vw,260px)}
- .hangar-card small:last-child{display:none}
+ #aircraft-picker{top:calc(2.5vh + 46px);max-height:calc(95vh - 46px);width:96px;padding:5px;gap:4px}
+ #aircraft-picker.many{width:170px}
+ .hangar-card small{display:none}
 }
 @media(orientation:portrait){
  #aircraft-picker,#aircraft-picker.many{top:31%;left:5vw;right:5vw;width:auto;max-height:none;padding:6px;gap:5px}
