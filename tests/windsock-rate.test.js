@@ -20,16 +20,17 @@ function replay(hz){
     while(steps<count){
       cycle.advance(FLIGHT_STEP);
       cycle.apply(wind,315,4,'random');
+      mast.userData.advance(cycle.time,wind,FLIGHT_STEP);
       steps++;
     }
-    mast.userData.update(cycle.time,wind,1/hz);
+    mast.userData.update(cycle.time,wind,0);
     if(frame%(hz/30)===0)result.push([mast.rotation.y,cloth.getX(0),cloth.getY(0),cloth.getZ(0)]);
   }
   return result;
 }
 
 test('wind swivel and cloth tip match across 30, 60 and 120 Hz',
-  {todo:'Deferred during map review. Measured 7.08 degrees at 30 Hz versus 120 Hz.'},()=>{
+  ()=>{
   const reference=replay(120);
   for(const hz of [30,60]){
     const samples=replay(hz);

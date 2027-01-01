@@ -54,7 +54,7 @@ export class AirfieldSurfaceQuery {
     });
   }
 
-  sample(x,z,startHeight=250,maxDepth=600) {
+  sample(x,z,startHeight=250,maxDepth=600,groundOnly=false) {
     const {raycaster,hits}=this;
     raycaster.ray.origin.set(x,startHeight,z);
     raycaster.far=maxDepth;
@@ -67,6 +67,7 @@ export class AirfieldSurfaceQuery {
     const entries=this.cells.get(key(cell(x),cell(z)));
     for(const entry of this.large.length ? this.large.concat(entries ?? []) : entries ?? []) {
       const {box,object,proxy}=entry;
+      if(groundOnly&&(proxy||object.userData.airfieldSurface==='obstacle'))continue;
       if(box.max.y<height || box.min.y>startHeight || x<box.min.x || x>box.max.x ||
          z<box.min.z || z>box.max.z) continue;
       if(proxy) {
@@ -96,6 +97,42 @@ export class AirfieldSurfaceQuery {
                     : new THREE.Vector3(0,1,0),
       object:nearest
     };
+  }
+
+  sampleGround(x,z){return this.sample(x,z,250,600,true);}
+  sampleWindTerrain(x,z){
+    return this.terrain?.userData.sampleTerrain(x,z)??this.sampleGround(x,z);
+  }
+  // Swept point against indexed, expanded solid envelopes. Terrain/decks use
+  // suspension/airframe contact instead. This detects side strikes at 240 Hz.
+  sweepObstacle(start,end,radius=.02){
+    const found=new Set(this.large),delta=end.clone().sub(start);
+    for(let i=cell(Math.min(start.x,end.x)-radius);i<=cell(Math.max(start.x,end.x)+radius);i++)
+      for(let j=cell(Math.min(start.z,end.z)-radius);j<=cell(Math.max(start.z,end.z)+radius);j++)
+        for(const e of this.cells.get(key(i,j))??[])found.add(e);
+    let best=null;
+    for(const {box,object,proxy} of found){
+      if(!proxy&&object.userData.airfieldSurface!=='obstacle')continue;
+      let enter=0,exit=1,axis=null,sign=0;
+      for(const k of ['x','y','z']){
+        const a=box.min[k]-radius,b=box.max[k]+radius,o=start[k],d=delta[k];
+        if(Math.abs(d)<1e-12){if(o<a||o>b){enter=2;break;}continue;}
+        const lo=Math.min((a-o)/d,(b-o)/d),hi=Math.max((a-o)/d,(b-o)/d);
+        if(lo>enter){enter=lo;axis=k;sign=d>0?-1:1;}
+        exit=Math.min(exit,hi);
+      }
+      if(enter>exit||enter>1||exit<0||best&&enter>=best.t)continue;
+      if(!axis){
+        let distance=Infinity;
+        for(const k of ['x','y','z'])for(const [face,s] of [[box.min[k]-radius,-1],[box.max[k]+radius,1]]){
+          const d=Math.abs(start[k]-face);if(d<distance){distance=d;axis=k;sign=s;}
+        }
+      }
+      const normal=new THREE.Vector3();normal[axis]=sign;
+      if(delta.dot(normal)>=0)continue;
+      best={t:enter,normal,point:start.clone().addScaledVector(delta,enter),object};
+    }
+    return best;
   }
 
   isWater(x,z,startHeight=250) {

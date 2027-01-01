@@ -16,8 +16,8 @@ export class AircraftSwitches {
     this.highRate=false;this.debug=false;this.previous={};
   }
   toggle(key){
-    if(key==='gear')this.gearDown=!this.gearDown;
-    if(key==='flap')this.flap=(this.flap+1)%3;
+    if(key==='gear'&&this.config?.aircraft_physics.ground_and_damage.retractable)this.gearDown=!this.gearDown;
+    if(key==='flap'&&this.config?.aircraft_physics.control_dynamics.max_throw_deg.flap_landing>0)this.flap=(this.flap+1)%3;
     if(key==='gyro')this.gyro=(this.gyro+1)%3;
     if(key==='rate')this.highRate=!this.highRate;
     if(key==='debug')this.debug=!this.debug;
@@ -39,6 +39,8 @@ export class AircraftSwitches {
         if(key==='flap'||key==='gyro')this[key]=value<-.45?0:value>.45?2:1;
       }
     }
+    if(!this.config.aircraft_physics.ground_and_damage.retractable)this.gearDown=true;
+    if(!this.config.aircraft_physics.control_dynamics.max_throw_deg.flap_landing)this.flap=0;
     return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate};
   }
   mount(root){

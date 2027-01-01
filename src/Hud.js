@@ -143,11 +143,12 @@ export class Hud {
     const p=f.power,gear=f.gearExtension,flaps=f.controlAngles?.flap??0;
     const gyro=['OFF','SPORT','SAFE'][f.controls.mode],mode=f.controls.high?'HIGH':'LOW';
     el('telemetry-data').textContent='AoA '+(f.alpha*180/Math.PI).toFixed(1)+'° · '+f.gForce.toFixed(1)+' G · '+
-      p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'%';
-    const labels={gear:'GEAR '+(gear>.999?'DOWN':gear<.001?'UP':Math.round(gear*100)+'%'),
-      flap:'FLAP '+(flaps*180/Math.PI).toFixed(1)+'°',gyro:'GYRO '+gyro,rate:'RATE '+mode,debug:'공력 F1'};
+      p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'% · AGL '+Math.max(0,f.agl).toFixed(1)+' m';
+    const labels={gear:'GEAR '+(!f.gear.retractable?'FIXED':gear>.999?'DOWN':gear<.001?'UP':Math.round(gear*100)+'%'),
+      flap:'FLAP '+(!f.p.control_dynamics.max_throw_deg.flap_landing?'N/A':(flaps*180/Math.PI).toFixed(1)+'°'),gyro:'GYRO '+gyro,rate:'RATE '+mode,debug:'공력 F1'};
     for(const b of el('aircraft-switch-toolbar').querySelectorAll('button')){
       const key=b.dataset.aircraftAction;
+      b.disabled=key==='gear'&&!f.gear.retractable||key==='flap'&&!f.p.control_dynamics.max_throw_deg.flap_landing;
       b.textContent=labels[key];b.setAttribute('aria-pressed',String({gear:switches.gearDown,flap:!!switches.flap,
         gyro:!!switches.gyro,rate:switches.highRate,debug:switches.debug}[key]));
     }

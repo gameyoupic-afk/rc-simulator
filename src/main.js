@@ -5,9 +5,10 @@ import { world } from './airfields/SagotRiLayout.js';
 import { createSagotRiEnvironment, updateSagotVegetationWind, SAGOT_MAP_CALIBRATION } from './airfields/SagotRiEnvironment.js';
 import { SAGOT_ZONE_DATA } from './airfields/SagotRiZoneData.js';
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
+import {scaleMarkers} from './airfields/ScaleMarkers.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 import { Landscape, addRelief } from './environment/Landscape.js';
-import { FLIGHT_STEP } from './core/FlightDynamics.js';
+import { FLIGHT_STEP } from './core/PhysicsClock.js';
 import { Breakup } from './aircraft/Breakup.js';
 import { AircraftShadow } from './aircraft/AircraftShadow.js';
 import {loadAircraftCatalog,instantiateAircraft} from './aircraft/Registry.js';
@@ -20,6 +21,7 @@ import { PropAudio } from './PropAudio.js';
 
 import {Showroom} from './Showroom.js';
 import {WindControl} from './environment/WindControl.js';
+import {WindField} from './environment/WindField.js';
 import {cloud} from './cloud/config.js?pilot-id-v1';
 
 const el=id=>document.getElementById(id);
@@ -82,6 +84,17 @@ if(survey){
 }
 const sock=runwayGroup.userData.windsock;
 const surfaceQuery=new AirfieldSurfaceQuery(scene);
+scaleMarkers(scene,surfaceQuery);
+const mastWindField=new WindField(surfaceQuery),mastPoint=new THREE.Vector3(),mastFlow=new THREE.Vector3();
+sock.getWorldPosition(mastPoint);mastPoint.y+=4.82;
+const mastWind={speedMps:0,directionDeg:0,gustMps:0};
+function updateMastWind(wind,time,dt){
+  mastWindField.update(wind,time,mastPoint);
+  mastWindField.at(mastPoint,mastFlow);
+  mastWind.speedMps=Math.hypot(mastFlow.x,mastFlow.z);
+  mastWind.directionDeg=(Math.atan2(-mastFlow.x,mastFlow.z)*180/Math.PI+360)%360;
+  sock.userData.advance(time,mastWind,dt);
+}
 const landscape=new Landscape(scene,root,renderer,sun);
 let reliefReady=false;
 stage(60,'원거리 지형과 기체 불러오는 중');
@@ -89,13 +102,14 @@ addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius 
 
 const breakup=new Breakup(scene,surfaceQuery);
 const catalog=await loadAircraftCatalog();
+if(!catalog.some(e=>e.ready))throw Error('No valid aircraft configuration');
 const picker=el('aircraft-select');
 for(const entry of catalog){
   const option=new Option(entry.display_name+(entry.ready?'':' (파일 누락)'),entry.aircraft_id);
   option.disabled=!entry.ready;picker.add(option);
 }
 const requested=new URLSearchParams(location.search).get('aircraft');
-let entry=catalog.find(e=>e.aircraft_id===requested&&e.ready)??catalog[0];
+let entry=catalog.find(e=>e.aircraft_id===requested&&e.ready)??catalog.find(e=>e.ready);
 picker.value=entry.aircraft_id;
 let {aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery);
 scene.add(aircraft);
@@ -104,7 +118,7 @@ const binocular=new BinocularView(renderer,scene,el('binocular'));
 const aircraftShadow=new AircraftShadow(root,runwayGroup);
 const tx=new Transmitter(el('tx'));
 const views=new Views(camera,renderer.domElement,flight);
-if(survey)views.station.y-=.13;
+views.station.y=(surfaceQuery.sample(views.station.x,views.station.z).height??0)+1.65;
 const [rx,rz]=world(1,0);
 const audio=new PropAudio(views.station,{x:rx,z:rz},audioType);
 audio.setAircraft(audioType,flight);
@@ -116,11 +130,11 @@ tx.aircraftProfile=!!flight.config;
 el('aircraft-switch-map').hidden=!flight.config;
 function aircraftLabels(){
   el('aircraft-title').textContent=entry.display_name;
-  el('hud-aircraft').textContent=entry.legacy?'ANGEL F3A':entry.propulsion_type==='EDF'?'VULCAN 70mm':'P-51 VOODOO';
+  el('hud-aircraft').textContent=entry.visual_rig==='angel'?'ANGEL F3A':entry.propulsion_type==='EDF'?'VULCAN 70mm':'P-51 VOODOO';
   el('poster-aircraft').textContent=entry.display_name;
-  el('aircraft-category').textContent=entry.legacy?'SKYWING　 /　 48″':entry.category.replaceAll('_',' ')+'　 /　 '+entry.config.sku;
+  el('aircraft-category').textContent=entry.visual_rig==='angel'?'SKYWING　 /　 48″':entry.category.replaceAll('_',' ')+'　 /　 '+entry.config.sku;
   const p=entry.config?.aircraft_physics;
-  el('aircraft-details').textContent=entry.legacy?entry.details:
+  el('aircraft-details').textContent=
     '날개폭 '+Math.round(p.geometry.wingspan_m*1000)+' mm · '+p.mass_and_inertia.auw_mass_kg+' kg · '+p.propulsion.battery_cells_s+'S';
 }
 aircraftLabels();
@@ -208,7 +222,7 @@ const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const clock=new Date();
 function routesRefresh(){switches.refresh(el('aircraft-switch-map'));}
 function frame(ms){
-  const ready=entry.legacy||aircraft.userData.loaded;
+  const ready=entry.visual_rig==="angel"||aircraft.userData.loaded;
   el('launch').disabled=!ready;
   el('aircraft-load-status').textContent=aircraft.userData.failed&&!entry.legacy?'모델 로딩 실패 · 다른 기체를 선택해 주세요.':ready?'':'기체 모델 로딩 중…';
   el('edf-telemetry').hidden=deck.home||!flight.config;
@@ -260,11 +274,7 @@ function frame(ms){
   hud.radio.update(cmd);
   aircraft.position.copy(flight.position);
   aircraft.quaternion.copy(flight.quaternion);
-  // Model has a high tailwheel in its scan pose. Settle it about the measured
-  // main-wheel line for the ground display. No change to the flight attitude.
-  const sag=entry.legacy ? .086*(1-THREE.MathUtils.smoothstep(flight.agl,.17,.6)) : 0;
-  aircraft.rotateX(sag);
-  aircraft.position.y-=sag*.15;
+  // Render the actual solved rigid-body pose (no additional visual pitch/sag).
   aircraft.visible=deck.home||views.mode!==3;
   aircraft.userData.gearExtension=flight.gearExtension;
   aircraft.userData.update?.(active?dt:0,flight.rpm,flight.servos,flight);
@@ -274,8 +284,11 @@ function frame(ms){
     aircraft.visible=false;
   }
   if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
+  audio.listen(camera,deck.home?1:views.mode,dt);
+  for(const event of flight.drainFeedback())if(event.type!=='damage'){audio.contact(event);effects.contact(event);}
   effects.update(flight,hud.stopped?0:dt,switches.debug,camera,!deck.home);
-  sock.userData.update(windControl.cycle.time,wind,hud.stopped?0:dt);
+  if(deck.home)updateMastWind(wind,windControl.cycle.time,0);
+  sock.userData.update(windControl.cycle.time,mastWind,0);
   updateSagotVegetationWind(windControl.cycle.time,wind);
   if(!deck.home)hud.showWind(wind);
   const lens=deck.home?showroom.frame(flight.position):camera;
@@ -328,6 +341,7 @@ function physicsTick(){
   cmd=switches.read(tx.read(delta));
   while(accumulator+1e-10>=FLIGHT_STEP&&steps<60){
     windControl.apply(physicsWind,FLIGHT_STEP);
+    updateMastWind(physicsWind,windControl.cycle.time,FLIGHT_STEP);
     flight.step(FLIGHT_STEP,cmd,physicsWind);
     deck.log.update(flight,FLIGHT_STEP);
     if(!flight.crashed&&Math.hypot(flight.position.x,flight.position.z)>flyRadius)flight.crash('boundary');

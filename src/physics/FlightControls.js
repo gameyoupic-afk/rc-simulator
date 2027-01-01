@@ -50,7 +50,7 @@ export class FlightControls {
     for(const key of Object.keys(demand)){
       const {area,chord}=this.geo[key];
       const limit=servoLimit(typeof q==='number'?q:q[key],area,chord,this.c.hinge_moment_coeff,this.c.servo_torque_nm,max[key]);
-      this.blowback[key]=limit/max[key];
+      this.blowback[key]=max[key]>0?limit/max[key]:1;
       const wanted=clamp(demand[key],-limit,limit),speed=this.c.servo_speed_deg_per_sec*rad*dt;
       this.actual[key]+=clamp(wanted-this.actual[key],-speed,speed);
     }

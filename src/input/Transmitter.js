@@ -103,6 +103,7 @@ export class Transmitter {
     this.previewThrottle = 0;
     this.armed = false;
     this.stickInput = noCommand();
+    this.keyStick = noCommand();
     this.label = this.device ? 'USB · 스로틀 최저로' : '키보드';
   }
 
@@ -149,6 +150,7 @@ export class Transmitter {
       this.taps.clear();
       this.armed = false;
       this.throttle = 0;
+      this.keyStick = noCommand();
       return noCommand();
     }
     if (this.touch) {
@@ -184,6 +186,12 @@ export class Transmitter {
     this.label = '키보드';
     const output = this.keyboard(dt, this.throttle, down);
     this.throttle = output.throttle;
+    if(this.aircraftProfile)for(const axis of ['roll','pitch','yaw']){
+      const tau=output[axis]===0?.10:.055;
+      const step=dt>0?dt:1/240;
+      this.keyStick[axis]+=(output[axis]-this.keyStick[axis])*(1-Math.exp(-step/tau));
+      output[axis]=this.keyStick[axis];
+    }
     this.taps.clear();
     return output;
   }

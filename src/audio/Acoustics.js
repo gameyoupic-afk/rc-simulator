@@ -1,5 +1,5 @@
 // Acoustic tuning is provisional. World units are metres and seconds.
-// Every view listens at the pilot, facing across the runway toward the windsock.
+// LOS listens at the fixed pilot; other flight views use their moving camera.
 const c = 343;
 const clamp = (x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export const profiles = {
@@ -11,11 +11,11 @@ export const profiles = {
     wash:.82, center:2450, bandwidth:.54, mix:1 }
 };
 
-export function sourceAtPilot(flight,station,right,profile){
+export function sourceAtPilot(flight,station,right,profile,listenerVelocity={x:0,y:0,z:0}){
   const {position:p,velocity:v}=flight;
   const x=p.x-station.x,y=p.y-station.y,z=p.z-station.z;
   const distance=Math.hypot(x,y,z),r=Math.max(.1,distance);
-  const radial=clamp((x*v.x+y*v.y+z*v.z)/r,-120,120);
+  const radial=clamp((x*(v.x-listenerVelocity.x)+y*(v.y-listenerVelocity.y)+z*(v.z-listenerVelocity.z))/r,-120,120);
   const rpm=flight.crashed?0:flight.rpm;
   const speed=clamp(rpm/profile.rated,0,1.15);
   const load=clamp(flight.power.throttle,0,1);
@@ -27,6 +27,8 @@ export function sourceAtPilot(flight,station,right,profile){
     gain:attenuation*speed*(.36+.64*load),
     cutoff:540+(4200+9700*speed)/(1+distance*.027),
     pan:.84*(x*right.x+z*right.z)/r,
+    whoosh:flight.crashed?0:attenuation*.22*clamp(((flight.airspeed??0)-13)/38,0,1)**1.7*(.65+.35*clamp(Math.abs(flight.gForce??1)/4,0,1)),
+    whooshHz:850*c/(c+radial),
     wash:profile.wash*(.28+.72*load),
     center:profile.center*(.35+.65*speed)*c/(c+radial)
   };
@@ -48,6 +50,6 @@ export class SoundPath {
     const t=(time-a.arrival)/(b.arrival-a.arrival);
     const mix=k=>a[k]+t*(b[k]-a[k]);
     return {hz:mix('hz'),gain:mix('gain'),cutoff:mix('cutoff'),pan:mix('pan'),
-      wash:mix('wash'),center:mix('center')};
+      wash:mix('wash'),center:mix('center'),whoosh:mix('whoosh'),whooshHz:mix('whooshHz')};
   }
 }

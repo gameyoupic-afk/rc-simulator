@@ -74,6 +74,11 @@ const finish=`
     float drift = 0.09*sin(p.y*0.089) + 0.016*sin(p.y*0.61);
     float track = abs(abs(mod(side+drift,3.5)-1.75)-0.78);
     wear = (1.0-smoothstep(0.04,0.39,track)) * (0.08 + 0.17*weather.b);
+    // Provisional short rubber scuffs in touchdown zones, not surveyed paint.
+    float touchdown=exp(-pow((abs(p.y)-halfLength*.57)/19.,2.));
+    float scuff=(1.-smoothstep(.018,.08,abs(mod(side+drift+.16,.71)-.355)))*
+      smoothstep(.28,.82,stain.b)*touchdown;
+    wear=max(wear,.3*scuff);
     diffuseColor.rgb *= 1.0-wear;
     diffuseColor.rgb += vec3(0.036,0.027,0.016) * smoothstep(halfWidth-0.48,halfWidth,side) * (0.4+grit.b);
 

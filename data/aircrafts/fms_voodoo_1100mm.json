@@ -6,6 +6,13 @@
     "file": "voodoo_optimized.glb",
     "root_node": "P51_Voodoo_1100mm",
     "merged_mesh": true,
+    "visual_propeller": {
+      "hub_xyz": [0, 0.214, -0.449],
+      "axial_range_m": [-0.463, -0.435],
+      "root_radius_m": 0.037,
+      "visual_radius_m": 0.1595,
+      "source_status": "Geometry-derived blade envelope for the supplied merged GLB; not a physical propeller diameter change."
+    },
     "forward_rotation_y_rad": 0.0,
     "glb_bounds_m": {
       "width_x": 1.1,
@@ -151,6 +158,13 @@
       "nose_or_tail_steering_max_deg": 20.0,
       "strut_spring_k": 420.0,
       "strut_damper_c": 28.0,
+      "strut_damper_bump_c": 18.200,
+      "strut_damper_rebound_c": 8.400,
+      "tire_restitution": 0.38,
+      "bottom_out_stiffness_multiplier": 8.0,
+      "bottom_out_restitution": 0.45,
+      "bounce_sink_rate_threshold_m_s": 1.1,
+      "surface_restitution_multiplier": { "asphalt": 1.0, "grass": 0.45 },
       "strut_travel_m": 0.025,
       "rolling_friction_asphalt": 0.025,
       "rolling_friction_grass": 0.11,

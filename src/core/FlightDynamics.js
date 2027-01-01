@@ -3,7 +3,8 @@ import { aircraftRegistry, defaultAircraftId } from '../config/aircraft.js';
 import { angelTuning } from '../config/angelTuning.js';
 import { ElectricPowertrain } from '../physics/ElectricPowertrain.js';
 
-export const FLIGHT_STEP = 1 / 240;
+import { FLIGHT_STEP } from "./PhysicsClock.js";
+export { FLIGHT_STEP };
 const G = 9.80665;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const UP = new Vector3(0, 1, 0);

@@ -1,10 +1,11 @@
 import { Quaternion, Vector3 } from 'three';
-import { FLIGHT_STEP } from './FlightDynamics.js';
+import { FLIGHT_STEP } from './PhysicsClock.js';
 import { ConfiguredPowertrain } from '../physics/ConfiguredPowertrain.js';
 import { FlightControls } from '../physics/FlightControls.js';
+import {normalizeGround,wheelState,solveWheel,inverseEffectiveMass,steeringVectors,rollingCoefficient} from '../physics/GroundContact.js';
+import {WindField} from '../environment/WindField.js';
 
-const G=9.80665,RHO=1.225,RAD=Math.PI/180,UP=new Vector3(0,1,0);
-const paved=new Set(['runway','bridge','road','concrete']);
+const G=9.81,RHO=1.225,RAD=Math.PI/180,UP=new Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const v=a=>new Vector3(...a);
@@ -40,7 +41,8 @@ export class ConfiguredFlight {
     this.force=new Vector3();this.torque=new Vector3();this.air=new Vector3();this.localVelocity=new Vector3();
     this.inverse=new Quaternion();this.axis=new Vector3();this.rotationStep=new Quaternion();
     this.normal=new Vector3();this.tmp=new Vector3();this.load=new Vector3();this.moment=new Vector3();this.wind=new Vector3();
-    this.gear=p.ground_and_damage;
+    this.gear=normalizeGround(p.ground_and_damage);
+    this.windField=new WindField(surfaceQuery);this.airPoint=new Vector3();this.pointWind=new Vector3();
     this.wheels=Object.entries(o.gear_contact_xyz).map(([name,xyz])=>({name,arm:v(xyz).sub(this.cg),
       steers:this.gear.configuration==='tricycle'?name==='nose_wheel':name==='tail_wheel',compression:0,impulse:0}));
     this.steeringWheel=this.wheels.find(w=>w.steers);
@@ -50,8 +52,9 @@ export class ConfiguredFlight {
     this.tailAC=v(o.hstab_ac_xyz).sub(this.cg);
     this.finAC=v(o.vstab_ac_xyz).sub(this.cg);
     this.thrustArm=v(o.thrust_origin_xyz).sub(this.cg);
+    this.fuselageAC=v(o.fuselage_ac_xyz??o.cg_offset_xyz).sub(this.cg);
     this.thrustDirection=new Vector3(Math.tan(o.thrust_angle_deg.right*RAD),-Math.tan(o.thrust_angle_deg.down*RAD),-1).normalize();
-    const n=p.aerodynamics_advanced.wing_strip_count_per_side,mw=g.main_wing;
+    const n=Math.max(6,p.aerodynamics_advanced.wing_strip_count_per_side),mw=g.main_wing;
     this.strips=[];
     const semi=g.wingspan_m/2,dx=semi/n,dihedral=mw.dihedral_deg*RAD;
     const rawArea=semi*(mw.root_chord_m+mw.tip_chord_m);
@@ -82,6 +85,7 @@ export class ConfiguredFlight {
       {part:'body',arm:v([0,this.cg.y*.35,0]).sub(this.cg)},
       {part:'canopy',arm:v([0,config.model_asset.glb_bounds_m.height_y,0]).sub(this.cg)}
     ];
+    if(o.airframe_contact_xyz)this.airframePoints=Object.entries(o.airframe_contact_xyz).map(([part,xyz])=>({part,arm:v(xyz).sub(this.cg)}));
     if(this.gear.prop_strike_clearance_m>0)this.airframePoints.push({part:'prop',
       arm:this.thrustArm.clone().add(v([0,-(this.motor.diameter/2+this.gear.prop_strike_clearance_m),0]))});
     this.tuning={inertia:this.inertia,mass:this.massKg};this.reset();
@@ -105,9 +109,9 @@ export class ConfiguredFlight {
     this.controls.reset();this.controlAngles=this.controls.actual;this.motor.reset();this.servos={roll:0,pitch:0,yaw:0,throttle:0,flap:0};
     this.power=this.motor.update(0);this.battery=1;this.rpm=this.airspeed=this.alpha=this.time=0;this.thrustN=0;this.gForce=1;
     this.gearExtension=1;this.gearCommand=true;this.grounded=true;this.crashed=false;this.crashReason='';this.impact=null;
-    this.wasFlying=false;this.touchdownTime=this.landedUntil=0;this.surface=null;this.events=[];this.damage={gear:false,wing:false};
+    this.wasFlying=false;this.touchdownTime=this.landedUntil=0;this.surface=null;this.events=[];this.feedback=[];this.damage={gear:false,wing:false};
     for(const s of this.strips){s.stalled=false;s.aoa=s.cl=0;s.lift.set(0,0,0);}
-    for(const w of this.wheels){w.compression=w.impulse=0;w.sought=null;}
+    for(const w of this.wheels){wheelState(w);w.sought=null;}
     this.sought=null;
     for(const point of this.airframePoints)point.sought=null;
     return this;
@@ -117,28 +121,41 @@ export class ConfiguredFlight {
     if(cached&&(x-cached.x)**2+(z-cached.z)**2<.065**2)return {...cached.surface,
       height:cached.surface.height===null?null:cached.surface.height-
       ((x-cached.x)*(cached.surface.normal?.x??0)+(z-cached.z)*(cached.surface.normal?.z??0))/Math.max(.3,cached.surface.normal?.y??1)};
-    const surface=this.surfaceQuery?.sample(x,z)??{hit:true,height:0,surface:'runway',normal:UP};
+    const surface=(this.surfaceQuery?.sampleGround?.(x,z)??this.surfaceQuery?.sample(x,z))??{hit:true,height:0,surface:'runway',normal:UP};
     cache.sought={x,z,surface};return surface;
   }
   addForce(force,arm){
     this.force.add(force);if(arm)this.torque.add(this.moment.crossVectors(arm,force));
   }
-  flow(arm,target){return target.crossVectors(this.angularVelocity,arm).add(this.air);}
+  flow(arm,target){
+    this.airPoint.copy(arm).applyQuaternion(this.quaternion).add(this.position);
+    this.windField.at(this.airPoint,this.pointWind).applyQuaternion(this.inverse);
+    return target.crossVectors(this.angularVelocity,arm).add(this.localVelocity).sub(this.pointWind);
+  }
+  applyImpulse(normal,arm,magnitude){
+    const impulse=this.moment.copy(normal).multiplyScalar(magnitude);
+    this.stepImpulseY=(this.stepImpulseY??0)+impulse.y;
+    this.localVelocity.addScaledVector(impulse,1/this.massKg);
+    this.velocity.addScaledVector(this.load.copy(impulse).applyQuaternion(this.quaternion),1/this.massKg);
+    impulse.crossVectors(arm,normal).multiplyScalar(magnitude);
+    this.angularVelocity.x+=impulse.x/this.inertia.x;
+    this.angularVelocity.y+=impulse.y/this.inertia.y;
+    this.angularVelocity.z+=impulse.z/this.inertia.z;
+  }
+  emit(event){this.events.push(event);if(this.events.length>256)this.events.shift();this.feedback.push(event);if(this.feedback.length>64)this.feedback.shift();}
+  drainFeedback(){return this.feedback.splice(0);}
   step(dt,cmd={},wind={}){
     if(this.crashed||!(dt>0))return this;
-    if(dt>FLIGHT_STEP+1e-10){
-      const n=Math.ceil(Math.min(dt,.25)/FLIGHT_STEP);
-      for(let i=0;i<n;i++)this.step(Math.min(dt,.25)/n,cmd,wind);
-      return this;
-    }
+    if(Math.abs(dt-FLIGHT_STEP)>1e-10)throw RangeError('ConfiguredFlight requires a 240 Hz fixed step');
+    dt=FLIGHT_STEP;this.stepImpulseY=0;
     this.time+=dt;
     this.surface=this.sample(this.position.x,this.position.z,this);
     this.agl=this.position.y-(this.surface.height??0);
     this.inverse.copy(this.quaternion).conjugate();
     this.localVelocity.copy(this.velocity).applyQuaternion(this.inverse);
-    const bearing=(wind.directionDeg??0)*RAD,speed=Math.max(0,(wind.speedMps??0)+(wind.gustMps??0));
-    this.air.set(Math.sin(bearing)*speed,-.18*(wind.gustMps??0)*Math.sin(this.time*4),-Math.cos(bearing)*speed)
-      .add(this.velocity).applyQuaternion(this.inverse);
+    this.windField.update(wind,this.time,this.position,this.surface);
+    this.windField.at(this.position,this.wind).applyQuaternion(this.inverse);
+    this.air.copy(this.localVelocity).sub(this.wind);
     this.airspeed=this.air.length();this.alpha=Math.atan2(-this.air.y,-this.air.z);
     if(this.airspeed<.05)this.alpha=0;
     const q=.5*RHO*this.airspeed**2;
@@ -148,23 +165,24 @@ export class ConfiguredFlight {
     this.controlAngles=this.controls.update(cmd,{roll:q+washQ*.12,pitch:q+washQ,yaw:q+washQ,flap:q},this.quaternion,this.angularVelocity,dt);
     const angles=this.controlAngles,throws=this.p.control_dynamics.max_throw_deg;
     this.servos={roll:angles.roll/(throws.aileron*RAD),pitch:angles.pitch/(throws.elevator*RAD),
-      yaw:angles.yaw/(throws.rudder*RAD),flap:angles.flap/(throws.flap_landing*RAD),throttle:this.power.throttle};
+      yaw:angles.yaw/(throws.rudder*RAD),flap:throws.flap_landing?angles.flap/(throws.flap_landing*RAD):0,throttle:this.power.throttle};
     this.gearCommand=this.gear.retractable?(cmd.gearDown??this.gearCommand):true;
     this.gearExtension=clamp(this.gearExtension+(this.gearCommand?1:-1)*dt/this.gear.retract_time_s,0,1);
     this.force.set(0,0,0);this.torque.set(0,0,0);
     this.aerodynamics(q,washQ);
     this.grounded=false;
-    if(this.agl<2.0)this.contact(dt);
+    if(this.agl<2.0)this.contact(dt);else for(const w of this.wheels)wheelState(w);
+    if(!this.crashed)this.obstacleContact(dt);
     if(this.crashed)return this;
     if(this.agl>this.gearHeight+.25){this.wasFlying=true;this.landedUntil=0;}
     this.touchdownTime=this.grounded?this.touchdownTime+dt:0;
     if(this.wasFlying&&this.touchdownTime>=.2){this.landedUntil=this.time+1.6;this.wasFlying=false;}
-    this.gForce=this.force.y/(this.massKg*G);
+    this.gForce=(this.force.y+this.stepImpulseY/dt)/(this.massKg*G);
     this.integrate(dt);return this;
   }
   aerodynamics(q,washQ){
     const p=this.p,a=p.aerodynamics,b=p.aerodynamics_advanced,g=p.geometry,s=this.controlAngles;
-    const flap=clamp(s.flap/(p.control_dynamics.max_throw_deg.flap_landing*RAD),0,1);
+    const flap=p.control_dynamics.max_throw_deg.flap_landing?clamp(s.flap/(p.control_dynamics.max_throw_deg.flap_landing*RAD),0,1):0;
     const stallLimit=lerp(a.stall_aoa_clean_deg,a.stall_aoa_flaps_full_deg,flap)*RAD;
     const maxCl=lerp(a.cl_max_clean,a.cl_max_flaps_full,flap);
     const gearDrag=a.delta_cd_gear*this.gearExtension;
@@ -219,9 +237,11 @@ export class ConfiguredFlight {
     this.load.addScaledVector(fw,-finQ*fin.area_m2*(.01+(fin.root_chord_m+fin.tip_chord_m)*.04+finCl**2/(Math.PI*2*fin.height_m**2/fin.area_m2*.78))/Math.max(.1,finSpeed));
     this.addForce(this.load,this.finAC);
     // Fuselage crossflow gives side force for knife-edge and yaw drag.
-    const sideAngle=Math.atan2(this.air.x,Math.hypot(this.air.y,this.air.z));
-    this.force.x-=q*b.fuselage_side_area_m2*clamp(b.fuselage_side_cl_alpha*sideAngle,-1.15,1.15);
-    this.force.addScaledVector(this.air,-q*b.fuselage_side_area_m2*.24*Math.sin(sideAngle)**2/Math.max(.1,this.airspeed));
+    const fuselageFlow=this.flow(this.fuselageAC,this.tmp),fuselageQ=.5*RHO*fuselageFlow.lengthSq();
+    const sideAngle=Math.atan2(fuselageFlow.x,Math.hypot(fuselageFlow.y,fuselageFlow.z));
+    this.load.set(-fuselageQ*b.fuselage_side_area_m2*clamp(b.fuselage_side_cl_alpha*sideAngle,-1.15,1.15),0,0);
+    this.load.addScaledVector(fuselageFlow,-fuselageQ*b.fuselage_side_area_m2*.24*Math.sin(sideAngle)**2/Math.max(.1,fuselageFlow.length()));
+    this.addForce(this.load,this.fuselageAC);
     this.torque.x+=q*g.wing_area_m2*g.mac_m*a.cm_flap_pitch_up*flap;
     this.addForce(this.load.copy(this.thrustDirection).multiplyScalar(this.thrustN-this.power.ramDragN),this.thrustArm);
     const pa=p.propulsion_advanced,spin=this.power.rotorMomentum;
@@ -242,31 +262,36 @@ export class ConfiguredFlight {
       const gap=(worldPoint.y-(surface.height??0))*normal.y;
       localPointVelocity.crossVectors(this.angularVelocity,localArm).add(this.localVelocity);
       const sink=-localPointVelocity.dot(localNormal);
-      lever.crossVectors(localArm,localNormal);
-      const invMass=1/this.massKg+lever.x**2/this.inertia.x+lever.y**2/this.inertia.y+lever.z**2/this.inertia.z;
-      return {surface,gap,sink,impulse:Math.max(0,sink)/invMass};
+      const invMass=inverseEffectiveMass(this.massKg,this.inertia,localArm,localNormal,lever);
+      return {surface,gap,sink,invMass,impulse:Math.max(0,sink)/invMass};
     };
     for(const wheel of this.wheels){
       // Retracted wheel has no collider; extend along local strut travel.
-      if(extension<=.001){wheel.compression=wheel.impulse=0;continue;}
+      if(extension<=.001){wheelState(wheel);continue;}
       arm.copy(wheel.arm);arm.y+=(1-extension)*Math.max(.12,Math.abs(wheel.arm.y));
-      const {surface,gap,sink,impulse}=assess(wheel,arm);
-      if(gap>=0){wheel.compression=wheel.impulse=0;continue;}
-      if(!surface.hit||surface.surface==='water'||surface.surface==='obstacle'){
-        this.surface=surface;return this.crash(!surface.hit?'boundary':surface.surface, 'gear',sink,impulse);
+      const contact=assess(wheel,arm);
+      const {surface,gap,sink,impulse}=contact;
+      if(gap<0&&(!surface.hit||surface.surface==='water'||surface.surface==='obstacle')){
+        this.surface=surface;return this.crash(!surface.hit?'boundary':surface.surface,'gear',sink,impulse);
       }
-      const compression=-gap;wheel.compression=compression;
-      const reaction=Math.max(0,gear.strut_spring_k*Math.min(compression,gear.strut_travel_m)+
-        gear.strut_damper_c*sink+Math.max(0,compression-gear.strut_travel_m)*gear.strut_spring_k*9);
-      wheel.impulse=impulse; // non-penetration impulse estimate at effective contact mass
-      if(impulse>=gear.gear_break_impulse_ns||reaction*dt>=gear.gear_break_impulse_ns){
-        this.damage.gear=true;this.surface=surface;return this.crash('impact','gear',sink,Math.max(impulse,reaction*dt));
+      const support=this.massKg*G/this.wheels.length;
+      const response=solveWheel(gear,wheel,contact,dt,support);
+      if(response.breakImpulse){
+        this.damage.gear=true;this.surface=surface;return this.crash('impact','gear',sink,response.breakImpulse);
       }
-      if(reaction<=0)continue;this.grounded=true;
+      if(response.pulse){
+        // r×J/inertia changes body rates, not angles, at the actual wheel.
+        this.applyImpulse(localNormal,arm,response.pulse);
+        this.emit({type:'bounce',time:this.time,part:wheel.name,impulse:response.pulse,sink,surface:response.kind,
+          bottomOut:response.bottom,point:worldPoint.clone(),speed:this.airspeed});
+      }else if(response.first&&sink>.22)this.emit({type:'touchdown',time:this.time,part:wheel.name,impulse,
+        sink,surface:response.kind,point:worldPoint.clone(),speed:this.airspeed});
+      const reaction=response.reaction;
+      if(reaction<=0&&!response.pulse)continue;this.grounded=true;
       const steer=wheel.steers?-gear.nose_or_tail_steering_max_deg*RAD*this.servos.yaw:0;
-      forward.set(-Math.sin(steer),0,-Math.cos(steer)).projectOnPlane(localNormal).normalize();
-      side.crossVectors(forward,localNormal).normalize();
-      const rolling=paved.has(surface.surface)?gear.rolling_friction_asphalt:gear.rolling_friction_grass;
+      steeringVectors(steer,localNormal,forward,side);
+      localPointVelocity.crossVectors(this.angularVelocity,arm).add(this.localVelocity);
+      const rolling=rollingCoefficient(gear,surface.surface);
       this.load.copy(localNormal).multiplyScalar(reaction)
         .addScaledVector(forward,-rolling*reaction*Math.tanh(6*localPointVelocity.dot(forward)))
         .addScaledVector(side,-.72*reaction*Math.tanh(4*localPointVelocity.dot(side)));
@@ -291,6 +316,32 @@ export class ConfiguredFlight {
       this.addForce(this.load,point.arm);this.grounded=true;
     }
   }
+  obstacleContact(dt){
+    const query=this.surfaceQuery;
+    if(!query?.sweepObstacle)return;
+    const start=new Vector3(),end=new Vector3(),normal=new Vector3(),vel=new Vector3(),arm=new Vector3();
+    for(const point of [...this.airframePoints,...(this.gearExtension>.1?this.wheels:[])]){
+      arm.copy(point.arm);
+      if(!point.part)arm.y+=(1-this.gearExtension)*Math.max(.12,Math.abs(arm.y));
+      start.copy(arm).applyQuaternion(this.quaternion).add(this.position);
+      vel.crossVectors(this.angularVelocity,arm).add(this.localVelocity).applyQuaternion(this.quaternion);
+      end.copy(start).addScaledVector(vel,dt);
+      const hit=query.sweepObstacle(start,end,.018);
+      if(!hit)continue;
+      normal.copy(hit.normal).applyQuaternion(this.inverse);
+      const sink=Math.max(0,-vel.dot(hit.normal));
+      const impulse=sink/inverseEffectiveMass(this.massKg,this.inertia,arm,normal);
+      const part=point.part??'gear';
+      if(impulse>=(part==='gear'?this.gear.gear_break_impulse_ns:this.gear.wing_break_impulse_ns)){
+        this.damage[part==='gear'?'gear':'wing']=true;this.surface={normal:hit.normal,surface:'obstacle'};
+        return this.crash('obstacle',part,sink,impulse);
+      }
+      if(sink>0){
+        this.applyImpulse(normal,arm,impulse*1.15);
+        this.emit({type:'touchdown',time:this.time,part,impulse,sink,surface:'grass',point:hit.point.clone(),speed:this.airspeed});
+      }
+    }
+  }
   integrate(dt){
     const w=this.angularVelocity,i=this.inertia,t=this.torque;
     this.velocity.addScaledVector(this.load.copy(this.force).applyQuaternion(this.quaternion),dt/this.massKg);
@@ -305,7 +356,7 @@ export class ConfiguredFlight {
     if(['impact','airframe','obstacle'].includes(reason)){
       this.impact={part,normal:(this.surface?.normal??UP).clone(),sink:Math.max(0,sink),impulse,
         velocity:this.velocity.clone(),spin:this.angularVelocity.clone().applyQuaternion(this.quaternion)};
-      this.events.push({type:'damage',time:this.time,part,impulse});
+      this.emit({type:'damage',time:this.time,part,impulse});
     }
     this.crashed=true;this.crashReason=reason;this.rpm=0;this.grounded=false;
     this.velocity.set(0,0,0);this.angularVelocity.set(0,0,0);

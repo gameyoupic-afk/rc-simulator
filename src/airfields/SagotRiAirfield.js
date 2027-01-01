@@ -37,7 +37,7 @@ function createWindsock() {
   const {u,windsockV,windsockRightM}=SAGOT_AIRFIELD.lineup;
   mast.position.set(-windsockV,0.065,u+windsockRightM);
   let bearing,sockSpeed,lag=0;
-  mast.userData.update=(time,wind,dt)=>{
+  mast.userData.advance=(time,wind,dt)=>{
     const target=-(wind.directionDeg??0)*Math.PI/180;
     const speed=Math.max(0,wind.speedMps+(wind.gustMps ?? 0));
     if(bearing===undefined||time===0||dt===undefined){
@@ -53,6 +53,9 @@ function createWindsock() {
     lag=(lag-delta)*Math.exp(-dt*6);
     sockSpeed+=(speed-sockSpeed)*(1-Math.exp(-dt*(speed>sockSpeed?8:3.8)));
     mast.rotation.y=bearing-(mast.parent?.rotation.y??0);
+  };
+  mast.userData.update=(time,wind,dt)=>{
+    if(dt!==0||bearing===undefined||time===0)mast.userData.advance(time,wind,dt);
     const tilt=1.52*Math.exp(-sockSpeed*.48);
     const flutter=Math.min(1,sockSpeed/4);
     const p=cloth.attributes.position;

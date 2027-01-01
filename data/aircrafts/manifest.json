@@ -2,6 +2,15 @@
   "schema_version": "1.0.0",
   "aircrafts": [
     {
+      "aircraft_id": "angel-f3a",
+      "display_name": "ANGEL F3A",
+      "category": "F3A",
+      "propulsion_type": "PROPELLER",
+      "config_path": "data/aircrafts/angel_f3a.json",
+      "model_path": "assets/aircraft/angel-web.glb",
+      "visual_rig": "angel"
+    },
+    {
       "aircraft_id": "fms_p51_voodoo_1100mm_4s",
       "display_name": "FMS 1100mm P-51 Voodoo Reno Racer (4S)",
       "category": "WARBIRD_RACER",

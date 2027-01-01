@@ -1,0 +1,283 @@
+{
+  "aircraft_id": "angel-f3a",
+  "display_name": "Skywing ANGEL F3A 48\"",
+  "sku": "48-inch PP 30E",
+  "model_asset": {
+    "file": "angel-web.glb",
+    "root_node": "ANGEL F3A",
+    "merged_mesh": true,
+    "forward_rotation_y_rad": 3.141592653589793,
+    "glb_bounds_m": {
+      "width_x": 1.171,
+      "height_y": 0.304,
+      "length_z": 1.073
+    },
+    "model_origin": "already registered in the original ANGEL rig"
+  },
+  "coordinate_system": {
+    "engine": "Three.js",
+    "handedness": "right-handed",
+    "forward": "-Z",
+    "right": "+X",
+    "up": "+Y",
+    "units": "SI (m, kg, N, s, deg)"
+  },
+  "aircraft_physics": {
+    "mass_and_inertia": {
+      "dry_mass_kg": 0.987,
+      "battery_mass_kg": 0.223,
+      "auw_mass_kg": 1.21,
+      "cg_from_wing_root_le_m": 0.0696,
+      "cg_percent_mac": 29,
+      "inertia_tensor_threejs_kg_m2": {
+        "pitch_x": 0.112,
+        "yaw_y": 0.153,
+        "roll_z": 0.055
+      }
+    },
+    "geometry": {
+      "length_m": 1.259,
+      "wingspan_m": 1.219,
+      "wing_area_m2": 0.292,
+      "aspect_ratio": 5.09,
+      "mac_m": 0.24,
+      "main_wing": {
+        "root_chord_m": 0.3,
+        "tip_chord_m": 0.18,
+        "le_sweep_deg": 4,
+        "dihedral_deg": 0,
+        "incidence_deg": 0,
+        "washout_deg": 0,
+        "airfoil": "NACA 0012-0014 proxy, symmetric"
+      },
+      "horizontal_stabilizer": {
+        "span_m": 0.46,
+        "area_m2": 0.057,
+        "root_chord_m": 0.15,
+        "tip_chord_m": 0.098,
+        "le_sweep_deg": 5,
+        "incidence_deg": 0
+      },
+      "vertical_stabilizer": {
+        "height_m": 0.175,
+        "area_m2": 0.028,
+        "root_chord_m": 0.21,
+        "tip_chord_m": 0.11,
+        "le_sweep_deg": 14
+      }
+    },
+    "aerodynamics": {
+      "cd0_clean": 0.037,
+      "delta_cd_gear": 0,
+      "delta_cd_flaps_full": 0,
+      "oswald_efficiency": 0.772,
+      "cl_alpha_per_rad": 4.7,
+      "cl0_clean": 0,
+      "delta_cl_flaps_full": 0,
+      "cl_max_clean": 1.2,
+      "cl_max_flaps_full": 1.2,
+      "stall_aoa_clean_deg": 14.610423775835992,
+      "stall_aoa_flaps_full_deg": 14.610423775835992,
+      "cm_flap_pitch_up": 0
+    },
+    "aerodynamics_advanced": {
+      "wing_strip_count_per_side": 6,
+      "stall_hysteresis_deg": 2.5,
+      "post_stall_cl_max": 1.0,
+      "fuselage_side_area_m2": 0.115,
+      "fuselage_side_cl_alpha": 0.69,
+      "ground_effect_factor": 1
+    },
+    "propulsion": {
+      "type": "PROPELLER",
+      "motor_spec": "SunnySky X2820-860KV",
+      "esc_amps": 52,
+      "prop_diameter_m": 0.3048,
+      "prop_pitch_m": 0.1651,
+      "prop_blades": 2,
+      "battery_cells_s": 4,
+      "battery_nominal_voltage_v": 14.8,
+      "battery_capacity_mah": 2200,
+      "max_continuous_current_a": 52,
+      "peak_current_a": 52,
+      "static_thrust_n": 21.58,
+      "pitch_speed_m_s": 27.52,
+      "spool_time_constant_tau_s": 0.085
+    },
+    "propulsion_advanced": {
+      "prop_inertia_kg_m2": 6.5e-05,
+      "rotation_dir_from_pilot": "CW",
+      "torque_roll_gain": 0.13,
+      "p_factor_gain": 0.26,
+      "gyro_precession_gain": 0.2,
+      "propwash_factor": 0.13,
+      "ram_drag_coeff": 0,
+      "battery_internal_res_ohm": 0.02
+    },
+    "control_dynamics": {
+      "servo_speed_deg_per_sec": 139.99989957241252,
+      "servo_torque_nm": 0.147,
+      "hinge_moment_coeff": 0.08,
+      "aileron_differential_ratio": 1,
+      "max_throw_deg": {
+        "aileron": 25,
+        "elevator": 20,
+        "rudder": 30,
+        "flap_takeoff": 0,
+        "flap_landing": 0
+      },
+      "gyro_system": "optional simulated 3-axis",
+      "gyro_pid_gains": {
+        "roll": {
+          "p": 0.35,
+          "i": 0.04,
+          "d": 0.08
+        },
+        "pitch": {
+          "p": 0.4,
+          "i": 0.05,
+          "d": 0.09
+        },
+        "yaw": {
+          "p": 0.3,
+          "i": 0.03,
+          "d": 0.06
+        }
+      }
+    },
+    "ground_and_damage": {
+      "configuration": "taildragger",
+      "retractable": false,
+      "retract_time_s": 1,
+      "nose_or_tail_steering_max_deg": 27.501974166279513,
+      "strut_spring_k": 600,
+      "strut_damper_c": 25.333333333333332,
+      "strut_damper_bump_c": 16.466666666666665,
+      "strut_damper_rebound_c": 7.6,
+      "strut_travel_m": 0.12,
+      "tire_restitution": 0.48,
+      "bottom_out_stiffness_multiplier": 8,
+      "bottom_out_restitution": 0.52,
+      "bounce_sink_rate_threshold_m_s": 1.4,
+      "surface_restitution_multiplier": {
+        "asphalt": 1,
+        "grass": 0.45
+      },
+      "rolling_friction_asphalt": 0.025,
+      "rolling_friction_grass": 0.1,
+      "gear_break_impulse_ns": 14,
+      "wing_break_impulse_ns": 28,
+      "prop_strike_clearance_m": 0.015
+    },
+    "local_offsets_threejs": {
+      "cg_offset_xyz": [
+        0,
+        0,
+        0
+      ],
+      "main_wing_ac_xyz": [
+        0,
+        0,
+        0.02
+      ],
+      "hstab_ac_xyz": [
+        0,
+        -0.02,
+        0.55
+      ],
+      "vstab_ac_xyz": [
+        0,
+        0.095,
+        0.62
+      ],
+      "thrust_origin_xyz": [
+        0,
+        0.025,
+        -0.301
+      ],
+      "thrust_angle_deg": {
+        "right": 0,
+        "down": 0
+      },
+      "gear_contact_xyz": {
+        "main_left": [
+          -0.13678,
+          -0.16998,
+          -0.14163
+        ],
+        "main_right": [
+          0.13657,
+          -0.17,
+          -0.14304
+        ],
+        "tail_wheel": [
+          -0.00014,
+          -0.10273,
+          0.63741
+        ]
+      },
+      "airframe_contact_xyz": {
+        "left": [
+          -0.609,
+          0,
+          0.02
+        ],
+        "right": [
+          0.609,
+          0,
+          0.02
+        ],
+        "nose": [
+          0,
+          0.02,
+          -0.35
+        ],
+        "tail": [
+          0,
+          -0.03,
+          0.7
+        ],
+        "body": [
+          0,
+          -0.075,
+          0.08
+        ],
+        "canopy": [
+          0,
+          0.134,
+          0.02
+        ]
+      }
+    }
+  },
+  "default_tx_profile": {
+    "expo": {
+      "aileron": 0.25,
+      "elevator": 0.25,
+      "rudder": 0.2
+    },
+    "dual_rate_low": {
+      "aileron": 0.48,
+      "elevator": 0.45,
+      "rudder": 0.5
+    },
+    "dual_rate_high": {
+      "aileron": 1.0,
+      "elevator": 1.0,
+      "rudder": 1.0
+    },
+    "flap_elevator_mix_deg": {
+      "takeoff": 0,
+      "landing": 0
+    },
+    "gyro_default_mode": 0
+  },
+  "performance_reference": {
+    "max_level_speed_m_s": 27.0,
+    "cruise_speed_m_s": 16.0,
+    "stall_speed_clean_m_s": 7.44,
+    "stall_speed_flaps_full_m_s": 7.44,
+    "flight_time_s": 360
+  },
+  "source_status": "Estimated simulation configuration migrated from src/config/aircraft.js and angelTuning.js. Wing/tail geometry, contacts, inertia, aerodynamics, recharge resistance, performance and servo values remain provisional, not verified manufacturer data. Gear contact minima are from the existing registered model. Source GLB bounds differ from nominal manufacturer geometry; original registered mesh retained."
+}

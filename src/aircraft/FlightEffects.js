@@ -15,14 +15,7 @@ export class FlightEffects{
     for(const r of this.ribbons)this.root.add(r.mesh);
     this.arrows=new THREE.Group();this.root.add(this.arrows);
     this.stallOverlay=new THREE.Group();this.root.add(this.stallOverlay);
-    for(let i=0;i<12;i++){
-      const geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(12),3).setUsage(THREE.DynamicDrawUsage));
-      geo.setIndex([0,1,2,1,3,2]);
-      const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xff3136,transparent:true,opacity:.51,side:THREE.DoubleSide,depthWrite:false}));
-      mesh.frustumCulled=false;this.stallOverlay.add(mesh);
-    }
-    for(let i=0;i<12;i++)this.arrows.add(new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(),.1,0x68defb,.06,.035));
+    this.ensureStrips(12);
     const geo=new THREE.ConeGeometry(.13,.65,16,12,true);geo.rotateX(Math.PI/2);geo.translate(0,0,.325);
     this.heat=new THREE.Mesh(geo,new THREE.ShaderMaterial({
       transparent:true,depthWrite:false,side:THREE.DoubleSide,
@@ -39,6 +32,16 @@ export class FlightEffects{
     this.particles=new THREE.Group();this.root.add(this.particles);
     this.reset();
   }
+  ensureStrips(count){
+    while(this.stallOverlay.children.length<count){
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(12),3).setUsage(THREE.DynamicDrawUsage));
+      geo.setIndex([0,1,2,1,3,2]);
+      const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xff3136,transparent:true,opacity:.51,side:THREE.DoubleSide,depthWrite:false}));
+      mesh.frustumCulled=false;this.stallOverlay.add(mesh);
+    }
+    while(this.arrows.children.length<count)this.arrows.add(new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(),.1,0x68defb,.06,.035));
+  }
   reset(){
     for(const r of this.ribbons){r.points=[];r.mesh.geometry.setDrawRange(0,0);}
     for(const item of this.particles.children){item.geometry.dispose();item.material.dispose();}
@@ -54,14 +57,25 @@ export class FlightEffects{
       this.particleData.push({mesh,smoke,velocity:vel.clone().multiplyScalar(.1).add(new THREE.Vector3((Math.random()-.5)*6,Math.random()*3,(Math.random()-.5)*6)),age:0,life:smoke?2.1+Math.random():.45+Math.random()*.6});
     }
   }
+  contact(event){
+    if(!event.point||this.particleData.length>140)return;
+    const grass=event.surface==='grass',count=Math.min(10,Math.ceil(event.impulse*2));
+    for(let i=0;i<count;i++){
+      const mesh=new THREE.Mesh(new THREE.SphereGeometry(grass?.022:.008,4,3),
+        new THREE.MeshBasicMaterial({color:grass?0xa7977a:0xffcc82,transparent:true,opacity:.65,depthWrite:false}));
+      mesh.position.copy(event.point);this.particles.add(mesh);
+      this.particleData.push({mesh,smoke:grass,velocity:new THREE.Vector3((Math.random()-.5)*2,Math.random()*1.4,(Math.random()-.5)*2),age:0,life:grass?.55:.24});
+    }
+  }
   update(f,dt,debug,camera,show){
     const configured=!!f.config,valid=show&&configured&&!f.crashed;
+    if(valid)this.ensureStrips(f.strips.length);
     this.arrows.visible=this.stallOverlay.visible=valid&&debug;
     if(this.arrows.visible){
       for(let i=0;i<this.arrows.children.length;i++){
         const arrow=this.arrows.children[i],strip=f.strips[i];
         arrow.visible=!!strip;
-        if(!strip)continue;
+        if(!strip){this.stallOverlay.children[i].visible=false;continue;}
         arrow.position.copy(strip.arm).applyQuaternion(f.quaternion).add(f.position);
         const lift=strip.lift.clone().applyQuaternion(f.quaternion);
         const length=Math.max(.035,Math.min(.85,lift.length()*.055));
@@ -113,13 +127,14 @@ export class FlightEffects{
     }
     for(const p of this.particleData){
       p.age+=dt;p.mesh.visible=p.age<p.life;
-      if(!p.mesh.visible)continue;
+      if(!p.mesh.visible){this.particles.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();continue;}
       p.velocity.y+=(p.smoke?.6:-9.81)*dt;p.velocity.multiplyScalar(Math.exp(-dt*(p.smoke?2:.6)));
       p.mesh.position.addScaledVector(p.velocity,dt);
       if(p.smoke)p.mesh.scale.setScalar(1+p.age*3);
       else p.mesh.material.color.setRGB(1,.2+.6*(1-p.age/p.life),.1);
       p.mesh.material.opacity=(p.smoke?.44:1)*(1-p.age/p.life);
     }
+    this.particleData=this.particleData.filter(p=>p.age<p.life);
   }
 }
 
@@ -131,7 +146,7 @@ export class BinocularView {
   }
   render(views,flight,show){
     const distance=views.station.distanceTo(flight.position);
-    const active=show&&views.mode===1&&distance>95&&!flight.crashed;
+    const active=show&&views.mode===1&&distance>(this.frame.hidden?80:77)&&!flight.crashed;
     this.frame.hidden=!active;
     if(!active)return;
     const r=this.renderer,box=this.frame.getBoundingClientRect(),canvas=r.domElement.getBoundingClientRect();

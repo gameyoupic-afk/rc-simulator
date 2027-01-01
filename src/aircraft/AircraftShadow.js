@@ -140,7 +140,8 @@ export class AircraftShadow {
     this.model=model;
     this.mask.clear();
     model.traverse(source=>{
-      if(!source.isMesh||!(source.castShadow||source.userData.propCoverage))return;
+      if(!source.isMesh||!(source.castShadow||source.userData.airShadowCaster||source.userData.propCoverage))return;
+      source.userData.airShadowCaster=source.castShadow||source.userData.airShadowCaster;
       source.castShadow=false;
       if(source.receiveShadow)this.receive(source.material);
       const material=source.userData.propCoverage?new THREE.MeshBasicMaterial({
@@ -160,8 +161,8 @@ export class AircraftShadow {
     u.airSun.value=0;
     u.airContact.value=0;
     if(broken)return;
-    const model=aircraft.levels[0].object.children[0];
-    if(model!==this.model)this.bind(model);
+    const model=aircraft.levels[0].object;
+    if(model!==this.model||this.loaded!==aircraft.userData.loaded){this.loaded=aircraft.userData.loaded;this.bind(model);}
     aircraft.updateMatrixWorld(true);
     u.airCentre.value.copy(aircraft.position);
     const m=aircraft.matrixWorld.elements;

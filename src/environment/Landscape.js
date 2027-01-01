@@ -214,6 +214,18 @@ export class Landscape {
     sky.material.fragmentShader='uniform sampler2D grain; uniform vec2 drift; uniform float cover;\n'+
       sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor',cloudLayer+'\ngl_FragColor = vec4( retColor');
     scene.add(sky);
+    // Original procedural lens glare, angularly gated to sunlight near the view.
+    const glarePixels=new Uint8Array(64*64*4);
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      const r=Math.hypot((x-31.5)/31.5,(y-31.5)/31.5),i=(y*64+x)*4;
+      glarePixels[i]=255;glarePixels[i+1]=228;glarePixels[i+2]=176;
+      glarePixels[i+3]=Math.round(255*Math.max(0,1-r)**3);
+    }
+    const glareMap=new THREE.DataTexture(glarePixels,64,64);glareMap.needsUpdate=true;
+    this.glare=new THREE.Sprite(new THREE.SpriteMaterial({map:glareMap,transparent:true,opacity:0,
+      depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,toneMapped:false}));
+    this.glare.scale.set(210,210,1);scene.add(this.glare);
+    this.viewDirection=new THREE.Vector3();
     const seen=new Set();
     root.traverse(o=>{
       const m=o.material;
@@ -232,6 +244,13 @@ export class Landscape {
         const key=water?'#include <normal_fragment_maps>':'#include <color_fragment>';
         shader.fragmentShader='uniform sampler2D grain; uniform sampler2D groundShade; uniform sampler2D rootShade; uniform sampler2D thatch; uniform vec2 drift; varying vec3 vField;\n'+
           shader.fragmentShader.replace(key,key+(water?ripple:landscape));
+        if(!water)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          vec2 fieldDetailUV=vField.xz/5.5;
+          vec2 fieldGrain=texture2D(grain,fieldDetailUV).rg-.5;
+          float detailFade=1.-smoothstep(12.,58.,distance(cameraPosition,vField));
+          vec3 bump=mat3(viewMatrix)*vec3(fieldGrain.x,0.,fieldGrain.y);
+          normal=normalize(normal+(bump-normal*dot(normal,bump))*.32*detailFade);
+        `);
       };
     });
     scene.fog=new THREE.FogExp2(0xcad8e1,.00055);
@@ -252,6 +271,11 @@ export class Landscape {
     const sunDirection=this.direction.copy(sun.position).normalize();
     sky.material.uniforms.sunPosition.value.copy(sunDirection).multiplyScalar(400000);
     sky.position.copy(camera.position);
+    this.glare.position.copy(camera.position).addScaledVector(sunDirection,1400);
+    camera.getWorldDirection(this.viewDirection);
+    this.glare.material.opacity=.26*THREE.MathUtils.smoothstep(this.viewDirection.dot(sunDirection),.85,.999)*
+      THREE.MathUtils.smoothstep(sunDirection.y,0,.12)*(1-Math.max(0,cloud));
+    this.glare.visible=this.glare.material.opacity>.002;
     this.shared.cover.value=cloud;
     const dir=wind.directionDeg*Math.PI/180;
     const distance=dt*Math.max(0,wind.speedMps+wind.gustMps);
@@ -284,9 +308,15 @@ export class Landscape {
       const copy=sky.clone();
       copy.position.setScalar(0);
       skyScene.add(copy);
+      // Lower hemisphere of the HDR procedural environment: reflect ground
+      // tint as well as sky; this is not a photographic site HDRI.
+      const ground=new THREE.Mesh(new THREE.PlaneGeometry(18000,18000),
+        new THREE.MeshBasicMaterial({color:new THREE.Color(0x797659).multiplyScalar(Math.max(.035,daylight*.6))}));
+      ground.rotation.x=-Math.PI/2;ground.position.y=-2;skyScene.add(ground);
+
       this.env=pmrem.fromScene(skyScene,0,.1,20000);
       scene.environment=this.env.texture;
-      pmrem.dispose();
+      pmrem.dispose();ground.geometry.dispose();ground.material.dispose();
     }
     scene.environmentIntensity=daylight*.36;
   }

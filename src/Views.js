@@ -4,6 +4,14 @@ import { SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { world } from './airfields/SagotRiLayout.js';
 
 const clamp=THREE.MathUtils.clamp;
+// At 27.5% of screen height from the bottom, horizon NDC y=-.45.
+// Prefer this framing wherever the airplane can also remain visible.
+export function losFrame(distance,elevation){
+  const fov=THREE.MathUtils.lerp(50,18,THREE.MathUtils.smoothstep(distance,8,160));
+  const half=THREE.MathUtils.degToRad(fov*.5);
+  const horizonAim=Math.atan(.45*Math.tan(half));
+  return {fov,pitch:clamp(horizonAim,elevation-half*.78,elevation+half*.78)};
+}
 export class Views {
   constructor(camera,canvas,flight) {
     this.camera=camera;
@@ -18,7 +26,8 @@ export class Views {
     this.up=new THREE.Vector3(0,1,0);
     const {u,pilotV}=SAGOT_AIRFIELD.lineup;
     const [x,z]=world(u,pilotV);
-    this.station=new THREE.Vector3(x,1.68+.065,z);
+    this.station=new THREE.Vector3(x,1.65+.065,z);
+    this.losAim=new THREE.Quaternion();
     this.set(2);
     canvas.addEventListener('wheel',e=>{
       if(this.mode!==2)return;
@@ -61,19 +70,15 @@ export class Views {
     let fov=42;
     if(this.mode===1) {
       c.position.copy(this.station);
-      // Include the opposite windsock above the model during the lineup.
       const distance=c.position.distanceTo(p);
-      const close=1-THREE.MathUtils.smoothstep(distance,5,12);
       const elevation=Math.atan2(p.y-this.station.y,Math.hypot(p.x-this.station.x,p.z-this.station.z));
-      c.lookAt(tmp.copy(p).addScaledVector(this.up,close*.92));
-      fov=clamp(245/Math.sqrt(distance+5),7,38+close*5);
-      if(f.config&&elevation>.14){
-        // Frame the pilot's local horizon whenever geometry permits it; PIP keeps
-        // orientation discernible at distance even when the main view is widened.
-        const aim=Math.sin(elevation*.45)*distance;
-        c.lookAt(tmp.copy(p).setY(this.station.y+aim));
-        fov=Math.min(112,Math.max(fov,elevation*180/Math.PI*1.24+8));
-      }
+      const frame=losFrame(distance,elevation);
+      fov=frame.fov;
+      const yaw=Math.atan2(p.x-this.station.x,p.z-this.station.z);
+      const old=c.quaternion.clone();
+      c.lookAt(tmp.set(Math.sin(yaw)*Math.cos(frame.pitch),Math.sin(frame.pitch),Math.cos(yaw)*Math.cos(frame.pitch)).add(c.position));
+      this.losAim.copy(c.quaternion);
+      if(dt<1)c.quaternion.copy(old).slerp(this.losAim,1-Math.exp(-dt*13));
     }else if(wreck && (this.mode===2 || this.mode===3)){
       // Keep the fragments in frame, including after losing the FPV camera.
       const v=f.impact.velocity;
@@ -111,7 +116,7 @@ export class Views {
       fov=48;
     }
     // Leave room for the camera toolbar on short landscape screens.
-    if(!wreck && (this.mode===1||this.mode===2) && c.aspect>=1 && this.orbit.domElement.clientHeight<=500){
+    if(!wreck && this.mode===2 && c.aspect>=1 && this.orbit.domElement.clientHeight<=500){
       fov+=8*(1-THREE.MathUtils.smoothstep(p.distanceTo(this.station),5,12));
     }
     if(c.aspect<1 && this.mode!==3) fov=Math.min(95,fov/c.aspect);

@@ -192,3 +192,10 @@
 - 단위 검사 및 정적 검사로 검증한 구현 범위와 추정/제약은 docs/aircraft/Configured-aircraft-integration.md를 참조한다. 브라우저 렌더링 및 실기 대조는 별도 검증이 필요하다.
 - Node 24.24.0: 기존 및 신규 테스트 74건 통과, 실패 0, 기존 바람자루 TODO 1건. 로컬 Chrome/Chromium 실행 파일 미설치로 브라우저 시나리오 및 실측 FPS는 미검증으로 기록한다.
 - 최초 통합 커밋 [776ec5e](https://github.com/gameyoupic-afk/rc-simulator/commit/776ec5ec0f3e5f50d67065bfcd30ae54f961bb2a)의 [CI 검사](https://github.com/gameyoupic-afk/rc-simulator/actions/runs/53118017668)와 [Pages 배포](https://github.com/gameyoupic-afk/rc-simulator/actions/runs/53118016054)가 성공했고, 공개 주소의 manifest 및 ConfiguredFlight 모듈 응답도 확인. 클라우드 브라우저는 WebGL 2 미지원 오류로 3D 조종 검증 불가. 정적 추력은 신품 배터리의 정격 부하 전압 기준으로 JSON 목표와 맞추도록 보정했다.
+
+## 2027-01-01 · 전 기체 물리·착륙 및 시청각 고도화
+- ANGEL도 manifest/JSON 공통 강체 엔진으로 이관, 원본 GLB와 지도 위치 유지. 3개 기체 권장 타이어/바텀아웃 값을 적용. 비대칭 댐핑, 실제 접점 토크, 단발 반발/누적 충격 및 파손 분기 공통화.
+- 3D Perlin 공간 바람, 로그 구배, 사면풍과 rotor, 240 Hz 바람자루 swivel/렌더 분리; 30/60/120 Hz 바람자루 보류 테스트 해소. LOS 1.65 m, 50→18° FOV, 지면 유지, 80 m PIP, 입력 복귀, 접지음/파티클, 프롭 blur 적용.
+- 실측 활주로 341.5 × 14 m 보존. 기존 그림자/접지 AO 유지, 지면 세부 노멀과 훈련용 스케일 기준물, 근사 3D 장애물 swept collision, 절차적 환경광/렌즈 글레어 개선.
+- npm ci 성공 후 Node 85개 테스트 통과(실패·보류 0). 실기 공력과 충격, 실제 브라우저 성능은 별도 검증 대상으로 기록. 세부 [공통 물리 개발 기록](docs/aircraft/Common-physics-upgrade.md).
+- Chromium 141 / SwiftShader의 800×450 저부하 브라우저 점검: 기존 지도와 기본 정밀 지도 모두 3기체 GLB 및 JSON 로딩, Voodoo 프롭 분리, Vulcan F1/기어/플랩/자이로/레이트·LOS·HUD·Space 리셋 확인, JavaScript/GL 콘솔 오류 없음. 양쪽 캡처 확인. 1920×1080 기존 전체 브라우저 루틴은 3D 송신기 표시 대기에서 시간 초과(소프트웨어 GPU), 따라서 전체 UI 및 실측 FPS는 통과로 기록하지 않는다. 재현 도구: tools/aircraft-smoke.mjs.
