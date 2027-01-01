@@ -144,7 +144,7 @@
     "propulsion_advanced": {
       "prop_inertia_kg_m2": 0.00018,
       "rotation_dir_from_pilot": "CW",
-      "torque_roll_gain": 0.28,
+      "torque_roll_gain": 0.85,
       "p_factor_gain": 0.35,
       "gyro_precession_gain": 0.2,
       "propwash_factor": 0.65,

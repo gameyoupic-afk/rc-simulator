@@ -13,6 +13,21 @@ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function stallState(previous,aoa,limit,hysteresis){
   return previous?Math.abs(aoa)>limit-hysteresis:Math.abs(aoa)>=limit;
 }
+// Normal force of a fully separated thin surface over the whole +/-180 degrees
+// (Hoerner / Viterna-Corrigan). Broadside drag depends on aspect ratio.
+export const broadside=aspect=>1.11+.018*aspect;
+export function plateNormal(alpha,cn90){
+  const s=Math.sin(alpha);return cn90*s/(.56+.44*Math.abs(s));
+}
+// Small tail surface: linear until its lift limit, then a flat plate. The
+// deflected control turns the effective angle; the force stays near-normal.
+export function tailPolar(alpha,deflection,slope,maxCl,aspect){
+  const effective=alpha+deflection,limit=maxCl/slope;
+  const separated=smooth((Math.abs(effective)-limit)/(14*RAD));
+  const normal=plateNormal(effective,broadside(aspect));
+  return {cl:lerp(clamp(slope*effective,-maxCl,maxCl),normal*Math.cos(alpha),separated),
+    drag:separated*Math.max(0,normal*Math.sin(alpha))};
+}
 // Three.js body +X right, +Y up, -Z forward; position is CG, forces
 // assembled in body coordinates. Positive roll/yaw input rotates about -Z/-Y.
 export class ConfiguredFlight {
@@ -75,6 +90,7 @@ export class ConfiguredFlight {
     const offset=this.wingAC.clone().sub(centroid);
     for(const s of this.strips)s.arm.add(offset);
     const h=p.geometry.horizontal_stabilizer,f=p.geometry.vertical_stabilizer;
+    this.wingBroadside=p.aerodynamics_advanced.post_stall_cl_max*broadside(g.aspect_ratio);
     this.tailSlope=2*Math.PI/(1+2/(h.span_m**2/h.area_m2))*Math.cos(h.le_sweep_deg*RAD);
     this.finSlope=2*Math.PI/(1+2/(2*f.height_m**2/f.area_m2))*Math.cos(f.le_sweep_deg*RAD);
     this.airframePoints=[
@@ -197,64 +213,76 @@ export class ConfiguredFlight {
     const ge=clamp(b.ground_effect_factor*(1-clamp(wingHeight/g.wingspan_m,0,1))**2,0,1);
     const induced=1/(Math.PI*g.aspect_ratio*a.oswald_efficiency)*(1-.68*ge);
     const flapNorm=g.wing_area_m2/this.strips.reduce((sum,x)=>sum+x.area*(1-smooth((x.t-.55)/.30)),0);
+    // Momentum theory: the jet carries thrust / disc area above the free stream,
+    // so the speed it adds is largest at rest and fades as the aircraft moves.
+    const ahead=Math.max(0,-this.air.z),jet=share=>washQ>0?Math.sqrt(ahead*ahead+2*washQ*share/RHO)-ahead:0;
+    const wingJet=jet(1)*.38,tailJet=jet(1),finJet=jet(.75);
     for(const strip of this.strips){
       const flow=this.flow(strip.arm,strip.localAir);
       // Only the inboard portion lies within the propeller slipstream. The EDF
       // has propwash_factor=0 and therefore receives no artificial tail authority.
-      if(washQ>0&&Math.abs(strip.arm.x)<this.motor.diameter*.66)flow.z-=Math.sqrt(2*washQ/RHO)*.38;
-      flow.addScaledVector(strip.span,-flow.dot(strip.span));
+      if(washQ>0&&Math.abs(strip.arm.x)<this.motor.diameter*.66)flow.z-=wingJet;
+      // The wing tip that leads in a sideslip lifts more, in proportion to lift.
+      // .27 at the tip gives about -.04 CL per radian for the whole wing (estimate).
+      const across=flow.dot(strip.span),lead=clamp(across/Math.max(3,Math.abs(flow.z)),-1,1)*strip.side*strip.t*.27;
+      flow.addScaledVector(strip.span,-across);
       const speed=flow.length(),qs=.5*RHO*speed**2*strip.area;
       const aoa=Math.atan2(-flow.dot(strip.up),flow.dot(strip.fwd));
       strip.aoa=speed>.05?aoa:0;
       const limit=stallLimit-tipLoss*smooth((strip.t-.5)/.4);
       strip.stalled=stallState(strip.stalled,strip.aoa,limit,b.stall_hysteresis_deg*RAD);
-      // Outboard aileron and inboard flap footprints are estimates (no hinge mesh).
-      const aileronWeight=smooth((strip.t-.48)/.32),flapWeight=1-smooth((strip.t-.55)/.30);
+      // Footprints are estimates unless the configuration gives a hinge line.
+      const aileronWeight=b.aileron_inner_fraction===undefined?smooth((strip.t-.48)/.32):smooth((strip.t-b.aileron_inner_fraction+.05)/.1),flapWeight=1-smooth((strip.t-.55)/.30);
       const sign=strip.side*Math.sign(s.roll),diff=sign<0?1/p.control_dynamics.aileron_differential_ratio:1;
       const control=-strip.side*s.roll*1.75*aileronWeight*diff;
       const clean=a.cl0_clean+a.cl_alpha_per_rad*strip.aoa+control+flapCl*flapWeight*flapNorm;
       // Only flapped span gains maximum lift; the area average equals the wing value.
       const maxCl=a.cl_max_clean+(wingMaxCl-a.cl_max_clean)*flapWeight*flapNorm;
-      const separated=Math.sign(strip.aoa)*b.post_stall_cl_max*Math.abs(Math.sin(2*strip.aoa))*.92;
+      // A deflected aileron still tilts the separated normal force a little.
+      const normal=plateNormal(strip.aoa+control*.12,this.wingBroadside);
+      const separated=normal*Math.cos(strip.aoa);
       const alphaAbs=Math.abs(strip.aoa);
-      const blend=strip.stalled?Math.max(.52,smooth((alphaAbs-limit)/(35*RAD))):0;
-      const cl=lerp(clamp(clean,-maxCl,maxCl),separated,blend);
+      const blend=strip.stalled?lerp(.52,1,smooth((alphaAbs-limit)/(12*RAD))):0;
+      const cl=lerp(clamp(clean,-maxCl,maxCl),separated,blend)*(1+lead);
       strip.cl=cl;
       const lift=strip.lift.crossVectors(strip.span,flow).normalize().multiplyScalar(qs*cl*(1+.12*ge));
-      const drag=qs*(a.cd0_clean+gearDrag+a.delta_cd_flaps_full*flap+induced*cl*cl+blend*.62*Math.sin(aoa)**2);
+      const drag=qs*(a.cd0_clean+gearDrag+a.delta_cd_flaps_full*flap+induced*cl*cl+blend*Math.max(0,normal*Math.sin(strip.aoa)));
       this.load.copy(lift).addScaledVector(flow,-drag/Math.max(.01,speed));
       this.addForce(this.load,strip.arm);
     }
     const h=g.horizontal_stabilizer,fin=g.vertical_stabilizer;
     const hw=this.flow(this.tailAC,this.tmp);
-    if(washQ>0)hw.z-=Math.sqrt(2*washQ/RHO);
+    hw.z-=tailJet;
     const tailSpeed=Math.hypot(-hw.z,hw.y);
     // Flap lift bends the wing wake down onto the tail (lifting-line far wake).
     // The transmitter's flap-to-elevator mix exists to cancel exactly this.
     const flapWake=(b.flap_downwash_factor??0)*2*flapCl/(Math.PI*g.aspect_ratio);
-    const tailAlpha=Math.atan2(-hw.y,-hw.z)+h.incidence_deg*RAD-.28*this.alpha-flapWake-s.pitch*.82;
+    // Downwash follows the lift the inboard wing really makes, so it fades at the stall.
+    let wake=0,span=0;
+    for(const strip of this.strips)if(strip.t<.5){wake+=strip.cl;span++;}
+    wake=.28*clamp((wake/span-a.cl0_clean-flapCl*flapNorm)/a.cl_alpha_per_rad,-.35,.35);
+    const tailAlpha=Math.atan2(-hw.y,-hw.z)+h.incidence_deg*RAD-wake-flapWake;
     const tailQ=.5*RHO*tailSpeed**2;
-    const tailCl=clamp(this.tailSlope*tailAlpha,-1.1,1.1);
+    const hAR=h.span_m**2/h.area_m2;
+    const tail=tailPolar(tailAlpha,-s.pitch*.82,this.tailSlope,1.1,hAR),tailCl=tail.cl;
     this.load.set(0,-hw.z, hw.y).normalize().multiplyScalar(tailQ*h.area_m2*tailCl);
     // chord / sweep / area determine tail profile & induced drag; no empirical polar supplied.
-    const hAR=h.span_m**2/h.area_m2;
-    this.load.addScaledVector(hw,-tailQ*h.area_m2*(.009+(h.root_chord_m+h.tip_chord_m)*.04+tailCl**2/(Math.PI*hAR*.79))/Math.max(.1,tailSpeed));
+    this.load.addScaledVector(hw,-tailQ*h.area_m2*(.009+(h.root_chord_m+h.tip_chord_m)*.04+tailCl**2/(Math.PI*hAR*.79)+tail.drag)/Math.max(.1,tailSpeed));
     this.addForce(this.load,this.tailAC);
     const fw=this.flow(this.finAC,this.tmp);
-    if(washQ>0)fw.z-=Math.sqrt(2*washQ*.75/RHO);
+    fw.z-=finJet;
     // A clockwise slipstream sweeps to the right above the shaft and meets the
     // fin from its left. Fades with speed as the propeller adds less velocity.
     const spiral=p.propulsion_advanced.spiral_wash_ratio??0;
     if(spiral&&washQ>0){
-      const v=Math.max(0,-this.air.z),added=Math.sqrt(v*v+2*washQ/RHO)-v;
-      fw.x+=spiral*added*Math.sign(this.power.rotorMomentum);
+      fw.x+=spiral*tailJet*Math.sign(this.power.rotorMomentum);
     }
     const finSpeed=Math.hypot(fw.x,fw.z);
     const beta=Math.atan2(fw.x,-fw.z);
     const finQ=.5*RHO*finSpeed**2;
-    const finCl=clamp(-this.finSlope*(beta+s.yaw*.78),-1.2,1.2);
+    const finAR=2*fin.height_m**2/fin.area_m2,finPolar=tailPolar(-beta,-s.yaw*.78,this.finSlope,1.2,finAR),finCl=finPolar.cl;
     this.load.set(-fw.z,0,fw.x).normalize().multiplyScalar(finQ*fin.area_m2*finCl);
-    this.load.addScaledVector(fw,-finQ*fin.area_m2*(.01+(fin.root_chord_m+fin.tip_chord_m)*.04+finCl**2/(Math.PI*2*fin.height_m**2/fin.area_m2*.78))/Math.max(.1,finSpeed));
+    this.load.addScaledVector(fw,-finQ*fin.area_m2*(.01+(fin.root_chord_m+fin.tip_chord_m)*.04+finCl**2/(Math.PI*finAR*.78)+finPolar.drag)/Math.max(.1,finSpeed));
     this.addForce(this.load,this.finAC);
     // Fuselage crossflow gives side force for knife-edge and yaw drag.
     const fuselageFlow=this.flow(this.fuselageAC,this.tmp),fuselageQ=.5*RHO*fuselageFlow.lengthSq();
