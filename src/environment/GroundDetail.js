@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Close-range ground. Each tile is a top-down picture of real-scale turf with
 // its normals. Only its contrast is used: the survey atlas keeps the colour of
-// every parcel. A site photograph can replace a file without further edits.
+// every parcel. Rebake the tile to match site photographs.
 export const TURF_M=2.4;
 const files={turf:'ground_turf_diff.jpg',turfNormal:'ground_turf_nor.jpg'};
 
