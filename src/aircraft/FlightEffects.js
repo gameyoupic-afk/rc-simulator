@@ -138,11 +138,24 @@ export class FlightEffects{
   }
 }
 
+// Whether a static box stays under the lowest sight line of the binoculars.
+export function belowSight(box,eye,lowest){
+  const dx=Math.max(box.min.x-eye.x,0,eye.x-box.max.x),dz=Math.max(box.min.z-eye.z,0,eye.z-box.max.z);
+  return lowest>0&&box.max.y+.05<eye.y+Math.hypot(dx,dz)*Math.tan(lowest);
+}
 export class BinocularView {
   constructor(renderer,scene,frame){
     this.renderer=renderer;this.scene=scene;this.frame=frame;
     this.camera=new THREE.PerspectiveCamera(5,1,.05,14000);
     this.viewport=new THREE.Vector4();this.scissor=new THREE.Vector4();this.size=new THREE.Vector2();
+  }
+  // Plant batches around the pilot surround the camera, so frustum culling
+  // keeps them although the narrow view passes over them. Measure them once.
+  collect(){
+    this.plants=[];
+    this.scene.traverse(o=>{
+      if(o.isInstancedMesh)this.plants.push({mesh:o,box:new THREE.Box3().setFromObject(o)});
+    });
   }
   render(views,flight,show){
     const distance=views.station.distanceTo(flight.position);
@@ -158,10 +171,18 @@ export class BinocularView {
     // Aim an approximately 2.4-metre field of view at the aircraft.
     this.camera.fov=THREE.MathUtils.clamp(2*Math.atan(1.2/distance)*180/Math.PI,.23,5);
     this.camera.updateProjectionMatrix();
-    const oldTest=r.getScissorTest();
+    const oldTest=r.getScissorTest(),autoShadow=r.shadowMap.autoUpdate;
+    // The main pass has just drawn this frame's shadow map; do not redraw it.
+    r.shadowMap.autoUpdate=false;
+    const eye=views.station,lowest=Math.asin(THREE.MathUtils.clamp((flight.position.y-eye.y)/distance,-1,1))
+      -THREE.MathUtils.degToRad(this.camera.fov/2);
+    const skipped=[];
+    for(const {mesh,box} of this.plants??[])if(belowSight(box,eye,lowest)){
+      skipped.push([mesh,mesh.layers.mask]);mesh.layers.mask=0;
+    }
     r.getViewport(this.viewport);r.getScissor(this.scissor);
     r.setScissorTest(true);r.setScissor(x,y,w,h);r.setViewport(x,y,w,h);
     try{r.clear();r.render(this.scene,this.camera);}
-    finally{r.setViewport(this.viewport);r.setScissor(this.scissor);r.setScissorTest(oldTest);}
+    finally{for(const [mesh,mask] of skipped)mesh.layers.mask=mask;r.shadowMap.autoUpdate=autoShadow;r.setViewport(this.viewport);r.setScissor(this.scissor);r.setScissorTest(oldTest);}
   }
 }

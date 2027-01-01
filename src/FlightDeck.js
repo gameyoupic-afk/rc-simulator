@@ -60,13 +60,16 @@ export class FlightDeck {
     const saved=read('sagot.deck');
     const prefs=saved&&typeof saved==='object'?saved:{};
     const store=()=>save('sagot.deck',prefs);
+    // Older versions stored the chase view even when it was never chosen.
+    // Move those profiles to the pilot view once; later choices are kept.
+    if(!prefs.pilotDefault){prefs.pilotDefault=true;prefs.camera=1;}
     const choose=n=>{
       prefs.camera=n;
       for(const b of all('[data-camera]'))b.setAttribute('aria-pressed',+b.dataset.camera===n);
       store();
     };
     for(const b of all('[data-camera]'))b.onclick=()=>choose(+b.dataset.camera);
-    choose([1,2,3,4].includes(prefs.camera)?prefs.camera:2);
+    choose([1,2,3,4].includes(prefs.camera)?prefs.camera:1);
     for(const id of ['time','weather','quality','adaptive','metrics','brightness','dof']){
       const input=el(id),property=input.type==='checkbox'?'checked':'value';
       const pick=document.querySelector('[data-pick="'+id+'"]');
