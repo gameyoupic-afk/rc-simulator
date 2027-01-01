@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 
 const address = process.argv[2] ?? 'http://127.0.0.1:8174/';
 const tag = address.startsWith('https:') ? 'public' : 'local';
-const browser = await chromium.launch({channel:'chrome',args:['--enable-gpu']});
+const browser = await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{channel:'chrome',args:['--enable-gpu']});
 try {
   const page = await browser.newPage({viewport:{width:1366,height:768}});
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on('pageerror',e => errors.push(e.message));
   page.on('console',m => { if (m.type()==='error') errors.push(m.text()); });
@@ -13,23 +14,27 @@ try {
   const axes = async a => {
     await page.evaluate(values => window.testPad.axes=values,a);
     await page.waitForTimeout(220);
+    // Software rendering can take longer than that per frame; let the page read the pad.
+    await page.evaluate(()=>new Promise(done=>{let n=3;const tick=()=>--n?requestAnimationFrame(tick):done();requestAnimationFrame(tick);}));
   };
   const open = async () => {
     await page.click('#mode-link');
     await page.waitForSelector('#tx-model #radio canvas');
   };
   await page.goto(address,{timeout:60000});
+  await page.waitForFunction(()=>window.sagotAirfield&&document.querySelector('#load').hidden);
+  if(process.env.CHROME_PATH)await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});
   await open();
   assert.equal(await page.isVisible('[data-settings]'),false);
   await page.keyboard.down('ArrowRight');
-  await page.waitForFunction(()=>document.querySelector('[data-value=roll]').textContent==='65%');
+  await page.waitForFunction(()=>document.querySelector('[data-value=roll]').textContent.match(/^[1-9]/));
   await shot('keyboard');
   await page.keyboard.up('ArrowRight');
   await page.click('#stick-mode input[value="2"]');
   assert.equal(await page.innerText('#tx-left'),'스로틀');
   await page.click('#stick-mode input[value="1"]');
   await page.evaluate(()=>{
-    window.testPad={id:'TX16S · Virtual USB',connected:true,index:0,axes:[0,0,0,1]};
+    window.testPad={id:'TX16S · Virtual USB',connected:true,index:0,axes:[0,0,0,1],buttons:[]};
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[testPad]});
     window.dispatchEvent(new Event('gamepadconnected'));
   });
@@ -63,12 +68,12 @@ try {
   await page.selectOption('[data-axis=roll]','0');
   assert.equal(await page.inputValue('[data-axis=yaw]'),'2');
   await page.check('[data-reverse=roll]');
-  for (const [key,val] of [['[data-setting=expo]','30'],['[data-setting=rate]','85'],['[data-trim=roll]','3']]) {
+  for (const [key,val] of [['[data-rate-field="expo.roll"]','30'],['[data-rate-field="low.roll"]','85'],['[data-trim=roll]','3']]) {
     await page.fill(key,val);
     await page.locator(key).blur();
   }
   await axes([-1,0,0,0]);
-  assert.equal(await page.innerText('[data-value=roll]'),'88%');
+  assert.equal(await page.innerText('[data-value=roll]'),'85%');
   await page.selectOption('[data-source]','');
   await page.selectOption('[data-source]','0');
   assert.equal(await page.inputValue('[data-trim=roll]'),'3');

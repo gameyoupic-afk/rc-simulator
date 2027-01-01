@@ -38,7 +38,7 @@ export function instantiateAircraft(entry,surface) {
   const flight=new ConfiguredFlight(entry.config,surface),regions=entry.config.model_asset.wheel_regions_m;
   if(regions){
     const wheels=new WheelRig(aircraft,flight,regions),update=aircraft.userData.update;
-    aircraft.userData.update=(...args)=>{update?.(...args);wheels.update(args[3]);};
+    aircraft.userData.update=(...args)=>{wheels.prepare();update?.(...args);wheels.update(args[3]);};
   }
   return {aircraft,flight,
     audioType:entry.propulsion_type==='EDF'?'edf':'prop'};

@@ -153,6 +153,7 @@ export class FlightDeck {
     };
     el('launch').onclick=()=>{
       hud.tx.reset();
+      hud.onLaunch?.();
       this.home=false;
       el('briefing').hidden=true;
       el('hud').hidden=false;

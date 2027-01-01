@@ -4,7 +4,7 @@ export const aircraftRegistry = {
   "angel-f3a": {
     id: "angel-f3a",
     name: "Skywing ANGEL F3A 48-inch PP 30E",
-    modelUrl: new URL("../../assets/aircraft/angel-web.glb", import.meta.url).href,
+    modelUrl: new URL("../../assets/aircraft/angel_rigged.glb", import.meta.url).href,
     geometry: {
       wingspanM: 1.219,
       fuselageLengthM: 1.259,

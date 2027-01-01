@@ -1,4 +1,6 @@
 import {Quaternion,Vector3} from 'three';
+import {applyRates} from '../input/RateSettings.js';
+import {validRates} from '../input/RateRules.js';
 import {FLIGHT_STEP} from '../core/PhysicsClock.js';
 
 // One flight, stored twice on purpose:
@@ -135,6 +137,7 @@ export function replayFlight(flight){
 // physics change it shows what the same sticks would do now.
 export function refly(recording,flight){
   const {start,boundaryM}=recording.header;
+  applyRates(flight.controls,validRates(recording.header.rates)?recording.header.rates:null,flight.config);
   flight.reset(new Vector3(start.x,start.y,start.z),start.headingDeg);
   const again=new FlightRecording(recording.header);again.state(flight);
   const command={},wind={};

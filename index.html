@@ -126,6 +126,7 @@
   <div id="perf" hidden></div>
   <div id="binocular" hidden aria-label="쌍안경 확대창"><span>BINOCULAR</span></div>
   <div id="edf-telemetry" hidden class="glass">
+    <details id="surface-box" open><summary>조종면 · 플랩 · 기어</summary><div id="surface-hud" class="surface-monitor"></div></details>
     <div id="telemetry-data"></div>
     <div id="aircraft-switch-toolbar">
       <button type="button" data-aircraft-action="gear" title="G">기어</button>
@@ -202,6 +203,7 @@
       </div>
       <div data-page id="controls" hidden>
         <section class="radio-view">
+          <div class="servo-check"><b>기체 움직임 확인</b><canvas id="servo-view" width="640" height="360" role="img" aria-label="스틱에 따라 움직이는 기체"></canvas><div id="surface-setup" class="surface-monitor"></div></div>
           <div class="tx-stage">
             <div class="tx-caption">TX16S <span>MKII</span><b id="tx-source"></b></div>
             <div id="tx-model"></div>
@@ -215,7 +217,7 @@
       <label><input type="radio" name="stick-mode" value="1"><strong>Mode 1</strong><small>오른쪽 스로틀</small></label>
       <label><input type="radio" name="stick-mode" value="2"><strong>Mode 2</strong><small>왼쪽 스로틀</small></label>
     </fieldset>
-          <div id="tx"></div><fieldset id="aircraft-switch-map" hidden><legend>기체 스위치 지정 (USB)</legend>
+          <div id="tx"></div><fieldset id="rates"></fieldset><fieldset id="aircraft-switch-map" hidden><legend>기체 스위치 지정 (USB)</legend>
   <label>기어 <select data-aircraft-switch="gear"></select></label>
   <label>플랩 <select data-aircraft-switch="flap"></select></label>
   <label>자이로 <select data-aircraft-switch="gyro"></select></label>
@@ -233,7 +235,7 @@
         <div class="presets"><button data-level="80,35">기본</button><button data-level="90,12">조종 집중</button><button data-level="0,55">자연음만</button></div>
         <p>기체음은 거리와 회전수에 따라 달라집니다. 바람 소리는 돌풍을 포함한 현재 풍속이 4 m/s 이상일 때만 들립니다. 새소리와 바람 소리는 자연음으로 조절하세요.</p>
       </div>
-      <div data-page id="guide" hidden><p><b>Vulcan / Voodoo</b> — G 기어, L 플랩 3단, Y 자이로 OFF/SPORT/SAFE, R 레이트 LOW/HIGH, B 누르는 동안 휠 브레이크(Voodoo), F1 공력 분석. USB 스위치는 송신기 설정에서 배정합니다.</p>
+      <div data-page id="guide" hidden><p><b>Vulcan / Voodoo</b> — G 기어, L 플랩 3단, Y 자이로 OFF/SPORT/SAFE, R 레이트 LOW/HIGH, B 누르는 동안 휠 브레이크(Voodoo), F1 공력 분석. 준비 화면에서도 조종키와 G, L을 누르면 조종면과 기어가 바로 움직입니다. USB 스위치는 송신기 설정에서 배정합니다.</p>
         <p>활주로에서 W를 눌러 가속한 뒤 대기 속도 약 55~65 km/h에서 ↓를 짧게 당기세요. 수평 비행에서는 S로 출력을 줄이세요.</p>
     <dl>
       <dt>W / S · X</dt><dd>출력 증가 / 감소 · 차단</dd>

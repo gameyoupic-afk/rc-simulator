@@ -257,7 +257,7 @@ export class Transmitter {
   }
 
   preview() {
-    let input, sticks = noCommand();
+    let input, raw, sticks = noCommand();
     if (this.device) {
       const pad = this.currentPad();
       if (!pad) {
@@ -267,7 +267,7 @@ export class Transmitter {
       }
       const draft = this.sweep;
       const settings = draft?.step === 2 ? { ...this.settings, calibration: draft.ranges } : this.settings;
-      input = decode(pad.axes, settings, sticks);
+      input = decode(pad.axes, settings, sticks, this.aircraftProfile);
       if (draft) {
         const ready = draft.sample(pad.axes);
         this.next.disabled = !Object.values(ready).every(Boolean);
@@ -287,6 +287,11 @@ export class Transmitter {
       this.previewThrottle = input.throttle;
       this.taps.clear();
     }
+    // The servo check takes the stick command; the meters show what expo and
+    // rates of the selected aircraft make of it.
+    raw = input ?? noCommand();
+    this.previewCommand = this.sweep ? noCommand() : raw;
+    if (input && this.shape) input = { ...raw, ...Object.fromEntries(['roll', 'pitch', 'yaw'].map(key => [key, this.shape(key, raw[key])])) };
     for (const row of this.meters) {
       const key = row.dataset.meterKey;
       const zero = key === 'throttle' ? 0 : 50;
@@ -333,8 +338,6 @@ export class Transmitter {
     const axisOptions = Array.from(pad.axes, (_, i) => '<option value="' + i + '">축 ' + (i + 1) + '</option>').join('');
     this.options.innerHTML = `
       <div class="tx-row"><h3>채널 설정</h3>
-        <label>듀얼 레이트 % <input type="number" min="10" max="100" data-setting="rate"></label>
-        <label>엑스포 % <input type="number" min="0" max="90" data-setting="expo"></label>
         <button type="button" data-defaults>기본값</button>
       </div>
       <div class="tx-channels">

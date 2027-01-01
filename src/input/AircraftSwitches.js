@@ -50,7 +50,11 @@ export class AircraftSwitches {
     }
     if(!this.config.aircraft_physics.ground_and_damage.retractable)this.gearDown=true;
     if(!this.config.aircraft_physics.control_dynamics.max_throw_deg.flap_landing)this.flap=0;
-    return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,brake};
+    return this.apply({...cmd,brake});
+  }
+  // Current switch positions without reading the transmitter.
+  apply(cmd){
+    return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,brake:cmd.brake??0};
   }
   mount(root){
     for(const key of ['gear','flap','gyro','rate','brake']){

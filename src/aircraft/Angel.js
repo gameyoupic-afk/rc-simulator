@@ -1,6 +1,7 @@
 import { aircraftRegistry, defaultAircraftId } from '../config/aircraft.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ControlSurfaces } from './ControlSurfaces.js';
 
 // Loading and network-error fallback only. Never swap out a loaded scan.
 function silhouette() {
@@ -90,32 +91,6 @@ function blades(mesh) {
   return rotor;
 }
 
-// Approximate hinge lines in the supplied mesh. Relative morph targets
-// preserve the neutral scan and avoid cracks at shared control-surface edges.
-function rig(mesh) {
-  const g=mesh.geometry;
-  const p=g.attributes.position;
-  const deltas=Array.from({length:3},()=>new THREE.BufferAttribute(new Float32Array(p.count*3),3));
-  const smooth=THREE.MathUtils.smoothstep;
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i)-hub.x,y=p.getY(i),z=p.getZ(i),r=Math.abs(x);
-    if(z>-.055 && z<.016 && r>.095){
-      const arm=.016-z;
-      deltas[0].setY(i,-Math.sign(x)*arm*.35*smooth(r,.095,.135));
-    }
-    if(z<-.49 && y>.125 && y<.161 && r>.014){
-      deltas[1].setY(i,(-.49-z)*.34*smooth(r,.014,.036));
-    }
-    if(z<-.521 && r<.014 && y>.09){
-      deltas[2].setX(i,-(-.521-z)*.43*smooth(y,.09,.115));
-    }
-  }
-  g.morphAttributes.position=deltas;
-  g.morphTargetsRelative=true;
-  mesh.updateMorphTargets();
-  return mesh.morphTargetInfluences;
-}
-
 // Approximate blade coverage decreases with radius and tapers at the tips.
 function propDisc(){
   const size=64, pixels=new Uint8Array(size*size*2);
@@ -143,12 +118,8 @@ export function createAngel(){
   blur.position.copy(hub);
   blur.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),shaft);
   let rotor,controls;
-  lod.userData.update=(dt,rpm,servos={})=>{
-    if(controls){
-      controls[0]=servos.roll??0;
-      controls[1]=servos.pitch??0;
-      controls[2]=servos.yaw??0;
-    }
+  lod.userData.update=(dt,rpm,servos,flight)=>{
+    controls?.update(flight);
     if(!rotor)return;
     // Above twelve revolutions per second use a disc to avoid temporal aliasing.
     rotor.visible=rpm<720;
@@ -162,10 +133,10 @@ export function createAngel(){
     scene.rotation.y=Math.PI;
     scene.position.set(-.0054,-.17,.13);
     const mesh=scene.getObjectByProperty('isMesh',true);
-    mesh.castShadow=mesh.receiveShadow=true;
+    scene.traverse(node=>{if(node.isMesh)node.castShadow=node.receiveShadow=true;});
     if(mesh.material.map)mesh.material.map.anisotropy=8;
     rotor=blades(mesh);
-    controls=rig(mesh);
+    controls=new ControlSurfaces(scene);
     mesh.add(blur);
     near.remove(near.children[0]);
     near.add(scene);

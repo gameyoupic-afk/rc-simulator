@@ -1,5 +1,6 @@
 // Only game settings are eligible for a snapshot. Auth state and unrelated
 // storage on the same GitHub Pages origin must never be included.
+import {validRateStore} from '../input/RateRules.js';
 const txPrefix='sagot.tx.v1.';
 const axes=['roll','pitch','yaw','throttle'];
 const bounded=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
@@ -18,6 +19,7 @@ function transmitter(s){
 }
 const rules={
   'sagot.stickMode':mode,
+  'sagot.rates.v1':validRateStore,
   'sagot.badges':x=>Number.isInteger(x)&&bounded(x,0,15),
   'sagot-audio-v1':s=>object(s)&&bool(s.enabled)&&bounded(s.engine,0,1)&&bounded(s.nature,0,1),
   'sagot.wind':s=>object(s)&&bounded(s.speed,0,12)&&[0,45,47,90,135,180,225,270,315].includes(s.from)

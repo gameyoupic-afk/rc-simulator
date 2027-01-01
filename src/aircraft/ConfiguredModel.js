@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {ControlSurfaces} from './ControlSurfaces.js';
 
 // Separate only the documented blade envelope from a merged asset. Preserve
 // all original attributes/UVs; no source file mutation. Return null rather
@@ -43,7 +44,7 @@ export function createConfiguredModel(entry){
     .map(x=>new THREE.Vector3(...x).sub(cg));
   // Intentionally no fabricated substitute geometry after an asset failure.
   const empty=new THREE.Group();near.add(empty);
-  let animated=[],model,propeller,bladeSkin,blur,phase=0;
+  let controls,model,propeller,bladeSkin,blur,phase=0;
   if(p.propulsion.type==='PROPELLER'){
     const diameter=m.visual_propeller?.visual_radius_m??p.propulsion.prop_diameter_m/2;
     blur=new THREE.Mesh(new THREE.CircleGeometry(diameter,48),new THREE.MeshBasicMaterial({
@@ -55,9 +56,7 @@ export function createConfiguredModel(entry){
     blur.visible=false;near.add(blur);
   }
   lod.userData.update=(dt,rpm,servos,flight)=>{
-    for(const {node,rest,axis,direction} of animated){
-      node.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromAxisAngle(axis,direction*(1-flight.gearExtension)*Math.PI/2));
-    }
+    controls?.update(flight);
     const fade=blur&&lod.userData.loaded?bladeBlur(rpm):0;
     if(blur){
       blur.visible=fade>0;
@@ -92,10 +91,7 @@ export function createConfiguredModel(entry){
     lod.userData.assetBounds=bounds;
     if(Math.max(Math.abs(bounds.x-expected.width_x),Math.abs(bounds.y-expected.height_y),Math.abs(bounds.z-expected.length_z))>.01)
       console.warn('GLB nominal bounds differ',bounds,expected);
-    for(const [name,axis,direction] of [['Gear_Nose',[1,0,0],1],['Gear_L',[0,0,1],1],['Gear_R',[0,0,1],-1],['Gear_Tail',[1,0,0],-1]]){
-      const node=model.getObjectByName(name);
-      if(node)animated.push({node,rest:node.quaternion.clone(),axis:new THREE.Vector3(...axis),direction});
-    }
+    controls=new ControlSurfaces(model);
     propeller=model.getObjectByName('Propeller')??model.getObjectByName('Prop');
     if(propeller?.isMesh&&m.visual_propeller){
       // Blades fade out at speed while the spinner keeps turning around the shaft.
@@ -128,7 +124,7 @@ export function createConfiguredModel(entry){
         lod.userData.propellerSeparated=true;
       }
     }
-    lod.userData.gearAnimation=animated.length>0;
+    lod.userData.gearAnimation=controls.legs.length>0;
     lod.userData.mergedMesh=m.merged_mesh;
     near.remove(empty);near.add(model);lod.userData.loaded=true;
   },undefined,error=>{lod.userData.failed=true;console.error('Aircraft GLB failed',entry.aircraft_id,error);});

@@ -52,6 +52,18 @@
 .tx-channels{display:grid;grid-template-columns:auto minmax(70px,1fr) auto auto;align-items:center;gap:7px 4%;padding-bottom:8px}
 .tx-channels input[type=checkbox]{justify-self:center;width:18px;height:18px}
 .tx-channels span:nth-child(-n+4){color:#b6d4f2;font-size:.9em}
+.servo-check{margin-bottom:12px;border:1px solid var(--line);background:#06192b80;padding:10px 12px}
+.servo-check canvas{display:block;position:static;width:100%;height:auto;aspect-ratio:16/9;margin:8px 0;background:#0a2440;border-radius:4px}
+#rates{border:1px solid var(--line);border-radius:5px;margin:12px 0 0;padding:8px 14px 10px;min-width:0}
+#rates legend{font-weight:bold;padding:0 6px}
+.rate-grid{display:grid;grid-template-columns:5.6em repeat(3,minmax(4em,1fr)) 8em;gap:5px 10px;align-items:center;font-variant-numeric:tabular-nums}
+.rate-grid span{font-size:12px;color:#b6d4f2}
+#controls .rate-grid input{width:100%;min-width:0;padding-block:4px}
+.servo-check svg{display:none}
+.rate-grid output{white-space:nowrap;text-align:right;color:var(--sky);font-weight:700}
+.rate-foot{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:8px}
+#panel .rate-foot button{flex:none;padding:5px 13px;min-height:0;height:auto}
+@media(max-width:760px){.rate-grid{grid-template-columns:4.9em repeat(3,minmax(0,1fr)) 6.6em;gap:5px;font-size:12px}}
 [data-wizard]{margin-top:15px;line-height:1.6}
 [data-wizard] ol{margin:0 0 13px;padding:0;list-style:none;display:flex;gap:5px}
 [data-wizard] li{flex:1;padding:7px 0;border-bottom:2px solid var(--line);color:#a8c7e3;text-align:center}

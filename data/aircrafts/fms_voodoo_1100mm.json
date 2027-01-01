@@ -3,7 +3,7 @@
   "display_name": "FMS 1100mm P-51 Mustang V2 Voodoo (4S PNP)",
   "sku": "FMS134PVD",
   "model_asset": {
-    "file": "voodoo_sealed.glb",
+    "file": "voodoo_rigged.glb",
     "root_node": "P51_Voodoo_1100mm",
     "merged_mesh": true,
     "visual_propeller": {

@@ -46,9 +46,11 @@ export class WheelRig {
       if(points.length)this.skins.push({position,points,toMesh:new Matrix3().setFromMatrix4(toBody.invert())});
     });
   }
+  // Measure the tyres while every gear leg is still in its modelled position.
+  prepare(){if(!this.skins&&this.aircraft.userData.loaded)this.bind();}
   update(flight=this.flight){
     if(!this.aircraft.userData.loaded)return;
-    if(!this.skins)this.bind();
+    this.prepare();
     this.inverse.copy(flight.quaternion).conjugate();
     let moved=false;
     flight.wheels.forEach((w,k)=>{

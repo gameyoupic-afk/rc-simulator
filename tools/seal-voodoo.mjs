@@ -14,12 +14,12 @@ const mad=(a,b,t)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t],len=a=>Math.hypot(...a)
 const unit=a=>{const l=len(a);return l>1e-12?a.map(x=>x/l):[0,0,0];};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 
-export function readMesh(bytes){
+export function readMesh(bytes,mesh=0){
   const size=bytes.readUInt32LE(12),json=JSON.parse(bytes.toString('utf8',20,20+size)),base=28+size;
   const view=i=>{const v=json.bufferViews[i],s=base+(v.byteOffset??0);return bytes.subarray(s,s+v.byteLength);};
   const array=i=>{const a=json.accessors[i],raw=Uint8Array.from(view(a.bufferView)).buffer;
     return a.componentType===5126?new Float32Array(raw):a.componentType===5125?new Uint32Array(raw):new Uint16Array(raw);};
-  const p=json.meshes[0].primitives[0];
+  const p=json.meshes[mesh].primitives[0];
   return {json,view,position:array(p.attributes.POSITION),uv:array(p.attributes.TEXCOORD_0),
     normal:array(p.attributes.NORMAL),index:array(p.indices)};
 }
@@ -154,8 +154,13 @@ function build(source){
     console.log(name,{faces:faces.length/3,added:sealed.faces.length/3,borders:sealed.borders,capped:sealed.capped});
     return {name,pos,nor,uv,index};
   });
-  const out={asset:{version:'2.0',generator:'tools/seal-voodoo.mjs'},scene:0,scenes:[{nodes:[0]}],
-    nodes:skins.map((s,i)=>({name:s.name,mesh:i,...(i?{}:{children:[1,2]})})),meshes:[],materials:json.materials,
+  return writeGlb(mesh,skins,skins.map((s,i)=>({name:s.name,mesh:i,...(i?{}:{children:[1,2]})})),'tools/seal-voodoo.mjs');
+}
+// One shared material and its images, one mesh per skin, and the given nodes.
+export function writeGlb(mesh,skins,nodes,generator){
+  const {json}=mesh;
+  const out={asset:{version:'2.0',generator},scene:0,scenes:[{nodes:[0]}],
+    nodes,meshes:[],materials:json.materials,
     textures:json.textures,samplers:json.samplers,images:[],accessors:[],bufferViews:[],buffers:[]};
   const chunks=[];let offset=0;
   const push=(data,target)=>{

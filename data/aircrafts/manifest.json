@@ -7,7 +7,7 @@
       "category": "F3A",
       "propulsion_type": "PROPELLER",
       "config_path": "data/aircrafts/angel_f3a.json",
-      "model_path": "assets/aircraft/angel-web.glb",
+      "model_path": "assets/aircraft/angel_rigged.glb",
       "visual_rig": "angel"
     },
     {
@@ -16,7 +16,7 @@
       "category": "WARBIRD_RACER",
       "propulsion_type": "PROPELLER",
       "config_path": "data/aircrafts/fms_voodoo_1100mm.json",
-      "model_path": "assets/models/voodoo_sealed.glb"
+      "model_path": "assets/models/voodoo_rigged.glb"
     },
     {
       "aircraft_id": "freewing_vulcan_70mm_edf_6s",
@@ -24,7 +24,7 @@
       "category": "EDF_JET",
       "propulsion_type": "EDF",
       "config_path": "data/aircrafts/freewing_vulcan_70mm.json",
-      "model_path": "assets/models/vulcan_70mm_optimized.glb"
+      "model_path": "assets/models/vulcan_rigged.glb"
     }
   ]
 }

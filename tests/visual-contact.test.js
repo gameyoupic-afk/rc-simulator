@@ -13,25 +13,29 @@ const entries=JSON.parse(fs.readFileSync(file('data/aircrafts/manifest.json'))).
 // Same registration as the browser loaders, without textures.
 function rigged(entry,surface){
   const config=JSON.parse(fs.readFileSync(file(entry.config_path))),flight=new ConfiguredFlight(config,surface);
-  const mesh=new Mesh(new BufferGeometry()),holder=new Group(),near=new Group(),lod=new LOD();
-  mesh.geometry.setAttribute('position',new BufferAttribute(readMesh(fs.readFileSync(file(entry.model_path))).position,3));
+  const holder=new Group(),near=new Group(),lod=new LOD(),bytes=fs.readFileSync(file(entry.model_path)),meshes=[];
+  for(const {mesh:i,translation} of readMesh(bytes).json.nodes){
+    const mesh=new Mesh(new BufferGeometry());mesh.geometry.setAttribute('position',new BufferAttribute(readMesh(bytes,i).position,3));
+    if(translation)mesh.position.fromArray(translation);
+    holder.add(mesh);meshes.push(mesh);
+  }
   if(entry.visual_rig==='angel'){holder.rotation.y=Math.PI;holder.position.set(-.0054,-.17,.13);}
   else holder.position.copy(flight.cg).negate();
-  holder.add(mesh);near.add(holder);lod.addLevel(near,0);lod.userData.loaded=true;
-  return {flight,lod,mesh,rig:new WheelRig(lod,flight,config.model_asset.wheel_regions_m)};
+  near.add(holder);lod.addLevel(near,0);lod.userData.loaded=true;
+  return {flight,lod,meshes,rig:new WheelRig(lod,flight,config.model_asset.wheel_regions_m)};
 }
-function lowest({flight,lod,mesh}){
+function lowest({flight,lod,meshes}){
   lod.position.copy(flight.position);lod.quaternion.copy(flight.quaternion);lod.updateMatrixWorld(true);
-  const p=new Vector3(),low=flight.wheels.map(()=>Infinity),a=mesh.geometry.attributes.position;
+  const p=new Vector3(),low=flight.wheels.map(()=>Infinity);
   const wheels=flight.wheels.map(w=>w.arm.clone().applyMatrix4(lod.matrixWorld));
-  for(let i=0;i<a.count;i++){
+  for(const mesh of meshes)for(let i=0,a=mesh.geometry.attributes.position;i<a.count;i++){
     p.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld);
     wheels.forEach((w,k)=>{if(Math.abs(p.x-w.x)<.04&&Math.abs(p.z-w.z)<.045)low[k]=Math.min(low[k],p.y);});
   }
   return low;
 }
 for(const entry of entries)test(entry.aircraft_id+': rendered tyres rest within 1 mm of the ground and recover in the air',()=>{
-  const s=rigged(entry),original=s.mesh.geometry.attributes.position.array.slice();
+  const s=rigged(entry),shapes=()=>s.meshes.map(m=>m.geometry.attributes.position.array.slice()),original=shapes();
   for(let i=0;i<240;i++)s.flight.step(dt,{gyro:0,throttle:0});
   const before=lowest(s),y=s.flight.position.y;
   s.rig.update();
@@ -40,7 +44,7 @@ for(const entry of entries)test(entry.aircraft_id+': rendered tyres rest within 
   assert(after.every(x=>Math.abs(x)<=.001),after.join());
   assert.equal(s.flight.position.y,y);
   s.flight.position.y=50;s.flight.step(dt,{gyro:0});s.rig.update();
-  assert.deepEqual(s.mesh.geometry.attributes.position.array,original);
+  assert.deepEqual(shapes(),original);
   // Restart settles again without accumulating the earlier deformation.
   s.flight.reset();for(let i=0;i<240;i++)s.flight.step(dt,{gyro:0,throttle:0});s.rig.update();
   assert(lowest(s).every(x=>Math.abs(x)<=.001));
