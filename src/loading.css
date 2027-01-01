@@ -1,0 +1,66 @@
+/* Loading screen. Animate only transform and opacity here: the main thread is
+   busy building the airfield and cannot repaint. */
+#load{display:block;overflow:hidden;background:#0b2746;color:#f7fbff;letter-spacing:0;word-break:keep-all;font-size:clamp(13px,1vw,19px);transition:opacity .8s ease,visibility 0s .8s}
+#load[hidden]{display:block!important;opacity:0;visibility:hidden;pointer-events:none}
+#load[hidden] *{animation-play-state:paused}
+#load:empty{display:none!important}
+#load img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
+.load-sky{position:absolute;inset:0;animation:load-drift 26s ease-out both}
+.load-sky img{inset:0;width:100%;height:100%;object-fit:cover;object-position:35% 60%}
+.load-plane{position:absolute;left:38%;top:14%;width:min(56vw,112vh);aspect-ratio:5/3;animation:load-arrive 1.5s cubic-bezier(.16,.8,.3,1) both}
+.load-plane div{position:absolute;inset:0;animation:load-float 7s ease-in-out infinite alternate}
+.load-plane img{inset:0;width:100%;height:100%;object-fit:contain}
+.load-air{position:absolute;inset:0;overflow:hidden}
+.load-air i{position:absolute;left:0;width:34vw;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#fff9 35%,transparent);opacity:0;animation:load-rush 1.9s linear infinite}
+.load-air i:nth-child(1){top:21%}
+.load-air i:nth-child(2){top:34%;animation-duration:1.4s;animation-delay:-.6s}
+.load-air i:nth-child(3){top:47%;animation-duration:2.3s;animation-delay:-1.5s}
+.load-air i:nth-child(4){top:58%;animation-duration:1.2s;animation-delay:-.9s}
+.load-air i:nth-child(5){top:68%;animation-duration:1.7s;animation-delay:-.2s}
+.load-shade{position:absolute;inset:0;background:linear-gradient(90deg,#041425e6,#061b34b0 20%,#0a264447 36%,transparent 50%),linear-gradient(0deg,#04152af5,#05192ea8 20%,transparent 40%,transparent 84%,#05192e73)}
+.load-brand{position:absolute;left:6.9vw;top:18vh;width:clamp(210px,24vw,430px);animation:load-rise .9s .1s ease-out both}
+.load-brand svg{display:block;width:100%}
+.load-brand p{display:flex;gap:.9em;margin:1.5em 0 0;color:#e3eef9}
+.load-brand span{white-space:nowrap}
+.load-brand span+span{border-left:1px solid #fffa;padding-left:.9em}
+.load-tip{position:absolute;left:6.9vw;bottom:24vh;width:min(33em,40vw);min-height:6.6em;padding-left:1.2em;border-left:2px solid var(--sky);animation:load-rise .7s ease-out both}
+.load-tip small{display:block;color:var(--sky);font-weight:700;letter-spacing:.16em;font-size:.8em;margin:0 0 .5em}
+.load-tip b{font-size:1.32em}
+.load-tip p{margin:.45em 0 0;font-size:1.08em;text-wrap:pretty;line-height:1.65;color:#e0ecf8}
+.load-foot{position:absolute;left:6.9vw;right:6.9vw;bottom:7vh}
+.load-status{font-size:1.06em;display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.load-status strong{color:var(--sky);font-size:2.3em;line-height:1;font-weight:700}
+.load-status small{display:inline;font-size:.5em;margin-left:.15em}
+/* The progress bar is a runway: lit behind the aircraft, dashed ahead of it. */
+.runway{position:relative;height:16px;margin-top:14px;--done:0}
+.runway-strip{position:absolute;inset:0;overflow:hidden;border-radius:3px;background:#0a1c30b8;box-shadow:inset 0 0 0 1px var(--line)}
+.runway-strip:before{content:"";position:absolute;left:34px;right:34px;top:7px;height:2px;background:repeating-linear-gradient(90deg,#fff9 0 18px,transparent 18px 34px)}
+.runway-strip:after{content:"";position:absolute;right:8px;top:3px;bottom:3px;width:14px;background:repeating-linear-gradient(0deg,#fffb 0 2px,transparent 2px 4px)}
+.runway-done{position:absolute;inset:0;z-index:1;overflow:hidden;background:linear-gradient(90deg,#3f8fca,#92d5ff);transform-origin:0 50%;transform:scaleX(var(--done));transition:transform .6s cubic-bezier(.3,.7,.3,1)}
+.runway-done:after{content:"";position:absolute;inset:0;width:30%;background:linear-gradient(90deg,transparent,#fffb,transparent);animation:load-sheen 1.8s linear infinite}
+.runway-head{position:absolute;inset:0;z-index:2;transform:translateX(calc(var(--done)*100%));transition:transform .6s cubic-bezier(.3,.7,.3,1)}
+.runway-head svg{position:absolute;left:-17px;top:-9px;width:34px;height:34px;transform:rotate(90deg);fill:#fff;filter:drop-shadow(0 0 6px #0a2a4a)}
+.failed .load-status{font-size:1.15em}
+.failed .load-status strong,.failed .runway,.failed .load-air,.failed .load-tip{display:none}
+@keyframes load-drift{from{transform:scale(1.14) translateX(-2%)}to{transform:scale(1.03) translateX(1%)}}
+@keyframes load-arrive{from{transform:translate(38%,16%) scale(.62);opacity:0}to{transform:none;opacity:1}}
+@keyframes load-float{from{transform:translate(-.6%,1.2%) rotate(-.9deg)}to{transform:translate(.8%,-1.4%) rotate(1.1deg)}}
+@keyframes load-rush{0%{transform:translateX(-35vw);opacity:0}20%,70%{opacity:.5}100%{transform:translateX(105vw);opacity:0}}
+@keyframes load-rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes load-sheen{from{transform:translateX(-110%)}to{transform:translateX(440%)}}
+@media(orientation:portrait){
+ .load-plane{left:2%;top:27%;width:96vw}
+ .load-brand{top:9vh;width:min(62vw,300px)}
+ .load-tip{width:auto;right:6.9vw;bottom:19vh;min-height:8.4em}
+ .load-shade{background:linear-gradient(0deg,#04152af7,#05192ecc 30%,transparent 56%,transparent 72%,#05192ecc)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #load{font-size:12px}
+ .load-brand{top:9vh;width:190px}
+ .load-brand p{margin-top:.8em;gap:.6em;font-size:.9em}
+ .load-brand span+span{padding-left:.6em}
+ .load-tip{bottom:27vh;width:44vw}
+}
+@media(prefers-reduced-motion:reduce){
+ #load *{animation:none!important}
+}

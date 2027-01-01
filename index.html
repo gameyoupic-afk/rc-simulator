@@ -8,6 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2396d6ff' d='M1 1h14v14H1z'/%3E%3Cpath fill='%236baadd' d='M17 1h14v14H17z'/%3E%3Cpath fill='%234064ad' d='M1 17h14v14H1z'/%3E%3Cpath fill='%2313223b' d='M17 17h14v14H17z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./src/style.css">
   <link rel="stylesheet" href="./src/deck.css?picker-v3">
+  <link rel="stylesheet" href="./src/loading.css">
   <link rel="stylesheet" href="./src/transmitter.css">
   <link rel="stylesheet" href="./src/cloud/account.css?pilot-id-v1">
   <script type="importmap">
@@ -50,10 +51,31 @@
   <symbol id="house" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"/></symbol>
   <symbol id="spin" viewBox="0 0 24 24"><path d="M6 7C-3 10 1 17 12 17s15-7 6-10m-9 7 3 3-3 3m3-17v7"/></symbol>
 </defs></svg>
-<div id="load" role="status">
-  <svg class="club-logo splash" role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg>
-  <div class="loading"><div><span id="stage">비행장 준비 중</span><strong id="percent">0%</strong></div>
-  <progress id="ready" aria-label="준비 진행률" value="0" max="100"></progress></div>
+<div id="load">
+  <div class="load-sky"><img src="./assets/loading/backdrop.webp" alt="" fetchpriority="high"></div>
+  <div class="load-plane"><div><img id="load-aircraft" alt="" fetchpriority="high"></div></div>
+  <div class="load-air" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="load-shade"></div>
+  <div class="load-brand">
+    <svg role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg>
+    <p><span>경기 화성시</span><span>RWY 047°</span><span>341.5 m</span></p>
+  </div>
+  <div class="load-tip"><small>비행 팁</small><b></b><p></p></div>
+  <div class="load-foot">
+    <div class="load-status"><span id="stage" role="status">비행장 준비 중</span><strong><span id="percent">0</span><small>%</small></strong></div>
+    <div id="ready" class="runway" role="progressbar" aria-label="준비 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="runway-strip"><div class="runway-done"></div></div>
+      <div class="runway-head"><svg aria-hidden="true"><use href="#follow"/></svg></div>
+    </div>
+  </div>
+  <script>
+    // Show the aircraft the address asks for, before any module has arrived.
+    (image=>{
+      const id=new URLSearchParams(location.search).get('aircraft'),show=name=>{image.src='./assets/loading/'+name+'.webp';};
+      image.onerror=()=>{image.onerror=null;show('angel-f3a');};
+      show(/^[\w-]+$/.test(id??'')?id:'angel-f3a');
+    })(document.getElementById('load-aircraft'));
+  </script>
 </div>
 <section id="briefing" hidden aria-label="비행 준비">
   <div class="hangar-top">
@@ -298,5 +320,5 @@
   <button id="cloud-logout" hidden>로그아웃</button>
   <button id="cloud-retry" hidden>다시 연결</button>
 </dialog>
-<script type="module" src="./src/main.js?picker-v3"></script>
+<script type="module" src="./src/main.js?loading-v1"></script>
 </body></html>

@@ -127,6 +127,6 @@ export function createConfiguredModel(entry){
     lod.userData.gearAnimation=controls.legs.length>0;
     lod.userData.mergedMesh=m.merged_mesh;
     near.remove(empty);near.add(model);lod.userData.loaded=true;
-  },undefined,error=>{lod.userData.failed=true;console.error('Aircraft GLB failed',entry.aircraft_id,error);});
+  },e=>{if(e.total)lod.userData.progress=e.loaded/e.total;},error=>{lod.userData.failed=true;console.error('Aircraft GLB failed',entry.aircraft_id,error);});
   return lod;
 }
