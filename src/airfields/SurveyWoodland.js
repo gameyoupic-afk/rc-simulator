@@ -17,7 +17,10 @@ const habits=[
   [.29,1.19,.85,.46,13,.15], // spreading
   [.23,.81,1.27,.63,12,.08], // narrow
   [.17,.91,.68,.94,18,.04], // tiered evergreen
-  [.12,1.02,1.06,.61,15,.11] // low, multi-stem
+  [.12,1.02,1.06,.61,15,.11], // low, multi-stem
+  // Wetland willow and bramble: leafy from the ground up, without a bare trunk.
+  [.045,.86,1.22,.42,17,.05],
+  [.03,.74,1.45,.58,15,.09]
 ];
 const V=THREE.Vector3,TAU=Math.PI*2;
 const {sin,cos,sqrt}=Math;
@@ -97,7 +100,7 @@ export function crownGeometry(habit,level){
       const q=j*2.4;
       limb(new V(0,.09,0),new V(.07*cos(q),-.025,.07*sin(q)),.012,.004,4);
     }
-  }else limb(new V(0,-.06,0),knee,.024,.015,4);
+  }else limb(new V(0,-.06,0),knee,.024,.015,distant?3:4);
   limb(knee,leader,.015,.003,detail?5:3);
   for(let i=0;i<tiers;i++){
     const t=(i+.35)/tiers,angle=2.4*i+random()*.66;
@@ -112,13 +115,16 @@ export function crownGeometry(habit,level){
     mid.x+=.027*sin(angle);mid.z-=.027*cos(angle);
     if(detail){
       limb(origin,mid,.009,.005,4);limb(mid,tip,.005,.0018,3);
-    }else if(!distant||i<2)limb(origin,tip,.006,.0018,3);
+    }else if(!distant)limb(origin,tip,.006,.0018,3);
+    // Seen from hundreds of metres, fewer and slightly larger boughs fill the
+    // same crown. Twigs there are far below one pixel.
+    if(distant&&i%4===3)continue;
     const lum=(.52+.84*t+.17*random())*(habit===3 ? .84:1);
     const yaw=angle+1.57;
-    const scale=detail ? .79:1;
+    const scale=detail ? .79:distant ? 1.1:1;
     fan(tip,w*scale,l*scale,yaw,.12+.49*random(),lum);
     fan(tip,w*.93*scale,l*.94*scale,yaw+1.3,-.21-.41*random(),lum*.91);
-    if(!distant||i%3===1)fan(tip,w*.85*scale,w*.87*scale,yaw+.41,1.02+.19*sin(angle),lum*.95);
+    if(!distant)fan(tip,w*.85*scale,w*.87*scale,yaw+.41,1.02+.19*sin(angle),lum*.95);
     if(detail){
       for(let j=0;j<7;j++){
         const q=2.4*j+angle,twig=tip.clone().add(new V(cos(q)*w*.30,(fine()-.55)*l*.64,sin(q)*w*.30));
@@ -176,6 +182,15 @@ function leafMaterial(){
       `).replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         if(vBranch.w<.5) normal=normalize(normal*faceDirection+.24*mat3(viewMatrix)*vec3(0.,1.,0.));
+      `).replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          if(vBranch.w<.5){
+            // Thin leaves pass yellow-green light, most when facing the sun.
+            float through=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
+            reflectedLight.directDiffuse*=vec3(1.)+vec3(1.15,1.05,.30)*through;
+          }
+        #endif
       `);
   };
   return material;
@@ -184,6 +199,7 @@ function leafMaterial(){
 export function addWoodland(root,stand,shrubs=[]){
   const mat=leafMaterial(),pose=new THREE.Object3D(),tint=new THREE.Color(),random=rng(23412);
   const models=habits.map((_,i)=>[0,1,2].map(level=>crownGeometry(i,level)));
+  const shrubs0=habits.length-2;
   const baseTint=new THREE.Color(0x53623f);
   const cells=new Map(),totals=habits.map(()=>0);
   for(const row of stand){
@@ -202,14 +218,14 @@ export function addWoodland(root,stand,shrubs=[]){
   }
   for(const layer of [cells,understory])for(const groups of layer.values())for(const [profile,rows] of groups.entries()){
     if(!rows.length)continue;
-    const low=layer===understory,id=low?[4,1][profile]:profile;
+    const low=layer===understory,id=low?shrubs0+profile:profile;
     const [near,mid,far]=models[id].map(geometry=>new THREE.InstancedMesh(geometry,mat,rows.length));
     const boxes=[];
     rows.forEach(([x,y,z,w,h,col,yaw,brightness],i)=>{
-      pose.position.set(x,y,z);pose.rotation.set(0,2*yaw,0);pose.scale.set(w,h,w);pose.updateMatrix();
+      pose.position.set(x,y,z);pose.rotation.set(0,2*yaw,0);pose.scale.set(low?w*.8:w,h*(low?1.12:1),low?w*.8:w);pose.updateMatrix();
       far.setMatrixAt(i,pose.matrix);
       const variation=.91+.13*sin(x*.098+z*.124)+.11*cos(x*.052-z*.083);
-      tint.setHex(col).lerp(baseTint,.47).multiplyScalar(variation*(.58+.5*brightness));
+      tint.setHex(col).lerp(baseTint,.47).multiplyScalar(variation*(.82+.56*brightness)*(low?1.22:1));
       far.setColorAt(i,tint);
       boxes.push([x,z,w*.49,w*.49,y+h*.89]);
     });
@@ -224,7 +240,7 @@ export function addWoodland(root,stand,shrubs=[]){
       mesh.name=(low?'Scrub ':'Crown ')+id;mesh.castShadow=mesh.receiveShadow=true;
       mesh.computeBoundingSphere();mesh.boundingSphere.radius+=1;
     }
-    lod.addLevel(near,0);lod.addLevel(mid,low?86:219,.13);lod.addLevel(far,low?168:400,.1);root.add(lod);
+    lod.addLevel(near,0);lod.addLevel(mid,low?46:190,.13);lod.addLevel(far,low?150:380,.1);root.add(lod);
   }
   root.userData.woodland={trees:stand.length,profiles:totals,cells:cells.size,shrubs:shrubs.length};
 }

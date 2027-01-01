@@ -195,6 +195,7 @@ export class BinocularView {
     this.camera.aspect=w/h;
     // Aim an approximately 2.4-metre field of view at the aircraft.
     this.camera.fov=THREE.MathUtils.clamp(2*Math.atan(1.2/distance)*180/Math.PI,.23,5);
+    this.camera.near=distance*.05;
     this.camera.updateProjectionMatrix();
     const oldTest=r.getScissorTest(),autoShadow=r.shadowMap.autoUpdate;
     // The main pass has just drawn this frame's shadow map; do not redraw it.

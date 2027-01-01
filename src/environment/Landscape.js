@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createHeightmapTerrain } from '../airfields/HeightmapTerrain.js';
 import { rng } from '../airfields/SagotRiLayout.js';
+import {SunCascade} from './SunCascade.js';
+import {groundDetail,loadGroundDetail} from './GroundDetail.js';
 import {rootShade,dryThatch,vergeFloor} from './VergeFloor.js';
 
 // Tileable noise shared by the sky, fields and water. Mips filter distant ripples.
@@ -143,6 +145,7 @@ const landscape = `
     vec3 earth=mix(vec3(.073,.079,.027),vec3(.18,.133,.074),dusty);
     diffuseColor.rgb=mix(diffuseColor.rgb,earth*(.41+.85*mid.b+.36*detail.b),
       max(dusty,strip*(.16+.42*patches)));
+    ${groundDetail.color}
     ${vergeFloor}
   #endif
   #ifdef CULTIVATED
@@ -200,6 +203,7 @@ export class Landscape {
     if(root.userData.sampleTerrain){
       this.shared.rootShade={value:rootShade(root)};
       this.shared.thatch={value:dryThatch()};
+      Object.assign(this.shared,loadGroundDetail());
     }
     const sky=this.sky=new Sky();
     sky.scale.setScalar(10000);
@@ -243,6 +247,7 @@ export class Landscape {
           '#include <begin_vertex>\nvField=(modelMatrix*vec4(position,1.)).xyz;');
         const key=water?'#include <normal_fragment_maps>':'#include <color_fragment>';
         shader.fragmentShader='uniform sampler2D grain; uniform sampler2D groundShade; uniform sampler2D rootShade; uniform sampler2D thatch; uniform vec2 drift; varying vec3 vField;\n'+
+          (!water&&m.map?groundDetail.pars:'')+
           shader.fragmentShader.replace(key,key+(water?ripple:landscape));
         if(!water)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
           vec2 fieldDetailUV=vField.xz/5.5;
@@ -250,6 +255,7 @@ export class Landscape {
           float detailFade=1.-smoothstep(12.,58.,distance(cameraPosition,vField));
           vec3 bump=mat3(viewMatrix)*vec3(fieldGrain.x,0.,fieldGrain.y);
           normal=normalize(normal+(bump-normal*dot(normal,bump))*.32*detailFade);
+          ${groundDetail.normal}
         `);
       };
     });
@@ -257,7 +263,9 @@ export class Landscape {
     scene.add(sun.target);
     sun.shadow.normalBias=.009;
     sun.shadow.bias=-.000005;
+    this.cascade=new SunCascade(renderer,scene,root);
     this.direction=new THREE.Vector3();
+    this.right=new THREE.Vector3();this.up=new THREE.Vector3();this.centre=new THREE.Vector3();
     this.haze=new THREE.Color(0xcad8e1);
     this.night=new THREE.Color(0x0b1428);
   }
@@ -267,6 +275,8 @@ export class Landscape {
     for(const m of this.verge){
       const distance=m.boundingSphere.distanceToPoint(camera.position);
       m.visible=m.userData.enabled&&distance<(m.userData.detailRange??65);
+      const levels=m.userData.levels;
+      if(levels)m.geometry=levels[distance>(m.geometry===levels[0]?15:13)?1:0];
     }
     const sunDirection=this.direction.copy(sun.position).normalize();
     sky.material.uniforms.sunPosition.value.copy(sunDirection).multiplyScalar(400000);
@@ -287,7 +297,7 @@ export class Landscape {
     sun.intensity*=1.4-Math.max(0,cloud);
     const span=this.shadowRadius??32;
     // Avoid rasterising subpixel blades into the overview's kilometre-wide map.
-    const fine=sun.castShadow&&span<=32&&sunDirection.y>.015;
+    const fine=sun.castShadow&&span<=33&&sunDirection.y>.015;
     if(fine!==this.fine){
       for(const mesh of this.windCasters)mesh.castShadow=fine;
       this.fine=fine;
@@ -297,8 +307,16 @@ export class Landscape {
       Object.assign(sc,{left:-span,right:span,bottom:-span,top:span,near:Math.max(20,700-span*1.45),far:700+span*1.45});
       sc.updateProjectionMatrix();
     }
-    sun.target.position.copy(focus);
-    sun.position.add(focus);
+    // Step the map by whole texels so that still shadows do not shimmer.
+    this.cascade.update(sunDirection);
+    sun.shadow.autoUpdate=this.shadowLive??true;
+    const texel=2*span/Math.max(1,sun.shadow.mapSize.x);
+    const right=this.right.set(sunDirection.z,0,-sunDirection.x).normalize(),up=this.up.crossVectors(sunDirection,right);
+    const a=focus.dot(right),b=focus.dot(up);
+    const centre=this.centre.copy(focus).addScaledVector(right,Math.round(a/texel)*texel-a)
+      .addScaledVector(up,Math.round(b/texel)*texel-b);
+    sun.target.position.copy(centre);
+    sun.position.add(centre);
     if(!this.env || Math.abs(this.lastSun-sunDirection.y)>.1 || this.lastCover!==cloud) {
       this.env?.dispose();
       this.lastSun=sunDirection.y;

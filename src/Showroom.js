@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {world} from './airfields/SagotRiLayout.js';
 
-// Read the renderer’s logarithmic depth in metres. Keep near fragments sharp
+// Read the renderer’s depth in metres. Keep near fragments sharp
 // and reject foreground taps when filtering the background across the wings.
 function lensMaterial(){
   return new THREE.ShaderMaterial({
     glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,
-    uniforms:{frame:{value:null},depthMap:{value:null},focus:{value:0},farLog:{value:0}},
+    uniforms:{frame:{value:null},depthMap:{value:null},focus:{value:0},range:{value:new THREE.Vector2()}},
     vertexShader:`
       out vec2 point;
       void main(){point=uv;gl_Position=vec4(position.xy,0.,1.);}
@@ -15,9 +15,10 @@ function lensMaterial(){
       in vec2 point;
       out vec4 pixel;
       uniform sampler2D frame, depthMap;
-      uniform float focus,farLog;
+      uniform float focus;
+      uniform vec2 range;
       float coc(vec2 p){
-        float z=exp2(texture(depthMap,p).r*farLog)-1.;
+        float z=range.x*range.y/(range.y-texture(depthMap,p).r*(range.y-range.x));
         return smoothstep(.68,2.5,z-focus);
       }
       void main(){
@@ -46,7 +47,7 @@ function lensMaterial(){
 
 export class Showroom {
   constructor(renderer,pad){
-    this.camera=new THREE.PerspectiveCamera(30,1,.04,14000);
+    this.camera=new THREE.PerspectiveCamera(30,1,.15,14000);
     this.renderer=renderer;
     this.size=new THREE.Vector2();
     this.pitch=.095;
@@ -110,7 +111,7 @@ export class Showroom {
     uniforms.frame.value=this.target.texture;
     uniforms.depthMap.value=this.target.depthTexture;
     uniforms.focus.value=this.distance;
-    uniforms.farLog.value=Math.log2(camera.far+1);
+    uniforms.range.value.set(camera.near,camera.far);
     renderer.setRenderTarget(this.target);
     renderer.render(scene,camera);
     renderer.setRenderTarget(null);
