@@ -29,3 +29,4 @@
 - `assets/models/vulcan_70mm_optimized.glb` and `assets/models/voodoo_optimized.glb`: user-provided optimized model files, preserved byte-for-byte. No external model download or copied simulator assets. Original modeling provenance and redistribution license were not independently verified; repository owner should confirm rights before redistribution.
 - `data/aircrafts/*.json`: user-supplied simulation data preserved byte-for-byte. Values are not independently certified manufacturer data.
 - EDF, propeller and impact sound synthesis, wingtip ribbons, nozzle shimmer and test code are original procedural implementation.
+- `assets/models/voodoo_sealed.glb`: derived from the user-provided `voodoo_optimized.glb` by `node tools/seal-voodoo.mjs` (gap sealing, reversed triangles, separate spinner and blades). Same textures and the same unverified provenance as its source.

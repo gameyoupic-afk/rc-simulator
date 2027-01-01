@@ -16,7 +16,7 @@
       "category": "WARBIRD_RACER",
       "propulsion_type": "PROPELLER",
       "config_path": "data/aircrafts/fms_voodoo_1100mm.json",
-      "model_path": "assets/models/voodoo_optimized.glb"
+      "model_path": "assets/models/voodoo_sealed.glb"
     },
     {
       "aircraft_id": "freewing_vulcan_70mm_edf_6s",

@@ -2,6 +2,7 @@ import {Vector3} from 'three';
 import { ConfiguredFlight } from '../core/ConfiguredFlight.js';
 import { createAngel } from './Angel.js';
 import { createConfiguredModel } from './ConfiguredModel.js';
+import {WheelRig} from './WheelRig.js';
 
 const base=new URL('../../',import.meta.url);
 export async function loadAircraftCatalog(fetcher=fetch) {
@@ -34,6 +35,11 @@ export function instantiateAircraft(entry,surface) {
     aircraft.userData.config=entry.config;
     aircraft.userData.tyres=Object.values(entry.config.aircraft_physics.local_offsets_threejs.gear_contact_xyz).map(x=>new Vector3(...x));
   }
-  return {aircraft,flight:new ConfiguredFlight(entry.config,surface),
+  const flight=new ConfiguredFlight(entry.config,surface),regions=entry.config.model_asset.wheel_regions_m;
+  if(regions){
+    const wheels=new WheelRig(aircraft,flight,regions),update=aircraft.userData.update;
+    aircraft.userData.update=(...args)=>{update?.(...args);wheels.update();};
+  }
+  return {aircraft,flight,
     audioType:entry.propulsion_type==='EDF'?'edf':'prop'};
 }

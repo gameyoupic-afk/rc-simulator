@@ -18,6 +18,22 @@ export function partitionPropeller(geometry,spec){
   if(blades.length<30||blades.length>index.length*.18)return null;
   return {body,blades};
 }
+// Slow blades stay sharp; above about 8 rev/s a 60 Hz display would show them
+// standing still or running backwards, so cross-fade to an even disc.
+export const bladeBlur=rpm=>THREE.MathUtils.smoothstep(rpm,500,1500);
+
+// Blade area per circumference falls with radius and tapers at the tip.
+function discCoverage(blades){
+  const size=128,pixels=new Uint8Array(size*size*2);
+  for(let i=0;i<size*size;i++){
+    const r=Math.hypot(i%size+.5-size/2,Math.floor(i/size)+.5-size/2)/(size/2);
+    const solid=Math.min(.45,.028*blades/Math.max(.1,r))*THREE.MathUtils.smoothstep(r,.16,.24)*(1-THREE.MathUtils.smoothstep(r,.9,1));
+    pixels[i*2+1]=Math.round(255*solid);
+  }
+  const map=new THREE.DataTexture(pixels,size,size,THREE.RGFormat);
+  map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
+  return map;
+}
 export function createConfiguredModel(entry){
   const config=entry.config,p=config.aircraft_physics,m=config.model_asset;
   const cg=new THREE.Vector3(...p.local_offsets_threejs.cg_offset_xyz);
@@ -27,11 +43,12 @@ export function createConfiguredModel(entry){
     .map(x=>new THREE.Vector3(...x).sub(cg));
   // Intentionally no fabricated substitute geometry after an asset failure.
   const empty=new THREE.Group();near.add(empty);
-  let animated=[],model,propeller,blur;
+  let animated=[],model,propeller,bladeSkin,blur,phase=0;
   if(p.propulsion.type==='PROPELLER'){
     const diameter=m.visual_propeller?.visual_radius_m??p.propulsion.prop_diameter_m/2;
     blur=new THREE.Mesh(new THREE.CircleGeometry(diameter,48),new THREE.MeshBasicMaterial({
-      color:0x726a61,side:THREE.DoubleSide,transparent:true,opacity:.17,depthWrite:false}));
+      color:0x241f20,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false,
+      alphaMap:discCoverage(p.propulsion.prop_blades??2)}));
     blur.name='Procedural propeller motion blur';
     blur.userData.propCoverage=true;
     blur.position.set(...(m.visual_propeller?.hub_xyz??p.local_offsets_threejs.thrust_origin_xyz)).sub(cg);
@@ -41,13 +58,21 @@ export function createConfiguredModel(entry){
     for(const {node,rest,axis,direction} of animated){
       node.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromAxisAngle(axis,direction*(1-flight.gearExtension)*Math.PI/2));
     }
+    const fade=blur&&lod.userData.loaded?bladeBlur(rpm):0;
     if(blur){
-      blur.visible=lod.userData.loaded&&rpm>1500;
-      blur.material.opacity=Math.min(.23,.07+rpm/flight.power.ratedRPM*.13);
+      blur.visible=fade>0;
+      blur.material.opacity=fade;
     }
     if(propeller){
-      propeller.visible=!blur?.visible;
-      propeller.rotateZ(-dt*rpm*Math.PI/30*(p.propulsion_advanced.rotation_dir_from_pilot==='CW'?1:-1));
+      // Prefer the phase integrated at 240 Hz with the motor physics.
+      phase=flight.power?.phase??(phase+dt*rpm*Math.PI/30)%(2*Math.PI);
+      propeller.rotation.z=phase*(p.propulsion_advanced.rotation_dir_from_pilot==='CW'?-1:1);
+      const blades=bladeSkin??propeller,material=bladeSkin?.material;
+      blades.visible=fade<1;
+      if(material){
+        material.opacity=1-fade;
+        if(material.transparent!==fade>0){material.transparent=fade>0;material.needsUpdate=true;}
+      }
     }
   };
   new GLTFLoader().load(entry.modelUrl,({scene})=>{
@@ -72,7 +97,24 @@ export function createConfiguredModel(entry){
       if(node)animated.push({node,rest:node.quaternion.clone(),axis:new THREE.Vector3(...axis),direction});
     }
     propeller=model.getObjectByName('Propeller')??model.getObjectByName('Prop');
-    if(!propeller&&m.visual_propeller&&root?.isMesh){
+    if(propeller?.isMesh&&m.visual_propeller){
+      // Blades fade out at speed while the spinner keeps turning around the shaft.
+      const hub=new THREE.Vector3(...m.visual_propeller.hub_xyz),rotor=new THREE.Group(),spinner=model.getObjectByName('Spinner');
+      bladeSkin=propeller;bladeSkin.material=bladeSkin.material.clone();
+      rotor.position.copy(hub);
+      for(const part of [bladeSkin,spinner])if(part){part.position.copy(hub).negate();rotor.add(part);}
+      const dark=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.8,side:THREE.DoubleSide});
+      if(spinner){
+        // Close the blade-root openings and the annulus behind the hollow spinner.
+        const core=new THREE.Mesh(new THREE.ConeGeometry(.0325,.056,32),dark);
+        core.rotation.x=-Math.PI/2;core.position.z=-.0105;rotor.add(core);
+        const plate=new THREE.Mesh(new THREE.CircleGeometry(.0385,40),dark);
+        plate.position.copy(hub).setZ(-.4295);root.add(plate);
+      }
+      root.add(rotor);propeller=rotor;
+      lod.userData.propellerSeparated=true;
+    }
+    else if(!propeller&&m.visual_propeller&&root?.isMesh){
       const parts=partitionPropeller(root.geometry,m.visual_propeller);
       if(parts){
         const bladeGeometry=new THREE.BufferGeometry();
