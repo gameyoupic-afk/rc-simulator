@@ -9,7 +9,7 @@ url.searchParams.set('terrain','classic');url.searchParams.set('aircraft',id);
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),
   args:['--disable-background-timer-throttling',...(process.env.CHROME_PATH?['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']:[])]});
 try{
-  const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1}),errors=[];
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1280,height:720},deviceScaleFactor:1}),errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack);});
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,600));}});
   if(url.hostname==='127.0.0.1')await page.route('http://127.0.0.1:8173/**',async route=>{

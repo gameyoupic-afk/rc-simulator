@@ -9,7 +9,7 @@ const url=new URL(base);url.searchParams.set('terrain',terrain);
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),
   args:['--enable-gpu','--disable-background-timer-throttling',...(process.env.CHROME_PATH?['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']:[])]});
 try{
-  const page=await browser.newPage({viewport:{width:800,height:450},deviceScaleFactor:1});
+  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:800,height:450},deviceScaleFactor:1});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack);});
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());if(['error','warning'].includes(m.type()))console.log(m.type(),m.text().slice(0,1200));});

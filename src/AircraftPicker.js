@@ -11,6 +11,16 @@ export function specText({config}){
   const p=config.aircraft_physics;
   return Math.round(p.geometry.wingspan_m*1000).toLocaleString('en-US')+' mm · '+p.propulsion.battery_cells_s+'S';
 }
+// Figures pilots compare first. All derived from the values the physics uses.
+export function keyFigures({config}){
+  const p=config.aircraft_physics,mass=p.mass_and_inertia.auw_mass_kg,g=p.geometry;
+  return [
+    ['날개폭',Math.round(g.wingspan_m*1000).toLocaleString('en-US'),'mm'],
+    ['비행 무게',mass.toFixed(2),'kg'],
+    ['추력비',(p.propulsion.static_thrust_n/(mass*9.80665)).toFixed(2),': 1'],
+    ['익면하중',String(Math.round(mass*10/g.wing_area_m2)),'g/dm²']
+  ];
+}
 export function matches(entry,category,query){
   return (!category||entry.category===category)&&
     fold([entry.short_name,entry.display_name,categoryName(entry.category)].filter(Boolean).join(' ')).includes(fold(query));
@@ -50,6 +60,7 @@ export class AircraftPicker {
     this.list=make('div','hangar-list');
     for(const entry of catalog){
       const card=make('button','hangar-card'),picture=make('span','hangar-picture');
+      if(entry.accent_color)card.style.setProperty('--accent',entry.accent_color);
       card.type='button';card.dataset.aircraft=entry.aircraft_id;card.disabled=!entry.ready;card.title=entry.display_name;
       if(entry.thumbnail_path){
         const image=make('img');

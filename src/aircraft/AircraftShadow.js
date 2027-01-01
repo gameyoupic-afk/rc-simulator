@@ -129,6 +129,7 @@ export class AircraftShadow {
     this.target=new THREE.WebGLRenderTarget(size,size,{
       depthTexture:depth,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter
     });
+    this.blank=true;
     this.uniforms.airTexel.value=1/size;
     this.uniforms.airDepth.value=depth;
     this.uniforms.airCoverage.value=this.target.texture;
@@ -160,6 +161,13 @@ export class AircraftShadow {
     const u=this.uniforms;
     u.airSun.value=0;
     u.airContact.value=0;
+    if(this.blank){
+      // Every receiver samples this map, even at night when nothing is drawn
+      // into it. Until the GPU has created it, those draws fail altogether.
+      const bound=renderer.getRenderTarget();
+      renderer.setRenderTarget(this.target);renderer.clear();renderer.setRenderTarget(bound);
+      this.blank=false;
+    }
     if(broken)return;
     const model=aircraft.levels[0].object;
     if(model!==this.model||this.loaded!==aircraft.userData.loaded){this.loaded=aircraft.userData.loaded;this.bind(model);}
