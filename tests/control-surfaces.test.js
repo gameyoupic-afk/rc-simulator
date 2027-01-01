@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {BufferAttribute,BufferGeometry,Group,Mesh,Vector3} from 'three';
 import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
 import {ServoBench} from '../src/core/ServoBench.js';
-import {ControlSurfaces,surfaceAngles} from '../src/aircraft/ControlSurfaces.js';
+import {ControlSurfaces,drawnAngle,surfaceAngles} from '../src/aircraft/ControlSurfaces.js';
 import {RateSettings,defaultRates,shape} from '../src/input/RateSettings.js';
 import {DamageRig} from '../src/aircraft/DamageRig.js';
 import {validRateStore} from '../src/input/RateRules.js';
@@ -35,7 +35,7 @@ function edge(s,name){
   return tail.reduce((sum,p)=>sum.add(p.applyMatrix4(s.nodes[name].matrixWorld)),new Vector3()).divideScalar(tail.length);
 }
 for(const entry of entries){
-  test(entry.aircraft_id+': every surface moves the right way, by the solved angle',()=>{
+  test(entry.aircraft_id+': every surface moves the right way, by the drawn angle',()=>{
     const s=load(entry),names=Object.keys(s.nodes).filter(n=>s.nodes[n].userData.control),flaps=!!s.config.aircraft_physics.control_dynamics.max_throw_deg.flap_landing;
     assert.deepEqual(names.sort(),['Aileron_L','Aileron_R','Elevator_L','Elevator_R','Rudder',...(flaps?['Flap_L','Flap_R']:[])].sort());
     s.rig.update(s.flight);const rest=Object.fromEntries(names.map(n=>[n,edge(s,n)]));
@@ -46,7 +46,7 @@ for(const entry of entries){
     d=move({yaw:1});assert(d.Rudder.x>.003);
     d=move({flap:1});if(flaps)assert(d.Flap_L.y<-.005&&d.Flap_R.y<-.005);
     const node=s.nodes.Rudder;move({yaw:.5});
-    assert(Math.abs(2*Math.acos(node.quaternion.w)*DEG-.5*s.config.aircraft_physics.control_dynamics.max_throw_deg.rudder)<1e-6);
+    assert(Math.abs(2*Math.acos(node.quaternion.w)*DEG-drawnAngle(.5*s.config.aircraft_physics.control_dynamics.max_throw_deg.rudder/DEG)*DEG)<1e-6);
   });
   test(entry.aircraft_id+': the rigged model keeps the size of the scan and its rest shape',()=>{
     const s=load(entry),box=s.config.model_asset.glb_bounds_m,p=new Vector3(),lo=new Vector3(9,9,9),hi=lo.clone().negate();
@@ -148,4 +148,8 @@ test('right rudder turns every aircraft to the right while taxiing',()=>{
     for(let i=0;i<1/dt;i++)flight.step(dt,{throttle:0,yaw:1},{});
     assert(new Vector3(0,0,-1).applyQuaternion(flight.quaternion).x>.3,entry.aircraft_id);
   }
+});
+test('drawn angles are larger, keep their order and sign, and level off',()=>{
+  let last=0;for(let a=1;a<=60;a++){const d=drawnAngle(a/DEG)*DEG;assert(d>last&&d<45);last=d;}
+  assert(drawnAngle(6/DEG)*DEG>17);assert.equal(drawnAngle(-.2),-drawnAngle(.2));assert.equal(drawnAngle(0),0);
 });

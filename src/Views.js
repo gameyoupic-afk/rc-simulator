@@ -11,7 +11,10 @@ export function losFrame(distance,elevation){
   const fov=THREE.MathUtils.lerp(50,18,THREE.MathUtils.smoothstep(distance,8,160));
   const half=THREE.MathUtils.degToRad(fov*.5);
   const horizonAim=Math.atan(.45*Math.tan(half));
-  return {fov,pitch:clamp(horizonAim,elevation-half*.78,elevation+half*.78)};
+  const pitch=clamp(horizonAim,elevation-half*.78,elevation+half*.78);
+  // Beside the pilot, look down at the airplane: control checks before takeoff.
+  const close=1-THREE.MathUtils.smoothstep(distance,6,13);
+  return {fov:THREE.MathUtils.lerp(fov,34,close),pitch:THREE.MathUtils.lerp(pitch,elevation+.07,close)};
 }
 export class Views {
   constructor(camera,canvas,flight) {
@@ -53,8 +56,9 @@ export class Views {
     this.camera.up.copy(this.up);
     this.drag=null;
     this.orbit.enabled=mode===4;
-    this.angle=1.46;
-    this.elevation=.158;
+    // Rear quarter from above, so that the wing and tail surfaces stay in sight.
+    this.angle=.72;
+    this.elevation=.27;
     this.zoom=1;
     this.pan=0;
     if(mode===4){
@@ -98,7 +102,7 @@ export class Views {
       if(speed>4) tmp.copy(f.velocity).normalize();
       else tmp.set(0,0,-1).applyQuaternion(f.quaternion);
       const yaw=Math.atan2(-tmp.x,-tmp.z)+this.angle*(1-blend)+this.pan;
-      const tilt=clamp(this.elevation-Math.asin(clamp(tmp.y,-1,1))*.65,-.85,1.51);
+      const tilt=clamp(this.elevation+.2*(1-blend)-Math.asin(clamp(tmp.y,-1,1))*.65,-.85,1.51);
       const distance=(2.1+blend*2.42)*this.zoom;
       offset.setFromSphericalCoords(distance,Math.PI/2-tilt,yaw);
       offset.y=Math.max(.14-p.y+.16,offset.y);
@@ -106,7 +110,7 @@ export class Views {
       else this.lastOffset.lerp(offset,1-Math.exp(-dt*8));
       c.position.copy(p).add(this.lastOffset);
       c.position.y=Math.max(.29,c.position.y);
-      c.lookAt(tmp.copy(p).addScaledVector(this.up,.32-blend*.065));
+      c.lookAt(tmp.copy(p).addScaledVector(this.up,.1+blend*.155));
       fov=44+blend*5;
     }else if(this.mode===3){
       c.position.set(0,.115,-.12).applyQuaternion(f.quaternion).add(p);
