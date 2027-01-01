@@ -19,6 +19,8 @@ import { Transmitter } from './input/Transmitter.js';
 import { Views } from './Views.js';
 import { Hud } from './Hud.js';
 import { PropAudio } from './PropAudio.js';
+import {FlightRecorder} from './replay/FlightRecording.js';
+import {ReplayView} from './replay/ReplayView.js';
 
 import {Showroom} from './Showroom.js';
 import {WindControl} from './environment/WindControl.js';
@@ -123,8 +125,8 @@ const tx=new Transmitter(el('tx'));
 const track=new PoseTrack();
 const present=source=>Object.create(source,{
   position:{value:source.position.clone()},quaternion:{value:source.quaternion.clone()}});
-let shown=present(flight);
-const views=new Views(camera,renderer.domElement,shown);
+let live=present(flight);
+const views=new Views(camera,renderer.domElement,live);
 views.station.y=(surfaceQuery.sample(views.station.x,views.station.z).height??0)+1.65;
 const [rx,rz]=world(1,0);
 const audio=new PropAudio(views.station,{x:rx,z:rz},audioType);
@@ -149,6 +151,8 @@ const stats={fps:0};
 window.airfieldSurfaceQuery=surfaceQuery;
 window.sagotAirfield={survey,scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:survey?.calibration??SAGOT_MAP_CALIBRATION,zones:survey?.zoneData??SAGOT_ZONE_DATA,flight,aircraft,views,stats,audio};
 
+const flyRadius=SAGOT_AIRFIELD.site.radiusM;
+const recorder=new FlightRecorder();
 let accumulator=0,cmd={throttle:0},previous,physicsPrevious=performance.now(),frames=0,elapsed=0,progress=0;
 function reset(){
   windControl.cycle.reset();
@@ -162,8 +166,11 @@ function reset(){
   const ground=surfaceQuery.sample(startX,startZ);
   flight.reset(new THREE.Vector3(startX,ground.height,startZ),runway.headingDeg);
   track.clear();
-  shown.position.copy(flight.position);shown.quaternion.copy(flight.quaternion);
+  live.position.copy(flight.position);live.quaternion.copy(flight.quaternion);
   views.set(views.mode);
+  recorder.begin({aircraftId:entry.aircraft_id,aircraftName:entry.display_name,terrain:el('terrain').value,boundaryM:flyRadius,
+    stickMode:tx.settings.mode,startHeight:flight.startHeight,
+    start:{x:startX,y:ground.height,z:startZ,headingDeg:runway.headingDeg}},flight);
 }
 reset();
 const resolution=new AdaptiveResolution();
@@ -198,6 +205,25 @@ addEventListener('resize',()=>{resizePending=true;});
 const hud=new Hud({views,tx,audio,reset,quality});
 window.sagotAirfield.radio=hud.radio;
 const deck=hud.deck;
+const replay=hud.replay=new ReplayView({scene,recorder,getFlight:()=>flight,getEntry:()=>entry,getTerrain:()=>el('terrain').value,
+  prepare(){
+    deck.close();
+    if(deck.home)el('launch').click();
+  },
+  onEnter(shown){
+    // A wreck on screen belongs to the live flight; it plays again on return.
+    breakup.reset();effects.reset();audio.reset();
+    views.flight=shown;views.set(views.mode);
+  },
+  onExit(){
+    effects.reset();audio.reset();
+    views.flight=live;views.set(views.mode);
+    physicsPrevious=performance.now();accumulator=0;
+    // Never hand back a flying aircraft without a pause first.
+    if(!flight.crashed&&!flight.grounded)el('pause').click();
+  }
+});
+window.sagotAirfield.replay=replay;window.sagotAirfield.recorder=recorder;
 window.sagotAirfield.catalog=catalog;
 window.sagotAirfield.switches=switches;
 picker.onchange=()=>{
@@ -207,7 +233,7 @@ picker.onchange=()=>{
   scene.remove(aircraft);entry=next;
   ({aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery));
   scene.add(aircraft);
-  track.clear();views.flight=shown=present(flight);tx.aircraftProfile=!!flight.config;
+  track.clear();views.flight=live=present(flight);tx.aircraftProfile=!!flight.config;
   audio.setAircraft(audioType,flight);
   el('aircraft-switch-map').hidden=!flight.config;
   Object.assign(window.sagotAirfield,{flight,aircraft});
@@ -227,14 +253,13 @@ let lastPreview='',lastPreviewTime=0;
 const forward=new THREE.Vector3();
 const modes={clear:[-.095,3700],cloudy:[.13,2550],mist:[.04,950]};
 const now=new Date();
-const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const clock=new Date();
 function routesRefresh(){switches.refresh(el('aircraft-switch-map'));}
 function frame(ms){
   // Bring physics up to this frame so its timestamp lies inside the history.
   if(accumulator+(performance.now()-physicsPrevious)/1000>=FLIGHT_STEP)physicsTick();
-  if(!track.sample(ms/1000-FLIGHT_STEP,shown.position,shown.quaternion)){
-    shown.position.copy(flight.position);shown.quaternion.copy(flight.quaternion);
+  if(!track.sample(ms/1000-FLIGHT_STEP,live.position,live.quaternion)){
+    live.position.copy(flight.position);live.quaternion.copy(flight.quaternion);
   }
   const ready=entry.visual_rig==="angel"||aircraft.userData.loaded;
   el('launch').disabled=!ready;
@@ -260,6 +285,12 @@ function frame(ms){
   stats.home=deck.home;
   previous=ms;
   const active=!hud.stopped&&!flight.crashed;
+  // Replay draws a stand-in with the recorded pose; the live solver is stopped.
+  const replaying=replay.active,replayDt=replaying?replay.advance(dt):0;
+  const shown=replaying?replay.flight:live;
+  const sceneTime=replaying?replay.time:windControl.cycle.time;
+  if(replay.jumped){replay.jumped=false;effects.reset();audio.reset();if(views.mode===1)views.set(1);}
+  replay.refresh();
 
   const eligible=active&&!deck.home&&adaptive&&progress>3&&!document.hidden&&realDt<.5;
   if(eligible!==sampling){
@@ -283,27 +314,29 @@ function frame(ms){
   clock.setTime(hours==='live'?Date.now()+9*3600000:now.getTime()+9*3600000);
   if(hours!=='live')clock.setUTCHours(+hours,0,0,progress*1000);
   const wind=windControl.apply(environment.update(clock));
+  if(replaying)Object.assign(wind,replay.wind,{burst:false});
   const [cloud,visibility]=modes[el('weather').value];
   if(flight.crashed)cmd={throttle:0};
-  hud.radio.update(cmd);
+  const shownCmd=replaying?replay.command:cmd;
+  hud.radio.update(shownCmd,replaying?replay.recording.header.stickMode:0);
   aircraft.position.copy(shown.position);
   aircraft.quaternion.copy(shown.quaternion);
-  // Render solved rigid-body poses (no additional visual pitch/sag).
+  // Render the actual solved rigid-body pose (no additional visual pitch/sag).
   aircraft.visible=deck.home||views.mode!==3;
-  aircraft.userData.gearExtension=flight.gearExtension;
-  aircraft.userData.update?.(active?dt:0,flight.rpm,flight.servos,flight);
-  if(flight.impact){
+  aircraft.userData.gearExtension=shown.gearExtension;
+  aircraft.userData.update?.(replaying?replayDt:active?dt:0,shown.rpm,shown.servos,shown);
+  if(flight.impact&&!replaying){
     if(!breakup.active){breakup.start(aircraft,flight.impact);audio.impact(flight);effects.impact(flight);}
     breakup.update(hud.stopped?0:dt);
     aircraft.visible=false;
   }
   if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
   audio.listen(camera,deck.home?1:views.mode,dt);
-  for(const event of flight.drainFeedback())if(event.type!=='damage'){audio.contact(event);effects.contact(event);}
-  effects.update(shown,hud.stopped?0:dt,switches.debug,camera,!deck.home);
-  if(deck.home)updateMastWind(wind,windControl.cycle.time,0);
-  sock.userData.update(windControl.cycle.time,mastWind,0);
-  updateSagotVegetationWind(windControl.cycle.time,wind);
+  if(!replaying)for(const event of flight.drainFeedback())if(event.type!=='damage'){audio.contact(event);effects.contact(event);}
+  effects.update(shown,replaying?Math.max(0,replayDt):hud.stopped?0:dt,switches.debug&&!replaying,camera,!deck.home);
+  if(deck.home||replaying)updateMastWind(wind,sceneTime,Math.max(0,replayDt));
+  sock.userData.update(sceneTime,mastWind,0);
+  updateSagotVegetationWind(sceneTime,wind);
   if(!deck.home)hud.showWind(wind);
   const lens=deck.home?showroom.frame(shown.position):camera;
   const free=!deck.home&&views.mode===4;
@@ -312,7 +345,7 @@ function frame(ms){
   landscape.shadowRadius=deck.home?9:free?orbitSpan:views.mode===1?24:10+12*nearGround;
   landscape.update(lens,free?views.orbit.target:shown.position,wind,hud.panel.open?0:dt,cloud,visibility);
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
-  audio.update(flight,wind,clock.getUTCHours(),hud.panel.open||document.hidden);
+  audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
   if(deck.home){el('binocular').hidden=true;showroom.render(scene,qualityName!=='Low'&&el('dof').checked);}
   else {
@@ -333,13 +366,13 @@ function frame(ms){
     }else if(loaded||reliefReady)stage(85,loaded?'원거리 지형 준비 중':entry.display_name+' 불러오는 중');
   }
   if(frames%4===0 || el('load').hidden===false){
-    forward.set(0,0,-1).applyQuaternion(flight.quaternion);
+    forward.set(0,0,-1).applyQuaternion(shown.quaternion);
     const heading=(THREE.MathUtils.radToDeg(Math.atan2(forward.x,-forward.z))+360)%360;
     Object.assign(stats,{quality:qualityName,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-      textures:renderer.info.memory.textures,altitude:flight.position.y,airspeed:flight.airspeed,grounded:flight.grounded,
-      throttle:cmd.throttle,crashed:flight.crashReason,heading,mode:views.mode});
-    hud.show(flight,cmd,heading,wind,clock.toISOString().slice(11,16)+' KST',stats);
-    if(flight.config)hud.showAircraft(flight,switches);
+      textures:renderer.info.memory.textures,altitude:shown.position.y,airspeed:shown.airspeed,grounded:shown.grounded,
+      throttle:shownCmd.throttle,crashed:shown.crashReason,heading,mode:views.mode});
+    hud.show(shown,shownCmd,heading,wind,clock.toISOString().slice(11,16)+' KST',stats);
+    if(flight.config)hud.showAircraft(shown,replaying?replay.command:switches);
   }
 }
 // Independent fixed-clock simulation scheduler; rAF only presents the latest
@@ -360,10 +393,12 @@ function physicsTick(){
     accumulator-=FLIGHT_STEP;
     const time=now/1000-accumulator;
     if(!track.count)track.record(time-FLIGHT_STEP,flight);
-    flight.step(FLIGHT_STEP,cmd,physicsWind);
+    const exact=recorder.input(cmd,physicsWind);
+    flight.step(FLIGHT_STEP,exact.command,exact.wind);
     track.record(time,flight);
     deck.log.update(flight,FLIGHT_STEP);
     if(!flight.crashed&&Math.hypot(flight.position.x,flight.position.z)>flyRadius)flight.crash('boundary');
+    recorder.after(flight);
     progress+=FLIGHT_STEP;steps++;
   }
   if(flight.crashed){cmd={throttle:0};track.clear();}

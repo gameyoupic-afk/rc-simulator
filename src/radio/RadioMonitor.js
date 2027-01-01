@@ -127,8 +127,9 @@ export class RadioMonitor {
     const mode=this.tx.settings.mode;
     this.draw(sticks(input,mode),this.tx.device?'USB':'KEY',mode,Math.round(cmd.throttle*100));
   }
-  update(cmd){
+  update(cmd,replayMode){
     if(this.previewing||this.host.hidden)return;
+    if(replayMode){this.draw(sticks(cmd,replayMode),'REPLAY',replayMode,Math.round(cmd.throttle*100));return;}
     const tx=this.tx;
     const usb=tx.device&&!tx.touch;
     const mode=tx.settings.mode;

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node tools/serve.js",
-    "test": "node --test"
+    "test": "node --test",
+    "bench": "node tools/aero-bench.mjs"
   },
   "dependencies": {
     "three": "0.170.0"

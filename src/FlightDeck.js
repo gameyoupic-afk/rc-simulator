@@ -138,6 +138,7 @@ export class FlightDeck {
       hud.clearInput();
       markPaused(false);
     };
+    this.close=()=>{if(panel.open)close();};
     const startOver=()=>{
       close();
       reset();
@@ -184,7 +185,7 @@ export class FlightDeck {
       if(/^Digit[1-4]$/.test(e.code))document.querySelector('[data-view="'+e.code.at(-1)+'"]').click();
     });
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&!this.home&&!panel.open)open('environment');
+      if(document.hidden&&!this.home&&!panel.open&&!hud.replay?.active)open('environment');
     });
   }
 
