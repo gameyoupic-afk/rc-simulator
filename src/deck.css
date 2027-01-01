@@ -236,3 +236,4 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 #hud.replaying #edf-telemetry{transform:translateY(-18px)}
 #replay-load{align-self:stretch;height:auto;min-height:40px}
 @media(max-width:600px){#replay{flex-wrap:wrap;justify-content:space-around}.replay-main{order:-1;flex:0 0 100%}}
+@media(max-width:600px){.replay-stick i{width:20px;height:20px;margin:5px}.replay-stick i:after{inset:3px}}

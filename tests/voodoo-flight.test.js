@@ -82,3 +82,17 @@ test('brake key acts only while held and clears on focus loss; pedal axis is pro
   on.keyup(key);assert.equal(s.read({}).brake,0);on.keydown(key);on.blur();assert.equal(s.read({}).brake,0);
   s.mapping.brake='axis:4';pad={axes:[0,0,0,0,0],buttons:[]};assert.equal(s.read({}).brake,.5);
 });
+test('take-off flap roll without elevator keeps the propeller clear; flaps need little retrim',()=>{
+  const c=voodoo(),roll=(config,ramp)=>{
+    const f=new ConfiguredFlight(config,ground('runway'));
+    for(let i=0;i<480;i++)f.step(dt,{flap:1,gyro:0,throttle:0});
+    for(let i=0;i<240*5&&!f.crashed&&f.agl<f.gearHeight+.3;i++)f.step(dt,{flap:1,gyro:0,yaw:.2,throttle:Math.min(1,i*dt/ramp)});
+    return f;
+  };
+  for(const ramp of [.3,1.3,3]){const f=roll(c,ramp);assert(!f.crashed&&f.agl>f.gearHeight+.2,'ramp '+ramp+' '+f.impact?.part);}
+  const old=voodoo();old.aircraft_physics.aerodynamics_advanced.flap_downwash_factor=0;
+  assert.equal(roll(old,1.3).impact?.part,'prop');
+  // Lifting-line wake angle agrees with the supplied take-off mix within 0.5 degrees.
+  const p=c.aircraft_physics,wake=2*p.aerodynamics.delta_cl_flaps_takeoff/(Math.PI*p.geometry.aspect_ratio)*180/Math.PI;
+  assert(Math.abs(wake+c.default_tx_profile.flap_elevator_mix_deg.takeoff)<.5);
+});

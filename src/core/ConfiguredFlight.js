@@ -229,7 +229,10 @@ export class ConfiguredFlight {
     const hw=this.flow(this.tailAC,this.tmp);
     if(washQ>0)hw.z-=Math.sqrt(2*washQ/RHO);
     const tailSpeed=Math.hypot(-hw.z,hw.y);
-    const tailAlpha=Math.atan2(-hw.y,-hw.z)+h.incidence_deg*RAD-.28*this.alpha-s.pitch*.82;
+    // Flap lift bends the wing wake down onto the tail (lifting-line far wake).
+    // The transmitter's flap-to-elevator mix exists to cancel exactly this.
+    const flapWake=(b.flap_downwash_factor??0)*2*flapCl/(Math.PI*g.aspect_ratio);
+    const tailAlpha=Math.atan2(-hw.y,-hw.z)+h.incidence_deg*RAD-.28*this.alpha-flapWake-s.pitch*.82;
     const tailQ=.5*RHO*tailSpeed**2;
     const tailCl=clamp(this.tailSlope*tailAlpha,-1.1,1.1);
     this.load.set(0,-hw.z, hw.y).normalize().multiplyScalar(tailQ*h.area_m2*tailCl);
