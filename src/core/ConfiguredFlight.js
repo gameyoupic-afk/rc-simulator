@@ -130,7 +130,7 @@ export class ConfiguredFlight {
     this.gearExtension=1;this.gearCommand=true;this.grounded=true;this.crashed=false;this.crashReason='';this.impact=null;
     this.wasFlying=false;this.touchdownTime=this.landedUntil=0;this.surface=null;this.events=[];this.feedback=[];this.damage.reset();
     for(const s of this.strips){s.stalled=s.lost=false;s.aoa=s.cl=0;s.lift.set(0,0,0);}
-    for(const w of this.wheels){wheelState(w);w.sought=null;w.lost=false;w.toe=0;w.patch=null;w.struck=-1;}
+    for(const w of this.wheels){wheelState(w);w.sought=null;w.lost=false;w.toe=0;w.patch=null;w.struck=-1;w.sag=w.steers?cSteer:cMain;}
     this.sought=null;
     for(const point of this.airframePoints){point.sought=null;point.patch=null;point.struck=-1;}
     return this;

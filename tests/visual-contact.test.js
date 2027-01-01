@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {BufferAttribute,BufferGeometry,Group,LOD,Mesh,Vector3} from 'three';
 import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
+import {ServoBench} from '../src/core/ServoBench.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {WheelRig,wheelWeight} from '../src/aircraft/WheelRig.js';
 import {bladeBlur} from '../src/aircraft/ConfiguredModel.js';
@@ -49,6 +50,13 @@ for(const entry of entries)test(entry.aircraft_id+': rendered tyres rest within 
   // Restart settles again without accumulating the earlier deformation.
   s.flight.reset();for(let i=0;i<240;i++)s.flight.step(dt,{gyro:0,throttle:0});s.rig.update();
   assert(lowest(s).every(x=>Math.abs(x)<=.001));
+});
+for(const entry of entries)test(entry.aircraft_id+': tyres touch the ground on the preparation screen, before any physics step',()=>{
+  const s=rigged(entry);s.rig.update();
+  assert(lowest(s).every(x=>x<-.003));
+  s.rig.update(new ServoBench(s.flight).pose(s.flight));
+  assert(lowest(s).every(x=>Math.abs(x)<=.001),lowest(s).join());
+  assert(s.flight.wheels.every(w=>w.compression===0));
 });
 test('tyres stay rigid while the strut blends into the airframe',()=>{
   const r=[.04,.06,.06,.11];

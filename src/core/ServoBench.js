@@ -21,7 +21,10 @@ export class ServoBench {
   // The parked aircraft with the bench's surface and gear positions.
   pose(source){
     const own=value=>({value,enumerable:true});
-    return Object.create(source,{servos:own(this.servos),gearExtension:own(this.gearExtension),controlAngles:own(this.controls.actual)});
+    // Before the first physics step the struts carry no load yet, although the
+    // airplane already stands at its settled height. Draw them compressed.
+    const wheels=source.time>0?source.wheels:source.wheels.map(w=>Object.create(w,{compression:own(w.sag*this.gearExtension)}));
+    return Object.create(source,{wheels:own(wheels),servos:own(this.servos),gearExtension:own(this.gearExtension),controlAngles:own(this.controls.actual)});
   }
   get signature(){return [...Object.values(this.controls.actual).map(x=>x.toFixed(3)),this.gearExtension.toFixed(2)].join();}
 }
