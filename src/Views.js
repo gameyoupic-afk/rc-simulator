@@ -3,18 +3,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { world } from './airfields/SagotRiLayout.js';
 import { GazeTracker } from './core/GazeTracker.js';
+import { LandingZoom,LANDING_ZOOM } from './core/LandingZoom.js';
 
 const clamp=THREE.MathUtils.clamp;
 // At 27.5% of screen height from the bottom, horizon NDC y=-.45.
 // Prefer this framing wherever the airplane can also remain visible.
-export function losFrame(distance,elevation){
-  const fov=THREE.MathUtils.lerp(50,18,THREE.MathUtils.smoothstep(distance,8,160));
+export const magnify=(fov,zoom)=>zoom===1?fov:2*THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov/2))/zoom));
+export function losFrame(distance,elevation,zoom=1){
+  // Zoom before aiming, so that the horizon keeps its place on the screen.
+  const fov=magnify(THREE.MathUtils.lerp(50,18,THREE.MathUtils.smoothstep(distance,8,160)),zoom);
   const half=THREE.MathUtils.degToRad(fov*.5);
   const horizonAim=Math.atan(.45*Math.tan(half));
   const pitch=clamp(horizonAim,elevation-half*.78,elevation+half*.78);
   // Beside the pilot, look down at the airplane: control checks before takeoff.
   const close=1-THREE.MathUtils.smoothstep(distance,6,13);
-  return {fov:THREE.MathUtils.lerp(fov,34,close),pitch:THREE.MathUtils.lerp(pitch,elevation+.07,close)};
+  return {fov:THREE.MathUtils.lerp(fov,magnify(34,zoom),close),pitch:THREE.MathUtils.lerp(pitch,elevation+.07,close)};
 }
 export class Views {
   constructor(camera,canvas,flight) {
@@ -33,6 +36,7 @@ export class Views {
     this.station=new THREE.Vector3(x,1.65+.065,z);
     this.gazeYaw=new GazeTracker();
     this.gazePitch=new GazeTracker();
+    this.landing=new LandingZoom();
     this.set(1);
     canvas.addEventListener('wheel',e=>{
       if(this.mode!==2)return;
@@ -74,11 +78,13 @@ export class Views {
     const wreck=breakup?.active;
     const p=wreck?breakup.focus:f.position;
     let fov=42;
+    // Switching cameras (dt=1) keeps the current close-up.
+    const landing=this.landing.update(f,dt<1?dt:0);
     if(this.mode===1) {
       c.position.copy(this.station);
       const distance=c.position.distanceTo(p);
       const elevation=Math.atan2(p.y-this.station.y,Math.hypot(p.x-this.station.x,p.z-this.station.z));
-      const frame=losFrame(distance,elevation);
+      const frame=losFrame(distance,elevation,1+(LANDING_ZOOM.pilot-1)*landing);
       fov=frame.fov;
       const yaw=Math.atan2(p.x-this.station.x,p.z-this.station.z);
       const a=dt<1?this.gazeYaw.update(yaw,dt):this.gazeYaw.snap(yaw);
@@ -111,7 +117,7 @@ export class Views {
       c.position.copy(p).add(this.lastOffset);
       c.position.y=Math.max(.29,c.position.y);
       c.lookAt(tmp.copy(p).addScaledVector(this.up,.1+blend*.155));
-      fov=44+blend*5;
+      fov=magnify(44+blend*5,1+(LANDING_ZOOM.chase-1)*landing);
     }else if(this.mode===3){
       c.position.set(0,.115,-.12).applyQuaternion(f.quaternion).add(p);
       c.quaternion.copy(f.quaternion);
