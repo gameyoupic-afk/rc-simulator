@@ -34,7 +34,10 @@ export class FlightControls {
     for(const [k,name] of Object.entries(axes)){
       const raw=clamp(cmd[k]??0,-1,1),expo=this.tx.expo[name];
       let input=(raw*(1-expo)+raw**3*expo)*(this.high?this.tx.dual_rate_high[name]:this.tx.dual_rate_low[name]);
-      if(this.mode){
+      if(this.mode===1&&this.c.gyro_system==='FMS_Reflex_V2'){
+        // Optimized is rate damping only. Never integrate attitude or hold level.
+        input=clamp(input-this.c.gyro_pid_gains[k].d*rates[k],-1,1);
+      }else if(this.mode){
         const desired=this.mode===2&&k!=='yaw'?clamp((input*limits[k]-attitude[k])*3,-3,3):input*3.6;
         const error=desired-rates[k],g=this.c.gyro_pid_gains[k];
         this.integral[k]=clamp(this.integral[k]+error*dt,-1,1);
@@ -45,13 +48,22 @@ export class FlightControls {
       demand[k]=input*throws[name]*rad;
     }
     demand.flap=[0,throws.flap_takeoff,throws.flap_landing][this.flap]*rad;
-    demand.pitch+=([0,this.tx.flap_elevator_mix_deg.takeoff,this.tx.flap_elevator_mix_deg.landing][this.flap])*rad;
+
     const max={roll:throws.aileron*rad,pitch:throws.elevator*rad,yaw:throws.rudder*rad,flap:throws.flap_landing*rad};
-    for(const key of Object.keys(demand)){
+    for(const key of ['flap','roll','pitch','yaw']){
+      if(key==='pitch'){
+        const mix=this.tx.flap_elevator_mix_deg,t=throws.flap_takeoff,l=throws.flap_landing;
+        const angle=this.actual.flap/rad;
+        // Follow actual servo travel for staged flaps, including hinge limits.
+        const down=this.c.flap_travel_s?(angle<=t?mix.takeoff*angle/t:
+          mix.takeoff+(mix.landing-mix.takeoff)*(angle-t)/(l-t)):[0,mix.takeoff,mix.landing][this.flap];
+        demand.pitch+=down*rad;
+      }
       const {area,chord}=this.geo[key];
       const limit=servoLimit(typeof q==='number'?q:q[key],area,chord,this.c.hinge_moment_coeff,this.c.servo_torque_nm,max[key]);
       this.blowback[key]=max[key]>0?limit/max[key]:1;
-      const wanted=clamp(demand[key],-limit,limit),speed=this.c.servo_speed_deg_per_sec*rad*dt;
+      const wanted=clamp(demand[key],-limit,limit),speed=key==='flap'&&this.c.flap_travel_s?
+        Math.min(this.c.servo_speed_deg_per_sec*rad,max.flap/this.c.flap_travel_s)*dt:this.c.servo_speed_deg_per_sec*rad*dt;
       this.actual[key]+=clamp(wanted-this.actual[key],-speed,speed);
     }
     return this.actual;

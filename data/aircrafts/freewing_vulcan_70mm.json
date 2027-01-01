@@ -3,6 +3,7 @@
   "display_name": "Freewing Vulcan 70mm EDF (6S High Performance PNP)",
   "sku": "FJ21911P",
   "model_asset": {
+    "wheel_regions_m": {"main": [0.033, 0.048, 0.054, 0.079], "steering": [0.022, 0.049, 0.054, 0.074]},
     "file": "vulcan_70mm_optimized.glb",
     "root_node": "Freewing_Vulcan_70mm",
     "merged_mesh": true,

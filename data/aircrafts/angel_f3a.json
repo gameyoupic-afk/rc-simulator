@@ -3,6 +3,7 @@
   "display_name": "Skywing ANGEL F3A 48\"",
   "sku": "48-inch PP 30E",
   "model_asset": {
+    "wheel_regions_m": {"main": [0.065, 0.091, 0.058, 0.1], "steering": [0.015, 0.022, 0.016, 0.029]},
     "file": "angel-web.glb",
     "root_node": "ANGEL F3A",
     "merged_mesh": true,

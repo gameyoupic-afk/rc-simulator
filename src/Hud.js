@@ -141,7 +141,8 @@ export class Hud {
   }
   showAircraft(f,switches){
     const p=f.power,gear=f.gearExtension,flaps=f.controlAngles?.flap??0;
-    const gyro=['OFF','SPORT','SAFE'][f.controls.mode],mode=f.controls.high?'HIGH':'LOW';
+    const gyro=(f.p.control_dynamics.gyro_system==='FMS_Reflex_V2'?
+      ['OFF','OPTIMIZED','STABILIZED']:['OFF','SPORT','SAFE'])[f.controls.mode],mode=f.controls.high?'HIGH':'LOW';
     el('telemetry-data').textContent='AoA '+(f.alpha*180/Math.PI).toFixed(1)+'° · '+f.gForce.toFixed(1)+' G · '+
       p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'% · AGL '+Math.max(0,f.agl).toFixed(1)+' m';
     const labels={gear:'GEAR '+(!f.gear.retractable?'FIXED':gear>.999?'DOWN':gear<.001?'UP':Math.round(gear*100)+'%'),

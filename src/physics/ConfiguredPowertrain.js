@@ -11,21 +11,23 @@ export class ConfiguredPowertrain {
     this.diskArea=Math.PI*(this.diameter/2)**2;
     this.reset();
   }
-  reset(){this.spool=0;this.usedAh=0;this.burst=0;this.elapsed=0;this.rpm=0;this.prevRpm=0;}
+  reset(){this.phase=0;this.windRPM=0;this.spool=0;this.usedAh=0;this.burst=0;this.elapsed=0;this.rpm=0;this.prevRpm=0;}
   update(throttle,forward=0,dt=0,density=1.225) {
     const p=this.p,a=this.a;
     this.elapsed+=dt;
     const soc=clamp(1-this.usedAh/(p.battery_capacity_mah/1000),0,1);
-    const target=soc>0?clamp(throttle,0,1):0;
+    // Soft pack cutoff: limit demanded current to what is available under load.
+    const ocv=p.battery_nominal_voltage_v+p.battery_cells_s*(0.5*soc-0.27*(1-soc)**3);
+    const available=p.battery_cutoff_v?Math.max(0,(ocv-p.battery_cutoff_v)/a.battery_internal_res_ohm):Infinity;
+    const limit=Math.min(p.esc_amps,p.peak_current_a,available,(p.battery_c_rating??Infinity)*p.battery_capacity_mah/1000);
+    const target=soc>0?clamp(throttle,0,Math.min(1,(limit/p.max_continuous_current_a)**(1/2.7))):0;
     this.spool+=(target-this.spool)*(-Math.expm1(-dt/p.spool_time_constant_tau_s));
     // Brief spin-up current, limited by both pack/motor and ESC. The reference
     // endurance is a comparator, not an artificial battery clock.
     const lag=Math.max(0,target-this.spool);
     const current=soc>0?clamp(p.max_continuous_current_a*this.spool**2.7+
-      p.peak_current_a*lag,0,Math.min(p.esc_amps,p.peak_current_a)):0;
+      p.peak_current_a*lag,0,limit):0;
     this.usedAh+=current*dt/3600;
-    // Linearised LiPo open-circuit curve; no measured SOC curve supplied.
-    const ocv=p.battery_nominal_voltage_v+p.battery_cells_s*(0.5*soc-0.27*(1-soc)**3);
     const voltage=Math.max(0,ocv-current*a.battery_internal_res_ohm);
     // Calibrate the supplied static thrust to a fresh, loaded pack at
     // continuous rated current rather than silently exceeding the reference.
@@ -35,7 +37,13 @@ export class ConfiguredPowertrain {
     const speed=Math.max(0,forward);
     const rpmNom=this.isEDF?this.kv*p.battery_nominal_voltage_v*.76:
       Math.min(this.kv*p.battery_nominal_voltage_v,p.pitch_speed_m_s/p.prop_pitch_m*60);
-    this.rpm=rpmNom*this.spool*vRatio;
+    // Air-driven windmilling is not motor power. Blade pitch sets axial advance.
+    const advance=this.isEDF?0:speed/p.pitch_speed_m_s;
+    const driven=rpmNom*this.spool*vRatio*(1+(a.unloading_gain??0)*clamp(advance,0,1));
+    const free=rpmNom*advance*(a.windmill_ratio??0);
+    this.windRPM+=(free-this.windRPM)*(-Math.expm1(-dt/(3*p.spool_time_constant_tau_s)));
+    this.rpm=Math.max(driven,this.windRPM);
+    this.phase=(this.phase+(this.prevRpm+this.rpm)*Math.PI/60*dt)%(2*Math.PI);
     const rotorAccel=dt>0?(this.rpm-(this.prevRpm??0))*Math.PI/30/dt:0;
     this.prevRpm=this.rpm;
     const dynamic=this.isEDF?clamp(1-p.dynamic_thrust_decay_factor*(speed/p.efflux_velocity_m_s),0,1):
@@ -43,8 +51,9 @@ export class ConfiguredPowertrain {
     const thrust=p.static_thrust_n*this.spool**2*vRatio**2*dynamic*density/1.225;
     const ramDrag=.5*density*this.diskArea*a.ram_drag_coeff*speed**2;
     const direction=a.rotation_dir_from_pilot==='CW'?-1:a.rotation_dir_from_pilot==='CCW'?1:0;
-    const shaftTorque=(voltage*current*.82/Math.max(45,this.rpm*Math.PI/30)+a.prop_inertia_kg_m2*rotorAccel)*direction*a.torque_roll_gain;
-    return {throttle:this.spool,rpm:this.rpm,thrustN:thrust,ramDragN:ramDrag,voltageV:voltage,currentA:current,
+    const shaftTorque=(voltage*current*.82/Math.max(45,this.rpm*Math.PI/30)+
+      a.prop_inertia_kg_m2*rotorAccel*(driven>=this.windRPM?1:0))*direction*a.torque_roll_gain;
+    return {phase:this.phase,throttle:this.spool,rpm:this.rpm,thrustN:thrust,ramDragN:ramDrag,voltageV:voltage,currentA:current,
       capacityUsed:clamp(this.usedAh/(p.battery_capacity_mah/1000),0,1),rotorMomentum:direction*a.prop_inertia_kg_m2*this.rpm*Math.PI/30,
       reactionTorque:shaftTorque,remainingAh:Math.max(0,p.battery_capacity_mah/1000-this.usedAh),
       ratedEnduranceS:this.reference.flight_time_s,expectedAvgCurrentA:(p.battery_capacity_mah/1000)*3600/this.reference.flight_time_s,
