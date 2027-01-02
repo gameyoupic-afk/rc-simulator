@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ControlSurfaces} from './ControlSurfaces.js';
+import {AircraftLights} from './AircraftLights.js';
 
 // Separate only the documented blade envelope from a merged asset. Preserve
 // all original attributes/UVs; no source file mutation. Return null rather
@@ -44,7 +45,7 @@ export function createConfiguredModel(entry){
     .map(x=>new THREE.Vector3(...x).sub(cg));
   // Intentionally no fabricated substitute geometry after an asset failure.
   const empty=new THREE.Group();near.add(empty);
-  let controls,model,propeller,bladeSkin,blur,phase=0;
+  let lights,controls,model,propeller,bladeSkin,blur,phase=0;
   if(p.propulsion.type==='PROPELLER'){
     const diameter=m.visual_propeller?.visual_radius_m??p.propulsion.prop_diameter_m/2;
     blur=new THREE.Mesh(new THREE.CircleGeometry(diameter,48),new THREE.MeshBasicMaterial({
@@ -56,7 +57,7 @@ export function createConfiguredModel(entry){
     blur.visible=false;near.add(blur);
   }
   lod.userData.update=(dt,rpm,servos,flight)=>{
-    controls?.update(flight);
+    controls?.update(flight);lights?.update(flight);
     const fade=blur&&lod.userData.loaded?bladeBlur(rpm):0;
     if(blur){
       blur.visible=fade>0;
@@ -125,6 +126,7 @@ export function createConfiguredModel(entry){
         lod.userData.propellerSeparated=true;
       }
     }
+    if(m.lights&&root)lights=new AircraftLights(root,m.lights);
     lod.userData.gearAnimation=controls.legs.length>0;
     lod.userData.mergedMesh=m.merged_mesh;
     near.remove(empty);near.add(model);lod.userData.loaded=true;

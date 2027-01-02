@@ -89,11 +89,10 @@ const aircraft={
   ],gear:[
     // F4U legs swing aft while the wheel turns flat, on top of the leg.
     ...[-1,1].map(s=>({name:s<0?'Gear_L':'Gear_R',side:s,planes:[over(0,s*.185,s),over(0,s*.262,-s),over(2,-.24),sideLine([0,-.124],[.146,-.153],[.05,-.18]),over(1,.1415,-1)],
-      pivot:[s*.2155,.1415,-.163],wheel:[s*.2155,.0428,-.1785],stow:[0,0,1],face:1,lift:.0095,hide:true})),
-    {name:'Gear_Tail',side:0,planes:[over(0,-.0135),over(0,.0135,-1),over(2,.555),over(2,.625,-1),over(1,.21,-1)],
-      pivot:[0,.21,.5705],wheel:[0,.1715,.5935],stow:[0,0,-1],lift:.022}
+      pivot:[s*.2155,.1415,-.163],wheel:[s*.2155,.0428,-.1785],stow:[0,0,1],face:1,lift:.0095,hide:true}))
   ],
-    steer:[{name:'Tail_Wheel',parent:'Gear_Tail',planes:[over(1,.192,-1)],pivot:[0,.192,.5785],turn:1}],
+    // Only the two main legs retract; the tail wheel stays down and steers.
+    steer:[{name:'Tail_Wheel',planes:[over(0,-.0135),over(0,.0135,-1),over(2,.555),over(2,.625,-1),over(1,.192,-1)],pivot:[0,.192,.5785],turn:1}],
     doors:[-1,1].flatMap(s=>[['Inner',.140,.1655,.1535,1],['Outer',.2435,.2675,.2555,-1]].map(([n,a,b,x,turn])=>({name:'Gear_Door_'+n+(s<0?'_L':'_R'),
       planes:[over(0,s*a,s),over(0,s*b,-s),over(2,-.0865),over(2,.0575,-1),sideLine([.1405,-.067],[.1475,.055],[0,0])],
       slot:[s*a,s*b,-.0865,.0575],pivot:[s*x,.1478+(turn<0?.0009:0),-.005],axis:unit([0,.085,1]),angle:s*turn*90})))}
