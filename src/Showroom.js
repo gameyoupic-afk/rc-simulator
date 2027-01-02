@@ -50,7 +50,7 @@ export const TURN_SECONDS=40;
 // Every aircraft up to this size (span or length, metres) is seen from the same
 // distance, so the real difference in size shows. Larger ones step back just
 // far enough to fit.
-export const SAME_DISTANCE_M=1.45;
+export const SAME_DISTANCE_M=1.55;
 const RESUME_SECONDS=2.5,ENTER_SECONDS=1.1;
 
 export class Showroom {

@@ -43,7 +43,7 @@ export function takeoff(name,ramp,kind){
 export function landing(name,kind,{crab=0,wind=0,tailLow=false}={}){
   const f=new ConfiguredFlight(config(name),ground),yaw=pilot(kind);
   f.reset(new Vector3(0,.03,0),crab);if(!tailLow)f.quaternion.setFromAxisAngle(new Vector3(0,1,0),-crab/DEG);
-  const v=name.includes('f4u')?10:9.5;f.velocity.set(0,-.4,-v);f.motor.update(0,v,1);
+  const v=name.includes('f4u')?11.5:9.5;f.velocity.set(0,-.4,-v);f.motor.update(0,v,1);
   let turned=0,last=heading(f),at=0;
   for(let t=0;t<8&&!f.crashed&&f.velocity.length()>.8;t+=dt){
     f.step(dt,{throttle:0,gyro:0,flap:2,highRate:true,yaw:yaw(f),pitch:tailLow||t>1?.5:0},

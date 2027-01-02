@@ -89,7 +89,8 @@ def voodoo():
     return m,None
 def transform_corsair(h,pitch=7.3):
     """Original faces the other way, has an arbitrary scale and sits 7.3 degrees nose up
-    (read from the chords of wing and tail plane). Level it: -Z is the datum line, tyres at y=0."""
+    (read from the chords of wing and tail plane). Level it: -Z is the datum line, tyres at y=0.
+    Working size is 1.4 m span, as all measured cuts use it; rig-aircraft.mjs sets the real size."""
     lo,hi=h.P.min(0),h.P.max(0);k=1.4/(hi[0]-lo[0]);P=h.P*[-k,k,-k]+[(lo[0]+hi[0])/2*k,-lo[1]*k,.802+lo[2]*k]
     c,s=np.cos(np.radians(pitch)),np.sin(np.radians(pitch));turn=lambda a:np.stack([a[:,0],a[:,1]*c+a[:,2]*s,a[:,2]*c-a[:,1]*s],1)
     h.P=turn(P);h.P[:,1]-=h.P[:,1].min();h.N=unit(turn(h.N*[-1,1,-1]))
@@ -101,14 +102,15 @@ def insignia(blue,white,red,size=1200):
     pts=[(cx+(r if i%2==0 else r*.382)*np.sin(i*np.pi/5),cy-(r if i%2==0 else r*.382)*np.cos(i*np.pi/5)) for i in range(10)];D.polygon(pts,fill=(*white,255));return im
 def corsair():
     m=Model(SOURCE);m.color=half(m.color,2048);m.mr=half(m.mr,1024);transform_corsair(m)
-    hub=(0.,.2575);split_rotor(m,-.4125,hub,.0265,'F4U_Corsair_1400mm')
+    hub=(0.,.2575);split_rotor(m,-.4125,hub,.0265,'F4U_Corsair_1700mm')
     # The scanned blades span 0.45 m, lean forward unequally and are not square to each
-    # other. Bring them to the supplied 14 x 8 inch propeller, 90 degrees apart.
+    # other. Bring them to the published 18 inch propeller (.1883 here is .2286 m after
+    # rig-aircraft.mjs brings the 1.4 m working size to 1.7 m), 90 degrees apart.
     a,b=m.parts[2];q=m.P[a:b].copy();X,Y=q[:,0]-hub[0],q[:,1]-hub[1];R=np.hypot(X,Y)
     for sx in (-1,1):
         for sy in (-1,1):
             k=(np.sign(X)==sx)&(np.sign(Y)==sy);e=k&(R>R[k].max()-.004);tip=np.array([X[e].mean(),Y[e].mean()]);top=R[k].max()
-            t=(np.arctan2(sy,sx)-np.arctan2(tip[1],tip[0]))*ramp(R[k],.03,.06);f=.1778/top
+            t=(np.arctan2(sy,sx)-np.arctan2(tip[1],tip[0]))*ramp(R[k],.03,.06);f=.18826/top
             m.P[a:b][k]=np.stack([hub[0]+f*(X[k]*np.cos(t)-Y[k]*np.sin(t)),hub[1]+f*(X[k]*np.sin(t)+Y[k]*np.cos(t)),q[k,2]-(q[e,2].mean()+.427)*R[k]/top],1)
     ON,ok=detail_normals(m);s=Paint(m,[(47,56,77),(226,226,226),(36,33,96),(190,40,48)]);ax=np.abs(s.x);flat=np.zeros(len(s.P),bool)
     from scipy.spatial import cKDTree
@@ -134,6 +136,8 @@ def corsair():
     s.C=(old[i]*w).sum(1);ON=np.zeros((2048,2048,3));ON[s.yy,s.xx]=unit((detail[i]*w).sum(1))
     mr=np.zeros((2048,2048,3),np.uint8);mr[s.yy,s.xx]=(rough[i]*w).sum(1);m.mr=half(dilate(mr,s.ok),1024)
     star=insignia((33,32,89),(226,226,226),(190,40,48));code=text('66 F','BarlowCondensed-SemiBold.ttf',(226,226,226),sx=1.15)
+    # The wing chord shrinks by 4.6 % against the span when the tool sets the final size.
+    star,code=[q.resize((q.width,round(q.height/.954)),Image.LANCZOS) for q in (star,code)]
     # Place and order follow the maker's photographs of its other blue F4U of this size.
     s.decal('top',(-.535,-.074),.185,star);s.decal('bot',(.535,-.074),.185,star)
     s.decal('top',(.535,-.060),.15,code);s.decal('bot',(-.535,-.060),.15,code)

@@ -67,7 +67,7 @@ export class ConfiguredPowertrain {
     // Soft pack cutoff: limit demanded current to what is available under load.
     const ocv=p.battery_nominal_voltage_v+p.battery_cells_s*(0.5*soc-0.27*(1-soc)**3);
     const available=metered&&p.battery_cutoff_v?Math.max(0,(ocv-p.battery_cutoff_v)/a.battery_internal_res_ohm):Infinity;
-    const limit=Math.min(p.esc_amps,p.peak_current_a,available,(p.battery_c_rating??Infinity)*p.battery_capacity_mah/1000);
+    const limit=Math.min(p.esc_burst_amps??p.esc_amps,p.peak_current_a,available,(p.battery_c_rating??Infinity)*p.battery_capacity_mah/1000);
     if(this.shaft)return this.runShaft(soc>0?clamp(throttle,0,1):0,Math.max(0,forward),dt,density,ocv,limit,brake,metered);
     const target=soc>0?clamp(throttle,0,Math.min(1,(limit/p.max_continuous_current_a)**(1/2.7))):0;
     this.spool+=(target-this.spool)*(-Math.expm1(-dt/(brake?Math.min(.06,p.spool_time_constant_tau_s):p.spool_time_constant_tau_s)));

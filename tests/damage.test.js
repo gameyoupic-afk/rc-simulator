@@ -13,8 +13,8 @@ const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json
 const meadow={sampleGround:()=>({hit:true,surface:'grass',height:0,normal:new Vector3(0,1,0)})};
 
 test('kerb damage grows with speed and angle: untouched, propeller, gear, destroyed',()=>{
-  // The Corsair flies from 10 m/s in its ground attitude, so hold it down.
-  const level=(...a)=>towardsKerb(...a,{throttle:.15,pitch:a[0].includes('corsair')?-.5:0})[1].level;
+  // The Corsair flies from 11 m/s in its ground attitude, so hold it down.
+  const level=(...a)=>towardsKerb(...a,{throttle:.15,pitch:a[0].includes('corsair')?-1:0})[1].level;
   for(const n of names){
     assert.equal(level(n,1,20),0,n);
     assert(level(n,12,45)>=3,n);assert(level(n,18,30)>=(n.includes('corsair')?3:4),n);
@@ -42,11 +42,13 @@ test('broken propeller gives almost no thrust; a broken wing tip stops lifting',
 });
 test('normal landings keep the aircraft whole; hard ones break the gear and never throw it back up',()=>{
   for(const n of names){
+    // Height of the centre of gravity: a larger aircraft on its nose stands higher.
+    const high=.6*Math.max(1,config(n).aircraft_physics.geometry.wingspan_m/1.4);
     for(const sink of [.5,1,1.5]){
       const [f]=touchdown(n,0,sink);assert.equal(f.damage.level,0,n+' '+sink+' '+f.damage.describe());
     }
     for(const sink of [5,8,10,14]){
-      const [f,r]=touchdown(n,10,sink);assert(f.damage.level>=2,n+' '+sink);assert(r.peak<.6&&r.hops===0,n+' '+sink+' '+r.peak);
+      const [f,r]=touchdown(n,10,sink);assert(f.damage.level>=2,n+' '+sink);assert(r.peak<high&&r.hops===0,n+' '+sink+' '+r.peak);
     }
     assert.equal(touchdown(n,10,14)[1].level,4);
   }

@@ -38,6 +38,20 @@ const pair=(name,control,spec)=>[
   surface(name+'_R',control,spec),
   surface(name+'_L',control,{...spec,hinge:spec.hinge.map(flip),ends:spec.ends.map(e=>typeof e==='number'?-e:e.map(flip))})];
 
+// The Corsair scan is longer and wider in chord, for its span, than the FMS 1700 mm
+// model (1.700 m span, 1.360 m long, .542 m2). All its cuts are measured at 1.4 m span.
+// Spanwise and up everything grows by one factor; along the fuselage the wing gets
+// its published area and the rest the published length, with a smooth change between.
+export const corsairSize=(()=>{
+  const up=1.7/1.4,wing=.954*up,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  const share=z=>ease((z+.29)/.06)*ease((.21-z)/.06),hub=-.427,tip=-.4742,tail=.7755,N=4000,lo=-.6,step=1.5/N;
+  const table=[0];for(let i=0;i<N;i++)table.push(table[i]+share(lo+(i+.5)*step)*step);
+  const inWing=z=>{const t=Math.max(0,Math.min(N-1,(z-lo)/step)),i=Math.floor(t);return table[i]+(table[i+1]-table[i])*(t-i);};
+  const span=inWing(tail)-inWing(hub),rest=(1.36-(hub-tip)*up-wing*span)/(tail-hub-span);
+  const along=z=>rest*(z-inWing(z)+inWing(0))+wing*(inWing(z)-inWing(0));
+  return {up,point:([x,y,z])=>[x*up,y*up,along(z)],normal:([x,y,z],p)=>{const s=share(p[2]);return unit([x/up,y/up,z/(rest+(wing-rest)*s)]);}};
+})();
+
 const aircraft={
   // Source nose points to +Z, so the right wing of the aircraft is at -X here.
   angel:{source:'aircraft/angel-web.glb',out:'aircraft/angel_rigged.glb',right:-1,parts:[
@@ -77,7 +91,7 @@ const aircraft={
     // The scan shows the main gear doors open: plates hanging ahead of the strut bay.
     doors:[-1,1].map(s=>({name:s<0?'Gear_Door_L':'Gear_Door_R',from:[s*.1775,.0985,.0725],to:[s*.0845,.0925,.0535],half:.0032,bottom:.074,angle:-88}))},
   // Gull wing: three flap panels a side, each with its own straight hinge.
-  corsair:{source:'models/f4u_corsair_sealed.glb',out:'models/f4u_corsair_rigged.glb',right:1,parts:[
+  corsair:{source:'models/f4u_corsair_sealed.glb',out:'models/f4u_corsair_rigged.glb',right:1,size:corsairSize,hub:[0,.2575,-.427],parts:[
     ...pair('Flap_Root','flap',{hinge:[[.0745,.0818],[.1875,.0828]],aft:1,y:[.15,.235],ends:[.0745,.1877]}),
     ...pair('Flap_Mid','flap',{hinge:[[.188,.0815],[.241,.0760]],aft:1,y:[.144,.205],ends:[.1879,.2421]}),
     // The rockets hang just below the outer panel and stay with the wing.
@@ -264,6 +278,7 @@ export function build(spec,source){
     }
     const s=skin.take(body,gear.planes),top=s.cuts.at(-1);body=s.rest;
     plugs(skin,top,s.kept,[0,1,0]);plugs(skin,top,body,[0,-1,0]);kept=kept.concat(s.kept);
+    // The leg keeps its shape when the aircraft is brought to size.
     const {axis,angle}=fold(gear);
     pieces.push({name:gear.name,faces:kept,origin:gear.pivot,extras:{gear:{axis,angle,lift:gear.lift,hide:!!gear.hide}}});
   }
@@ -316,8 +331,28 @@ export function build(spec,source){
     return {name,pos,nor,uv,index:new Uint32Array(faces.map(v=>map.get(v)))};
   };
   const {json}=mesh,rootName=json.nodes.find(n=>n.mesh===0).name,others=json.nodes.filter(n=>n.mesh>0);
-  const skins=[pack(rootName,body),...pieces.map(p=>pack(p.name,p.faces,p.origin)),...others.map(n=>{
-    const m=readMesh(source,n.mesh);return {name:n.name,pos:m.position,nor:m.normal,uv:m.uv,index:Uint32Array.from(m.index)};})];
+  // Wheels, legs and rotor only grow, so that they stay round; the skin also changes proportion.
+  const resize=(s,origin,rigid)=>{
+    const {size}=spec;if(!size)return s;
+    const at=rigid?null:size.point(origin);
+    for(let i=0;i<s.pos.length;i+=3){
+      const p=[...s.pos.subarray(i,i+3)],full=mad(p,origin,1);
+      s.pos.set(rigid?p.map(v=>v*size.up):sub(size.point(full),at),i);
+      if(!rigid)s.nor.set(size.normal([...s.nor.subarray(i,i+3)],full),i);
+    }
+    return s;
+  };
+  const skins=[resize(pack(rootName,body),[0,0,0]),...pieces.map(p=>resize(pack(p.name,p.faces,p.origin),p.origin,!!(p.extras.gear||p.extras.steer))),...others.map(n=>{
+    const m=readMesh(source,n.mesh),s={name:n.name,pos:Float32Array.from(m.position),nor:m.normal,uv:m.uv,index:Uint32Array.from(m.index)};
+    if(!spec.size)return s;
+    const to=spec.size.point(spec.hub);
+    for(let i=0;i<s.pos.length;i++)s.pos[i]=(s.pos[i]-spec.hub[i%3])*spec.size.up+to[i%3];
+    return s;})];
+  if(spec.size)for(const p of pieces){
+    const turned=p.extras.control?p.extras:p.extras.door;
+    if(turned)turned.axis=unit(sub(spec.size.point(mad(p.origin,turned.axis,.05)),spec.size.point(p.origin)));
+    p.origin=spec.size.point(p.origin);
+  }
   const held=p=>pieces.find(q=>q.name===p.parent),own=p=>pieces.flatMap((q,i)=>q.parent===p.name?[i+1]:[]);
   const nodes=[{name:rootName,mesh:0,children:skins.slice(1).map((_,i)=>i+1).filter(i=>!pieces[i-1]?.parent)},
     ...pieces.map((p,i)=>({name:p.name,mesh:i+1,translation:held(p)?sub(p.origin,held(p).origin):p.origin,extras:p.extras,

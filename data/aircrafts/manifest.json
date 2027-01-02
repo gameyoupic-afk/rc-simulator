@@ -37,7 +37,7 @@
     },
     {
       "aircraft_id": "fms_f4u_corsair_1400mm",
-      "display_name": "FMS 1400mm F4U-4 Corsair V3 (4S)",
+      "display_name": "FMS 1700mm F4U-4 Corsair V3 (6S)",
       "category": "WARBIRD",
       "propulsion_type": "PROPELLER",
       "config_path": "data/aircrafts/fms_f4u_corsair_1400mm.json",
