@@ -46,3 +46,5 @@
 - assets/voice/timer.mp3는 tools/bake-voice.py가 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache-2.0)의 합성 음성 af_heart로 만든 영어 타이머 안내다. 모델 가중치는 저장소에 포함하지 않는다.
 
 - `assets/obstacles/tank_truck.glb`, `tank_truck_far.glb`: 사용자가 비행장 장애물로 쓰도록 만들어 제공한 탱크 트럭 모델(약 48만 삼각형)을 `tools/refine-aircraft/obstacles.py`로 줄이고 빠진 오른쪽 뒷바퀴를 왼쪽에서 본떠 채운 파생본이다. 원본은 저장소에 포함하지 않는다. 차량 형태와 로고는 식별용이며 별도의 외부 재사용 허가는 확인되지 않았다.
+
+- `assets/obstacles/green_container.glb`, `green_container_far.glb`: 사용자가 비행장 장애물로 쓰도록 제공한 철제 컨테이너 모델을 같은 도구로 줄이고, 사용자 요청대로 앞뒤를 막고 위 뚜껑을 가운데로 열리는 양쪽 문으로 바꾼 파생본이다. 원본은 저장소에 포함하지 않는다. 별도의 외부 재사용 허가는 확인되지 않았다.

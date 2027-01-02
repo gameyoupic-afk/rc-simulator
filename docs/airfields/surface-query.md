@@ -52,6 +52,8 @@ of a sudden step in ground height.
 
 `object.userData.solids`에 `{min:[x,y,z],max:[x,y,z]}`(물체 기준, m)를 넣으면 회전한 상자로 충돌을 판정한다. `collisionBoxes`와 `airfieldSurface='obstacle'`은 세계 축에 맞춘 상자여서 활주로처럼 47° 돌아간 물체에는 실제보다 커진다. 물체는 수직축으로만 회전할 수 있다.
 
-## 공장 쪽 끝의 탱크 트럭
+## 길 위의 탱크 트럭과 컨테이너
 
-`src/airfields/ParkedTrucks.js`. 사용자 설명(2027-01-02): 공장 쪽 길이 끝나는 곳에 3대가 앞머리를 공장 반대쪽으로 하고 가로로 나란히 서 있다. 차폭 2.5 m, 길이 10.8 m는 모델 비율로 정했다. 차 사이 1.5 m와 길 끝에서 0.6 m는 추정이다. 점검: `tools/truck-shots.mjs`.
+`src/airfields/RoadObstacles.js`. 사용자 설명(2027-01-02): 공장 쪽 길이 끝나는 곳에 3대가 앞머리를 공장 반대쪽으로 하고 가로로 나란히 서 있다. 차폭 2.5 m, 길이 10.8 m는 모델 비율로 정했다. 차 사이 1.5 m와 길 끝에서 0.6 m는 추정이다. 점검: `tools/obstacle-shots.mjs`.
+
+컨테이너는 사용자가 게임 그림에 찍은 지점(2027-01-02)을 카메라에서 되짚어 u = 139 m로 정했다(오차 약 ±2 m). 공장 쪽을 볼 때 오른쪽 경계석에서 5 cm 띄우고 긴 쪽을 길과 나란히 두었다.

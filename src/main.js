@@ -8,7 +8,7 @@ import { createSagotRiEnvironment, updateSagotVegetationWind, SAGOT_MAP_CALIBRAT
 import { SAGOT_ZONE_DATA } from './airfields/SagotRiZoneData.js';
 import { AirfieldSurfaceQuery } from './airfields/AirfieldSurfaceQuery.js';
 import {scaleMarkers} from './airfields/ScaleMarkers.js';
-import {parkTrucks} from './airfields/ParkedTrucks.js';
+import {roadObstacles} from './airfields/RoadObstacles.js';
 import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 import { Landscape, addRelief } from './environment/Landscape.js';
 import { FLIGHT_STEP } from './core/PhysicsClock.js';
@@ -108,7 +108,7 @@ if(survey){
     .catch(error=>console.warn('Runway textures unavailable',error)).finally(()=>warmUp.request());
 }
 const sock=runwayGroup.userData.windsock;
-const trucks=parkTrucks(runwayGroup);
+const obstacles=roadObstacles(runwayGroup);
 const surfaceQuery=new AirfieldSurfaceQuery(scene);
 scaleMarkers(scene,surfaceQuery);
 const mastWindField=new WindField(surfaceQuery),mastPoint=new THREE.Vector3(),mastFlow=new THREE.Vector3();
@@ -125,9 +125,8 @@ const landscape=new Landscape(scene,root,renderer,sun);
 let reliefReady=false;
 stage(60,'원거리 지형과 기체 불러오는 중');
 await loading.paint();
-// Without their picture the trucks must not be an invisible wall either.
-const trucksReady=trucks.userData.load().catch(e=>{console.warn('트럭 모델 로딩 실패',e);trucks.removeFromParent();surfaceQuery.refresh();});
-Promise.all([trucksReady,addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius base terrain').material,survey?.grid).catch(e=>console.warn('원거리 지형 로딩 실패',e))]).finally(()=>{reliefReady=true;warmUp.request();});
+const obstaclesReady=obstacles.userData.load().then(complete=>{if(!complete)surfaceQuery.refresh();});
+Promise.all([obstaclesReady,addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius base terrain').material,survey?.grid).catch(e=>console.warn('원거리 지형 로딩 실패',e))]).finally(()=>{reliefReady=true;warmUp.request();});
 // Thousands of fixed objects need no new matrix every frame.
 root.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false;});
 
