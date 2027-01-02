@@ -2,7 +2,7 @@ import {FieldLink} from './FieldLink.js';
 import {SimField} from './SimField.js';
 import {Fleet} from './Fleet.js';
 import {Bubbles} from './Bubbles.js';
-import {COLORS,FROZEN,SEATS,WRECKED,packState,readState} from './Protocol.js';
+import {COLORS,FROZEN,ON_GROUND,SEATS,WRECKED,packState,readState} from './Protocol.js';
 import {field as server} from './config.js';
 import {SAGOT_AIRFIELD} from '../airfields/SagotRiAirfield.js';
 import {world} from '../airfields/SagotRiLayout.js';
@@ -28,9 +28,10 @@ export class Multiplayer {
     // ?multi=local talks to `npm run dev` in server/. Only pages served from this computer may.
     const url=local==='local'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'ws://localhost:8788/':server.url;
     this.enabled=sim||!!url;
-    try{this.options={solo:false,names:true,own:true,...JSON.parse(localStorage.getItem(key))};}catch{this.options={solo:false,names:true,own:true};}
+    this.options={solo:false,untagged:false};
+    try{Object.assign(this.options,JSON.parse(localStorage.getItem(key)));}catch{}
     for(const id of ['company-card','company-settings'])el(id).hidden=!this.enabled;
-    this.hidden=new Set();this.spots=new Map();this.sent=0;this.touched=performance.now();this.slot=0;this.started=false;
+    this.hidden=new Set();this.spots=new Map();this.aloft=new Map();this.sent=0;this.touched=performance.now();this.slot=0;this.started=false;
     if(!this.enabled)return;
     this.fleet=new Fleet({scene,renderer,camera,catalog,surface});
     this.bubbles=new Bubbles(el('names'));
@@ -45,7 +46,7 @@ export class Multiplayer {
     }
     addEventListener('keydown',e=>{
       if(e.code!=='KeyI'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||this.home()||e.target.closest?.('input,select,textarea'))return;
-      this.options.names=!this.options.names;this.save();this.say(this.options.names?'이름 표시':'이름 숨김');
+      this.options.untagged=!this.options.untagged;this.save();this.names();this.say(this.options.untagged?'네임택 없음':'네임택 표시');
     });
     el('company-invite').onclick=async()=>{
       const url=new URL(location.pathname,location.href);url.searchParams.set('field',this.link.field);
@@ -56,7 +57,6 @@ export class Multiplayer {
   }
   save(){
     for(const box of document.querySelectorAll('[data-company]'))box.checked=!!this.options[box.dataset.company];
-    if(this.bubbles)this.bubbles.on=this.options.names;
     try{localStorage.setItem(key,JSON.stringify(this.options));}catch{}
   }
   start(){if(this.enabled&&!this.started){this.started=true;this.join();}}
@@ -81,6 +81,7 @@ export class Multiplayer {
     const env=this.env;
     this.wind.share(env?{...env.wind,seed:env.seed,time:()=>this.link.clock.now/1000}:null);
     if(event?.t==='join')this.say(event.p.name+' 님이 들어왔습니다');
+    if(event?.t==='left'&&event.p)this.aloft.delete(event.p.slot);
     if(event?.t==='left'&&event.p)this.say(event.p.name+' 님이 나갔습니다');
     if(state==='on'&&!event&&this.slot!==this.link.slot){this.slot=this.link.slot;this.onSeat();}
     this.show();
@@ -88,12 +89,11 @@ export class Multiplayer {
   names(){
     if(!this.bubbles)return;
     const wanted=new Map();
-    if(this.together)for(const p of this.link.roster.values()){
-      const mine=p.slot===this.link.slot;
-      if(mine?this.options.own:!this.hidden.has(p.name))wanted.set(p.slot,[p.name,mine]);
-    }
+    // The own aircraft is the one without a name.
+    if(this.together&&!this.options.untagged)for(const p of this.link.roster.values())
+      if(p.slot!==this.link.slot&&!this.hidden.has(p.name))wanted.set(p.slot,p.name);
     for(const slot of [...this.bubbles.items.keys()])if(!wanted.has(slot))this.bubbles.remove(slot);
-    for(const [slot,[name,mine]] of wanted)this.bubbles.set(slot,name,mine);
+    for(const [slot,name] of wanted)this.bubbles.set(slot,name);
   }
   say(text){
     el('company-news').textContent=text;el('company-news').hidden=false;
@@ -142,7 +142,7 @@ export class Multiplayer {
     this.link.send(packState(flight,this.link.clock.now,stopped));
   }
   choose(craft){this.link?.set({craft});}
-  // dt in seconds. mine: what is drawn as the own aircraft, or null.
+  // dt in seconds. mine: where the own aircraft is drawn, or null.
   update(dt,{show,mine,idle}){
     if(!this.enabled)return;
     const now=performance.now();
@@ -150,11 +150,23 @@ export class Multiplayer {
     else if(this.link.state==='on'&&now-this.touched>IDLE)this.link.close('idle');
     this.fleet.update(this.link.clock.now,dt,show&&this.together);
     this.spots.clear();
-    if(show&&this.together){
-      if(mine)this.spots.set(this.link.slot,mine);
-      for(const p of this.fleet.peers.values())if(p.shown)this.spots.set(p.slot,{position:p.track.position,height:p.height,faint:p.silent||!!(p.track.last.flags&(FROZEN|WRECKED))});
+    this.own=mine;
+    // Names come up by themselves at takeoff and stay until that flight ends.
+    if(show&&this.together)for(const p of this.fleet.peers.values()){
+      if(!p.shown){if(p.parked)this.aloft.delete(p.slot);continue;}
+      const flags=p.track.last.flags;
+      if(this.flew(p.slot,!(flags&ON_GROUND),now))this.spots.set(p.slot,{position:p.track.position,height:p.height,faint:p.silent||!!(flags&(FROZEN|WRECKED))});
     }
   }
+  // Half a second in the air counts, a hop over a bump does not.
+  flew(slot,air,now){
+    const since=this.aloft.get(slot);
+    if(since===true)return true;
+    if(!air)this.aloft.delete(slot);
+    else if(since===undefined)this.aloft.set(slot,now);
+    else if(now-since>500)this.aloft.set(slot,true);
+    return false;
+  }
   // After the camera has moved for this frame.
-  label(width,height){if(this.enabled&&(this.spots.size||this.labelled)){this.camera.updateMatrixWorld();this.bubbles.update(this.spots,this.camera,width,height);this.labelled=this.spots.size>0;}}
+  label(width,height){if(this.enabled&&(this.spots.size||this.labelled)){this.camera.updateMatrixWorld();this.bubbles.update(this.spots,this.camera,width,height,this.own);this.labelled=this.spots.size>0;}}
 }

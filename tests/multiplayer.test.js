@@ -79,10 +79,10 @@ test('name bubbles never cover each other and stay on screen',()=>{
   const items=[0,3,20,45,790,798].map((x,i)=>({x:x===0?2:x,y:300+i*6,w:90+i*12}));
   arrange(items,800);
   for(const a of items){
-    assert(a.left>=0&&a.left+a.w<=800);assert(a.top+32<=a.y,'sits above its aircraft');
-    for(const b of items)if(a!==b)assert(a.left+a.w<=b.left||b.left+b.w<=a.left||a.top+32<=b.top||b.top+32<=a.top);
+    assert(a.left>=0&&a.left+a.w<=800);assert(a.top+24<=a.y,'sits above its aircraft');
+    for(const b of items)if(a!==b)assert(a.left+a.w<=b.left||b.left+b.w<=a.left||a.top+24<=b.top||b.top+24<=a.top);
   }
-  assert.match(outline(100,-80,-51),/L0 0L/);
+  assert.match(outline(100,-80,-31),/L0 0L/);assert.match(outline(100,-80,-91),/L\S+ -53L/,'short even when moved up');
 });
 test('every aircraft has a light model and every seat a colour',()=>{
   assert.equal(new Set(COLORS).size,SEATS);

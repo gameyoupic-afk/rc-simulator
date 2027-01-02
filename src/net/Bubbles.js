@@ -1,11 +1,12 @@
 import {Vector3} from 'three';
 import {COLORS} from './Protocol.js';
 
-const NS='http://www.w3.org/2000/svg',H=32,TAIL=19,R=9,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-// Box with its corner at (x,y) and a slanted tail that ends at the origin.
+const NS='http://www.w3.org/2000/svg',H=24,TAIL=7,LONGEST=14,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Square box with its corner at (x,y) and a short tail towards the origin, where the
+// aircraft is. It only falls short of it when the box had to make room.
 export function outline(w,x,y,flip=false){
-  const right=x+w,low=y+H,foot=clamp(flip?.14*w-13:-.14*w,x+R+2,right-R-15);
-  return `M${x+R} ${y}H${right-R}Q${right} ${y} ${right} ${y+R}V${low-R}Q${right} ${low} ${right-R} ${low}H${foot+13}L0 0L${foot} ${low}H${x+R}Q${x} ${low} ${x} ${low-R}V${y+R}Q${x} ${y} ${x+R} ${y}Z`;
+  const right=x+w,low=y+H,reach=Math.min(1,LONGEST/Math.max(1,-low)),foot=clamp(flip?0:-8,x+3,right-11);
+  return `M${x} ${y}H${right}V${low}H${foot+8}L${Math.round((foot+4)*(1-reach))} ${Math.round(low*(1-reach))}L${foot} ${low}H${x}Z`;
 }
 // Places boxes near their aircraft and moves overlapping ones up or aside.
 // items: {x,y,w} with the tail point; fills left, top and flip.
@@ -27,29 +28,27 @@ export function arrange(items,width){
 const point=new Vector3();
 // The text is laid out once. In flight only the position changes.
 export class Bubbles {
-  constructor(layer){this.layer=layer;this.items=new Map();this.on=true;}
-  set(slot,name,mine=false){
-    const key=name+'/'+mine,old=this.items.get(slot);
-    if(old?.key===key)return old;
+  constructor(layer){this.layer=layer;this.items=new Map();}
+  set(slot,name){
+    const old=this.items.get(slot);
+    if(old?.name===name)return old;
     this.remove(slot);
     const make=(tag,attributes,parent)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attributes))n.setAttribute(k,v);parent?.append(n);return n;};
-    const svg=make('svg',{class:'name-bubble',width:1,height:1}),path=make('path',{fill:COLORS[slot],stroke:'#14181D','stroke-width':2.2,'stroke-linejoin':'round'},svg);
-    const words=make('g',{},svg),text=make('text',{x:13,y:21.8},words);text.textContent=name;
+    const svg=make('svg',{class:'name-bubble',width:1,height:1}),path=make('path',{fill:COLORS[slot],stroke:'#14181D','stroke-width':1.5,'stroke-miterlimit':3},svg);
+    const words=make('g',{},svg),text=make('text',{x:9,y:16.6},words);text.textContent=name;
     this.layer.append(svg);
-    const length=text.getComputedTextLength()||name.length*9,item={key,slot,svg,path,words,w:Math.round(length+26+(mine?30:0))};
-    if(mine){
-      make('rect',{x:length+21,y:7,width:22,height:18,rx:5,fill:'#14181D'},words);
-      make('text',{x:length+32,y:20.6,'text-anchor':'middle',class:'mine'},words).textContent='나';
-    }
+    const length=text.getComputedTextLength()||name.length*8,item={name,slot,svg,path,words,w:Math.round(length+18)};
     svg.style.display='none';this.items.set(slot,item);return item;
   }
   remove(slot){this.items.get(slot)?.svg.remove();this.items.delete(slot);}
   clear(){for(const slot of [...this.items.keys()])this.remove(slot);}
-  // spots: slot -> {position,height,faint}
-  update(spots,camera,width,height){
-    const list=[];
+  // spots: slot -> {position,height,faint}. own: the aircraft being flown, which
+  // no name may hide: one in front of it turns almost clear.
+  update(spots,camera,width,height,own){
+    const list=[];let ownX=-1e4,ownY=-1e4;
+    if(own){point.copy(own).project(camera);if(point.z<1){ownX=(point.x+1)/2*width;ownY=(1-point.y)/2*height;}}
     for(const item of this.items.values()){
-      const spot=this.on&&spots.get(item.slot);
+      const spot=spots.get(item.slot);
       let seen=false;
       if(spot){
         point.copy(spot.position);point.y+=spot.height;point.project(camera);
@@ -62,6 +61,8 @@ export class Bubbles {
       list.push(item);
     }
     for(const b of arrange(list,width)){
+      const covers=ownX>b.left-22&&ownX<b.left+b.w+22&&ownY>b.top-22&&ownY<b.top+H+22;
+      if(b.covers!==covers){b.covers=covers;b.svg.classList.toggle('covers',covers);}
       b.svg.style.transform=`translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px)`;
       const x=Math.round(b.left-b.x),y=Math.round(b.top-b.y),shape=x+'/'+y+'/'+b.flip;
       if(b.shape===shape)continue;

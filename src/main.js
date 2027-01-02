@@ -394,7 +394,7 @@ let benchTime=0,benching=false,multiTime;
 const clock=new Date();
 function frame(ms){
   multi.update(Math.min(.1,Math.max(0,(ms-(multiTime??ms))/1000)),{show:!deck.home&&!replay.active,
-    mine:views.mode===3||flight.crashed?null:{position:live.position,height:entry.config.aircraft_physics.geometry.wingspan_m*.16},
+    mine:views.mode===3||flight.crashed?null:live.position,
     idle:hud.stopped||flight.crashed||flight.grounded&&flight.velocity.lengthSq()<.01});
   multiTime=ms;
   // Bring physics up to this frame so its timestamp lies inside the history.
