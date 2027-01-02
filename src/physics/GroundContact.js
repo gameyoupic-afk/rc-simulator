@@ -29,6 +29,7 @@ export function normalizeGround(raw){
 export function wheelState(wheel){
   wheel.compression=wheel.impulse=wheel.accumulatedImpulse=wheel.contactTime=0;
   wheel.touching=wheel.bottomed=false;
+  wheel.holdAlong=wheel.holdAcross=0;wheel.footX=wheel.footZ=NaN;
   return wheel;
 }
 export function inverseEffectiveMass(mass,inertia,arm,normal,target=new Vector3()){
@@ -86,6 +87,20 @@ export function rollingCoefficient(gear,surface){return surfaceKind(surface)==='
 // the limit by twice `slipDeg`. The .25 m/s floor keeps a parked wheel stable.
 export function tireSideForce(along,across,slipDeg){
   return Math.tanh(across/(Math.abs(along)*Math.tan(slipDeg*Math.PI/180)+.25));
+}
+// Static friction. The speed-dependent share alone is zero at rest, so any light
+// breeze kept a parked aircraft creeping. Near standstill the contact patch also
+// winds up like a spring over HOLD_M and carries the load without moving, up to
+// the same limit; beyond it the wheel rolls or slides. Fades out by .5 m/s.
+const HOLD_M=.003;
+export const holdFade=speed=>{const x=clamp((speed-.15)/.35,0,1);return 1-x*x*(3-2*x);};
+// share: speed-dependent part, -1 to 1. moved: metres the contact really travelled
+// since the last step; a speed that a kerb pushes back within the step would wind
+// it up without any motion. Returns the total share and the new wind-up.
+export function holdWheel(share,hold,moved,fade){
+  if(!fade)return [share,0];
+  hold=clamp(hold+moved/HOLD_M,-1-Math.min(0,share),1-Math.max(0,share));
+  return [clamp(share+fade*hold,-1,1),hold];
 }
 // Asphalt is not uniform: each wheel meets its own cracks and grit. -1 to 1,
 // fixed by position, so the same path always gives the same roll.
