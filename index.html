@@ -9,8 +9,7 @@
   <link rel="stylesheet" href="./src/style.css">
   <link rel="stylesheet" href="./src/deck.css?picker-v3">
   <link rel="preload" as="image" href="./assets/loading/steam.webp">
-  <link rel="stylesheet" href="./src/loading.css?parked-v1">
-  <link rel="stylesheet" href="./src/loading-oden.css?parked-v1">
+  <link rel="stylesheet" href="./src/loading.css?picture-v1">
   <link rel="stylesheet" href="./src/transmitter.css">
   <link rel="stylesheet" href="./src/cloud/account.css?pilot-id-v1">
   <script type="importmap">
@@ -55,12 +54,8 @@
 </defs></svg>
 <div id="load">
   <div class="load-scene">
-    <div class="load-sky"><img id="load-sky" alt="" fetchpriority="high"></div>
-    <div class="load-plane"><img id="load-aircraft" alt="" fetchpriority="high"></div>
-    <div class="oden" aria-hidden="true">
-      <span class="oden-pot"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i></span>
-      <span class="oden-steam"><i></i><i></i><i></i><i></i><i></i></span>
-    </div>
+    <img src="./assets/loading/scene.webp" alt="" fetchpriority="high" onload="this.parentNode.classList.add('shown')">
+    <div class="load-steam" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   </div>
   <div class="load-shade"></div>
   <div class="load-brand">
@@ -74,21 +69,6 @@
       <div class="runway-head"><svg aria-hidden="true"><use href="#follow"/></svg></div>
     </div>
   </div>
-  <script>
-    // A different scene and parked aircraft than last time, before any module
-    // has arrived. The pictures come from tools/bake-oden.
-    (()=>{
-      const scenes=['evening','morning','day'],aircraft=['angel-f3a','fms_p51_voodoo_1100mm_4s','freewing_vulcan_70mm_edf_6s','fms_f4u_corsair_1400mm'];
-      const key='bluesky-loading';let last='';
-      try{last=localStorage.getItem(key)??'';}catch{}
-      const [scene,plane]=[scenes,aircraft].map(list=>{const rest=list.filter(name=>!last.split(' ').includes(name));return rest[Math.floor(Math.random()*rest.length)];});
-      try{localStorage.setItem(key,scene+' '+plane);}catch{}
-      document.getElementById('load').classList.add('scene-'+scene);
-      // Each picture fades in whole, the scene first.
-      const show=(id,name)=>{const image=document.getElementById(id);image.onload=()=>image.closest(id==='load-sky'?'.load-scene':'.load-plane').classList.add('shown');image.src='./assets/loading/'+name+'.webp';};
-      show('load-sky',scene);show('load-aircraft',scene+'-'+plane);
-    })();
-  </script>
 </div>
 <section id="briefing" hidden aria-label="비행 준비">
   <div class="hangar-top">
@@ -333,5 +313,5 @@
   <button id="cloud-logout" hidden>로그아웃</button>
   <button id="cloud-retry" hidden>다시 연결</button>
 </dialog>
-<script type="module" src="./src/main.js?parked-v2"></script>
+<script type="module" src="./src/main.js?picture-v1"></script>
 </body></html>

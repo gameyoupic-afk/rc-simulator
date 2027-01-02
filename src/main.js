@@ -30,7 +30,7 @@ import { PropAudio } from './PropAudio.js';
 import {FlightRecorder} from './replay/FlightRecording.js';
 import {ReplayView} from './replay/ReplayView.js';
 
-import {LoadingScreen,finalStage} from './LoadingScreen.js?parked-v1';
+import {LoadingScreen,finalStage} from './LoadingScreen.js?picture-v1';
 import {Showroom} from './Showroom.js';
 import {ShowStage} from './ShowStage.js?scale';
 import {WindControl} from './environment/WindControl.js';
