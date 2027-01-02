@@ -6,7 +6,7 @@ import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
 import {ServoBench} from '../src/core/ServoBench.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {WheelRig,wheelWeight} from '../src/aircraft/WheelRig.js';
-import {bladeBlur} from '../src/aircraft/ConfiguredModel.js';
+import {bladeAngle,bladeBlur,bladeSweep} from '../src/aircraft/PropBlur.js';
 import {readMesh,openBorders,repairWinding} from '../tools/seal-voodoo.mjs';
 import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
@@ -65,9 +65,18 @@ test('tyres stay rigid while the strut blends into the airframe',()=>{
   assert.equal(wheelWeight(0,.11,0,r),0);assert.equal(wheelWeight(.05,0,0,r),0);
   assert(Math.abs(wheelWeight(0,.085,0,r)-.5)<1e-9);
 });
-test('blade to disc cross-fade is monotonic and keeps slow blades visible',()=>{
-  assert.equal(bladeBlur(300),0);assert.equal(bladeBlur(1500),1);
-  for(let r=0,last=0;r<=3000;r+=50){const x=bladeBlur(r);assert(x>=last);last=x;}
+test('sharp blades are gone before they can seem to stand still, at any frame rate',()=>{
+  for(let x=0,last=0;x<=2;x+=.02){const y=bladeBlur(x);assert(y>=last);last=y;}
+  assert.equal(bladeBlur(0),0);
+  for(const fps of [18,30,60,144])for(const blades of [2,4]){
+    // Half a spacing per frame looks like turning backwards, a whole one like standing still.
+    const still=60*fps/blades;assert.equal(bladeBlur(bladeSweep(still/2,blades,1/fps)),1);
+    assert.equal(bladeBlur(bladeSweep(still*.09,blades,1/fps)),0);
+  }
+});
+test('the smear starts at the drawn blades',()=>{
+  const at=[.3,.3+Math.PI/2,.3+Math.PI,.3-Math.PI/2],place=(v,i)=>v.set(Math.cos(at[i]),Math.sin(at[i]),0);
+  assert(Math.abs(bladeAngle(4,place,4,1)-.3)<1e-9);
 });
 test('Voodoo skin is closed and its rotor is separate',()=>{
   const bytes=fs.readFileSync(file('assets/models/voodoo_sealed.glb')),{json,view}=readMesh(bytes);

@@ -2,6 +2,7 @@ import { aircraftRegistry, defaultAircraftId } from '../config/aircraft.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ControlSurfaces } from './ControlSurfaces.js';
+import { PropBlur, bladeAngle } from './PropBlur.js';
 
 // Network-error fallback only. Never shown while the scan is still loading.
 function silhouette() {
@@ -78,7 +79,8 @@ function blades(mesh) {
   geometry.setIndex(fixed);
   const rotor=new THREE.Group();
   rotor.position.copy(hub);
-  const blade=new THREE.Mesh(bladeGeometry,mesh.material);
+  const blade=new THREE.Mesh(bladeGeometry,mesh.material.clone());
+  Object.assign(blade.material,{transparent:true,forceSinglePass:true});
   blade.position.copy(hub).negate();
   blade.castShadow=true;
   rotor.add(blade);
@@ -92,39 +94,22 @@ function blades(mesh) {
 }
 
 // Approximate blade coverage decreases with radius and tapers at the tips.
-function propDisc(){
-  const size=64, pixels=new Uint8Array(size*size*2);
-  for(let i=0;i<size*size;i++){
-    const r=Math.hypot(i%size+.5-size/2,Math.floor(i/size)+.5-size/2)/(size/2);
-    const fraction=Math.min(.32,.056/Math.max(.1,r))*(1-THREE.MathUtils.smoothstep(r,.83,1));
-    pixels[i*2+1]=Math.round(255*fraction);
-  }
-  const coverage=new THREE.DataTexture(pixels,size,size,THREE.RGFormat);
-  coverage.magFilter=coverage.minFilter=THREE.LinearFilter;
-  coverage.needsUpdate=true;
-  const material=new THREE.MeshBasicMaterial({color:0x191d27,side:THREE.DoubleSide,
-    transparent:true,depthWrite:false,opacity:0,alphaMap:coverage});
-  return new THREE.Mesh(new THREE.CircleGeometry(.151,64),material);
-}
+const solidity=r=>Math.min(.32,.056/Math.max(.1,r))*(1-THREE.MathUtils.smoothstep(r,.83,1));
 
 export function createAngel(modelUrl=aircraftRegistry[defaultAircraftId].modelUrl){
   const lod=new THREE.LOD();
   const near=new THREE.Group();
   lod.addLevel(near,0);
   // Breakup reads level zero. One aircraft stays affordable even at full pilot zoom.
-  const blur=propDisc();
-  blur.userData.propCoverage=true;
-  blur.position.copy(hub);
-  blur.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),shaft);
+  const blur=new PropBlur({radius:.151,blades:2,color:0x191d27,solid:solidity,direction:1});
+  blur.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),shaft);
   let rotor,controls;
   lod.userData.update=(dt,rpm,servos,flight)=>{
     controls?.update(flight);
     if(!rotor)return;
-    // Above twelve revolutions per second use a disc to avoid temporal aliasing.
-    rotor.visible=rpm<720;
-    if(rotor.visible)rotor.rotateOnAxis(shaft,-dt*rpm*Math.PI/30);
-    blur.material.opacity=1.25*THREE.MathUtils.smoothstep(rpm,200,720);
-    blur.visible=rpm>200;
+    rotor.rotateOnAxis(shaft,dt*rpm*Math.PI/30);
+    const fade=blur.update(dt,rpm),blade=rotor.children[0];
+    blade.visible=fade<1;blade.material.opacity=1-fade;
   };
   new GLTFLoader().load(modelUrl,({scene})=>{
     // X extrema are wingtips. The empennage spans 0.46 m at -Z and the spinner is at +Z.
@@ -136,7 +121,11 @@ export function createAngel(modelUrl=aircraftRegistry[defaultAircraftId].modelUr
     if(mesh.material.map)mesh.material.map.anisotropy=8;
     rotor=blades(mesh);
     controls=new ControlSurfaces(scene);
-    mesh.add(blur);
+    if(rotor){
+      const {geometry}=rotor.children[0],{position}=geometry.attributes,level=blur.mesh.quaternion.clone().invert();
+      blur.angle=bladeAngle(geometry.index.count,(v,i)=>v.fromBufferAttribute(position,geometry.index.getX(i)).sub(hub).applyQuaternion(level),2,.151);
+      rotor.add(blur.mesh);
+    }
     near.add(scene);
     lod.userData.loaded=true;
   },e=>{if(e.total)lod.userData.progress=e.loaded/e.total;},error=>{near.add(silhouette());lod.userData.failed=true;console.warn('ANGEL F3A 경량 모델 사용',error);});

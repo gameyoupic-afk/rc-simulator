@@ -42,7 +42,8 @@ try{
       if(!angle){f.position.y+=12;f.velocity.multiplyScalar(.6);f.velocity.y=-speed*.8;}
       hitch.frames=[];hitch.on=true;
     },[speed,angle]);
-    await page.waitForFunction(()=>{const f=sagotAirfield.flight;return f.crashed&&sagotAirfield.breakup.elapsed>.6||f.time>3.5;},null,{timeout:120000});
+    await page.waitForFunction(()=>{const f=sagotAirfield.flight;hitch.still=f.time===hitch.last?(hitch.still??0)+1:0;hitch.last=f.time; // time stops in the water
+      return f.crashed&&(sagotAirfield.breakup.elapsed>.6||hitch.still>20)||f.time>3.5;},null,{timeout:120000});
     const frames=await page.evaluate(()=>{hitch.on=false;return hitch.frames;});
     const usual=frames.map(f=>f.ms).sort((a,b)=>a-b)[frames.length>>1];let mask=0,crashed=false;
     console.log(`${id} ${speed}@${angle}: ${frames.length} frames, usual ${usual.toFixed(1)} ms, physics ${(frames.reduce((a,f)=>a+(f.parts.physics??0),0)/(frames.at(-1).time-frames[0].time)/240).toFixed(3)} ms per step of 4.17`);

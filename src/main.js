@@ -101,6 +101,9 @@ el('terrain').onchange=()=>{
 };
 const root=survey?.root??createSagotRiEnvironment(scene);
 const warmUp=new WarmUp(renderer,scene,camera);
+// By daylight, whatever the hour: the propeller disc has a shadow shader of its own.
+const daylight=new THREE.Vector3(.3,.9,.1).normalize();
+const drawAllShadows=()=>{landscape.drawShadows();aircraftShadow.update(renderer,aircraft,daylight,false);};
 const runwayGroup=createRunway(scene,!!survey);
 if(survey){
   const slab=runwayGroup.getObjectByName('Runway asphalt and painted lines');
@@ -568,7 +571,7 @@ function frame(ms){
     binocular.render(views,shown,!hud.panel.open);
   }
   farMesh.end();
-  if(deck.home&&el('load').hidden)warmUp.run(()=>landscape.drawShadows());
+  if(deck.home&&el('load').hidden)warmUp.run(drawAllShadows);
   deck.capture(canvas);
   stats.previewBlur=!!showroom.target;
   stats.wind=wind;
@@ -577,7 +580,7 @@ function frame(ms){
     // Distant terrain may still pop in later. The aircraft may not: on a slow
     // line keep the loading screen up instead of showing its rough stand-in.
     const waited=ms-started;
-    if(loaded&&(reliefReady||waited>9000))warmUp.run(()=>landscape.drawShadows());
+    if(loaded&&(reliefReady||waited>9000))warmUp.run(drawAllShadows);
     if(loaded&&(reliefReady||waited>9000)&&(warmUp.ready||waited>40000)||waited>45000){
       binocular.collect(views.station);
       stage(100,'준비 완료');

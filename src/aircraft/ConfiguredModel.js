@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ControlSurfaces} from './ControlSurfaces.js';
 import {AircraftLights} from './AircraftLights.js';
+import {PropBlur,bladeAngle} from './PropBlur.js';
 import {bladeRoots,chromeMaterial,turnedSpinner} from './ChromeSpinner.js';
 
 // Separate only the documented blade envelope from a merged asset. Preserve
@@ -21,22 +22,8 @@ export function partitionPropeller(geometry,spec){
   if(blades.length<30||blades.length>index.length*.18)return null;
   return {body,blades};
 }
-// Slow blades stay sharp; above about 8 rev/s a 60 Hz display would show them
-// standing still or running backwards, so cross-fade to an even disc.
-export const bladeBlur=rpm=>THREE.MathUtils.smoothstep(rpm,500,1500);
-
 // Blade area per circumference falls with radius and tapers at the tip.
-function discCoverage(blades){
-  const size=128,pixels=new Uint8Array(size*size*2);
-  for(let i=0;i<size*size;i++){
-    const r=Math.hypot(i%size+.5-size/2,Math.floor(i/size)+.5-size/2)/(size/2);
-    const solid=Math.min(.45,.028*blades/Math.max(.1,r))*THREE.MathUtils.smoothstep(r,.16,.24)*(1-THREE.MathUtils.smoothstep(r,.9,1));
-    pixels[i*2+1]=Math.round(255*solid);
-  }
-  const map=new THREE.DataTexture(pixels,size,size,THREE.RGFormat);
-  map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
-  return map;
-}
+const solidity=blades=>r=>Math.min(.45,.028*blades/Math.max(.1,r))*THREE.MathUtils.smoothstep(r,.16,.24)*(1-THREE.MathUtils.smoothstep(r,.9,1));
 export function createConfiguredModel(entry){
   const config=entry.config,p=config.aircraft_physics,m=config.model_asset;
   const cg=new THREE.Vector3(...p.local_offsets_threejs.cg_offset_xyz);
@@ -47,27 +34,20 @@ export function createConfiguredModel(entry){
   // Intentionally no fabricated substitute geometry after an asset failure.
   const empty=new THREE.Group();near.add(empty);
   let lights,controls,model,propeller,bladeSkin,roots,blur,phase=0;
+  const turn=p.propulsion_advanced?.rotation_dir_from_pilot==='CW'?-1:1;
   if(p.propulsion.type==='PROPELLER'){
-    const diameter=m.visual_propeller?.visual_radius_m??p.propulsion.prop_diameter_m/2;
-    blur=new THREE.Mesh(new THREE.CircleGeometry(diameter,48),new THREE.MeshBasicMaterial({
-      color:0x241f20,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false,
-      alphaMap:discCoverage(p.propulsion.prop_blades??2)}));
-    blur.name='Procedural propeller motion blur';
-    blur.userData.propCoverage=true;
-    blur.position.set(...(m.visual_propeller?.hub_xyz??p.local_offsets_threejs.thrust_origin_xyz)).sub(cg);
-    blur.visible=false;near.add(blur);
+    blur=new PropBlur({radius:m.visual_propeller?.visual_radius_m??p.propulsion.prop_diameter_m/2,blades:p.propulsion.prop_blades??2,
+      color:0x241f20,solid:solidity(p.propulsion.prop_blades??2),direction:turn});
+    blur.mesh.position.set(...(m.visual_propeller?.hub_xyz??p.local_offsets_threejs.thrust_origin_xyz)).sub(cg);
+    near.add(blur.mesh);
   }
   lod.userData.update=(dt,rpm,servos,flight)=>{
     controls?.update(flight);lights?.update(flight);
-    const fade=blur&&lod.userData.loaded?bladeBlur(rpm):0;
-    if(blur){
-      blur.visible=fade>0;
-      blur.material.opacity=fade;
-    }
+    const fade=blur&&lod.userData.loaded?blur.update(dt,rpm):0;
     if(propeller){
       // Prefer the phase integrated at 240 Hz with the motor physics.
       phase=flight.power?.phase??(phase+dt*rpm*Math.PI/30)%(2*Math.PI);
-      propeller.rotation.z=phase*(p.propulsion_advanced.rotation_dir_from_pilot==='CW'?-1:1);
+      propeller.rotation.z=phase*turn;
       const blades=bladeSkin??propeller,material=bladeSkin?.material;
       blades.visible=fade<1;
       if(material){
@@ -139,6 +119,12 @@ export function createConfiguredModel(entry){
         bladeMesh.position.copy(propeller.position).negate();propeller.add(bladeMesh);root.add(propeller);
         lod.userData.propellerSeparated=true;
       }
+    }
+    if(blur&&lod.userData.propellerSeparated){
+      // The smear turns with the blades it stands for.
+      const at=(bladeSkin??propeller.children[0]).geometry,{position}=at.attributes,hub=propeller.position;
+      blur.angle=bladeAngle(at.index.count,(v,i)=>v.fromBufferAttribute(position,at.index.getX(i)).sub(hub),blur.blades,blur.mesh.geometry.parameters.radius);
+      blur.mesh.position.set(0,0,0);propeller.add(blur.mesh);
     }
     if(m.lights&&root)lights=new AircraftLights(root,m.lights);
     lod.userData.gearAnimation=controls.legs.length>0;
