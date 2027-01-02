@@ -2,20 +2,20 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 
 const url=process.argv[2]??'http://127.0.0.1:8173/';
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome'});
 try{
   const page=await browser.newPage({reducedMotion:'reduce'});
   // Load just the sound engine in an isolated origin. No speakers or microphone.
-  await page.route(url,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Mix test</title>'}));
-  if(!process.argv[2])await page.route(url+'src/**',route=>{
+  await page.route(url,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Mix test</title><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js"}}</script>'}));
+  if(!process.argv[2])await page.route(new RegExp('^'+url+'(src|vendor)/'),route=>{
     const path=new URL(route.request().url()).pathname.slice(1);
-    return /^src\/(audio\/)?[A-Za-z]+\.js$/.test(path)?route.fulfill({path}):route.abort();
+    return /^(src|vendor)\/[\w./-]+\.js$/.test(path)?route.fulfill({path}):route.abort();
   });
   await page.goto(url);
   const results=await page.evaluate(async()=>{
-    const {PropAudio}=await import('./src/PropAudio.js');
+    const {PropAudio}=await import('./src/PropAudio.js'),{Vector3}=await import('three');
     const rate=48000;
-    const origin={x:0,y:0,z:0};
+    const origin=new Vector3();
     const rms=(samples,from,to)=>{
       let sum=0;
       for(let i=from*rate;i<to*rate;i++)sum+=samples[i]**2;
