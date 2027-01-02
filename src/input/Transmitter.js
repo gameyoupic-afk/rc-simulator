@@ -87,7 +87,7 @@ export class Transmitter {
     });
     listen('keyup', event => this.held.delete(event.code));
     listen('blur', () => this.reset());
-    listen('gamepadconnected', () => this.refreshDevices());
+    listen('gamepadconnected', () => { this.reconnect(); this.refreshDevices(); });
     listen('gamepaddisconnected', event => {
       if (event.gamepad.index === this.device?.index) this.selectDevice(null);
       this.refreshDevices();
@@ -136,6 +136,16 @@ export class Transmitter {
     }
     if (preferred) changeLayout(this.settings, preferred);
     this.renderSettings();
+  }
+
+  // Return to a radio that was used before. Never while flying on the keyboard,
+  // and not against an explicit choice of the keyboard.
+  reconnect() {
+    if (this.device || this.keyboardChosen || this.throttle > 0) return;
+    const known = this.pads().find(pad => {
+      try { return !!preferences.getItem('sagot.tx.v1.' + pad.id); } catch { return false; }
+    });
+    if (known) this.selectDevice(known);
   }
 
   save() {
@@ -212,18 +222,18 @@ export class Transmitter {
     this.panel.innerHTML = `
       <label class="tx-device">입력 장치 <select data-source></select></label>
       <div class="tx-hint" data-guide>USB 송신기를 연결한 뒤 스틱을 움직이거나 버튼을 눌러 주세요.</div>
-      <div class="meter-header"><h3>채널 모니터</h3>
+      <div class="meter-header"><h3>스틱 확인</h3>
         <div class="meter-key"><i></i>스틱 <b></b>출력</div>
         <button type="button" data-calibrate hidden>스틱 보정</button>
       </div>
-      <div class="meters">
+      <div class="tx-sticks"><div class="meters">
         ${channels.map((key,i) => `
           <div class="channel" data-meter-key="${key}">
             <span>${names[key]}</span><small>${['← →','↑ ↓','A D','W S'][i]}</small>
             <div class="track" aria-hidden="true"><b></b><i></i></div>
             <span class="tx-value" data-value="${key}">0%</span>
           </div>`).join('')}
-      </div>
+      </div></div>
       <div class="tx-hint" role="status"></div>
       <section data-wizard hidden>
         <ol><li>1　범위</li><li>2　중립</li><li>3　확인</li></ol>
@@ -245,8 +255,14 @@ export class Transmitter {
     this.source = this.panel.querySelector('[data-source]');
     this.options = this.panel.querySelector('[data-settings]');
     this.guide = this.panel.querySelector('[data-guide]');
-    this.source.onchange = () => this.selectDevice(this.pads().find(pad => String(pad.index) === this.source.value));
+    this.source.onchange = () => {
+      const pad = this.pads().find(pad => String(pad.index) === this.source.value);
+      this.keyboardChosen = !pad;
+      this.selectDevice(pad);
+      if (pad) this.save();
+    };
     this.source.onfocus = () => this.refreshDevices();
+    this.reconnect();
     this.refreshDevices();
     this.renderSettings();
     // The flight loop pauses when settings are open. Keep sampling the
@@ -338,7 +354,7 @@ export class Transmitter {
     const s = this.settings;
     const axisOptions = Array.from(pad.axes, (_, i) => '<option value="' + i + '">축 ' + (i + 1) + (this.placeName?.('axis:' + i) ? ' · ' + this.placeName('axis:' + i) : '') + '</option>').join('');
     this.options.innerHTML = `
-      <div class="tx-row"><h3>채널 설정</h3>
+      <div class="tx-row"><h3>스틱 채널 설정</h3>
         <button type="button" data-defaults>기본값</button>
       </div>
       <div class="tx-channels">

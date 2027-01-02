@@ -149,7 +149,6 @@ const [rx,rz]=world(1,0);
 const audio=new PropAudio(views.station,{x:rx,z:rz},audioType);
 audio.setAircraft(audioType,flight);
 const switches=new AircraftSwitches(tx,()=>!!flight.config&&!!hud&&(!hud.stopped||hud.deck.home));
-switches.mount(el('aircraft-switch-map'));
 for(const button of document.querySelectorAll('[data-aircraft-action]'))
   button.onclick=()=>switches.toggle(button.dataset.aircraftAction);
 tx.aircraftProfile=!!flight.config;
@@ -173,10 +172,11 @@ function aircraftLabels(){
 aircraftLabels();
 // Expo and rates of the selected aircraft act on flight, servo check and meters.
 let rates=new RateSettings(entry.config),bench=new ServoBench(flight);
-const ratePanel=new RatePanel(el('rates'),()=>{
+const applyRateChange=()=>{
   rates.apply(flight.controls);
   if(!recorder.moved&&recorder.current)recorder.current.header.rates=rates.changed?structuredClone(rates.values):undefined;
-});
+};
+const ratePanel=new RatePanel(el('rates'),applyRateChange);
 tx.shape=(axis,stick)=>rates.output(axis,stick,switches.highRate);
 function useRates(){rates=new RateSettings(entry.config);rates.apply(flight.controls);ratePanel.show(rates);bench=new ServoBench(flight);}
 useRates();
@@ -185,17 +185,17 @@ const servoCamera=new THREE.PerspectiveCamera(31,16/9,.05,14000),servoCanvas=el(
 // Draws the aircraft from behind into the transmitter tab. Uses a corner of the
 // main canvas, which the normal frame then paints over.
 function drawServoView(){
-  const r=renderer,w=Math.min(innerWidth,560),h=Math.round(w*9/16),visible=aircraft.visible,auto=r.shadowMap.autoUpdate;
+  const r=renderer,w=Math.min(innerWidth,560),h=Math.round(w*9/16),visible=aircraft.visible,auto=r.shadowMap.autoUpdate,wreck=breakup.root.visible;
   if(h>innerHeight)return;
   servoCamera.position.set(.62,.95,1.75).applyQuaternion(aircraft.quaternion).add(aircraft.position);
   servoCamera.up.set(0,1,0).applyQuaternion(aircraft.quaternion);
   servoCamera.lookAt(aircraft.position);
-  aircraft.visible=true;r.shadowMap.autoUpdate=false;r.setViewport(0,0,w,h);r.setScissor(0,0,w,h);r.setScissorTest(true);
+  aircraft.visible=true;breakup.root.visible=false;r.shadowMap.autoUpdate=false;r.setViewport(0,0,w,h);r.setScissor(0,0,w,h);r.setScissorTest(true);
   try{
     r.render(scene,servoCamera);
     const scale=canvas.width/innerWidth;
     servoInk.drawImage(canvas,0,canvas.height-h*scale,w*scale,h*scale,0,0,servoCanvas.width,servoCanvas.height);
-  }finally{r.setScissorTest(false);r.setViewport(0,0,innerWidth,innerHeight);r.shadowMap.autoUpdate=auto;aircraft.visible=visible;}
+  }finally{r.setScissorTest(false);r.setViewport(0,0,innerWidth,innerHeight);r.shadowMap.autoUpdate=auto;aircraft.visible=visible;breakup.root.visible=wreck;}
 }
 const stats={fps:0};
 window.airfieldSurfaceQuery=surfaceQuery;
@@ -205,6 +205,7 @@ const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const recorder=new FlightRecorder();
 let wasCalm=false,shadowTurn=0;
 let accumulator=0,cmd={throttle:0},previous,physicsPrevious=performance.now(),frames=0,elapsed=0,progress=0;
+let benchStand=null;
 function reset(){
   windControl.cycle.reset();
   breakup.reset();
@@ -218,6 +219,7 @@ function reset(){
   flight.reset(new THREE.Vector3(startX,ground.height,startZ),runway.headingDeg);
   track.clear();
   bench.sync();
+  benchStand={position:flight.position.clone(),quaternion:flight.quaternion.clone()};
   live.position.copy(flight.position);live.quaternion.copy(flight.quaternion);
   views.set(views.mode);
   recorder.begin({aircraftId:entry.aircraft_id,aircraftName:entry.display_name,terrain:el('terrain').value,boundaryM:flyRadius,
@@ -314,7 +316,7 @@ const replay=hud.replay=new ReplayView({scene,recorder,getFlight:()=>flight,getE
 });
 window.sagotAirfield.replay=replay;window.sagotAirfield.recorder=recorder;
 window.sagotAirfield.catalog=catalog;
-window.sagotAirfield.switches=switches;
+window.sagotAirfield.switches=switches;hud.locator.use(switches,{get rates(){return rates;},apply:applyRateChange});
 function chooseAircraft(id){
   const next=catalog.find(e=>e.aircraft_id===id&&e.ready);
   if(!next||next===entry||!deck.home)return;
@@ -354,7 +356,6 @@ const forward=new THREE.Vector3();
 const modes={clear:[-.095,3700],cloudy:[.13,2550],mist:[.04,950]};
 let benchTime=0,benching=false;
 const clock=new Date();
-function routesRefresh(){switches.refresh(el('aircraft-switch-map'));}
 function frame(ms){
   // Bring physics up to this frame so its timestamp lies inside the history.
   if(accumulator+(performance.now()-physicsPrevious)/1000>=FLIGHT_STEP)physicsTick();
@@ -364,7 +365,9 @@ function frame(ms){
   // On the preparation screen and in the transmitter tab the sticks and switches
   // move the parked aircraft; the flight itself stays untouched.
   const setup=el('panel').classList.contains('tx-open')&&hud.panel.open,wasBenching=benching;
-  benching=!replay.active&&!flight.crashed&&(deck.home||setup);
+  // A wreck has to be on screen first; its pieces are cut from the last pose.
+  const wrecked=flight.crashed;
+  benching=!replay.active&&(deck.home||setup)&&(!wrecked||!flight.impact||breakup.active);
   if(benching){
     if(!wasBenching)bench.sync();
     const benchDt=wasBenching?Math.min(.1,Math.max(0,(ms-benchTime)/1000)):0;
@@ -379,7 +382,6 @@ function frame(ms){
   el('launch').disabled=!ready;
   el('aircraft-load-status').textContent=aircraft.userData.failed&&!ready?'모델 로딩 실패 · 다른 기체를 선택해 주세요.':ready?'':'기체 모델 로딩 중…';
   el('edf-telemetry').hidden=deck.home||!flight.config;
-  if(flight.config&&hud.panel.open)routesRefresh();
   const adaptive=el('adaptive').checked;
   if(!adaptive&&density!==maxDensity){density=maxDensity;resizePending=true;}
   if(deck.home&&el('load').hidden&&!resizePending){
@@ -407,7 +409,7 @@ function frame(ms){
   const active=!hud.stopped&&!flight.crashed;
   // Replay draws a stand-in with the recorded pose; the live solver is stopped.
   const replaying=replay.active,replayDt=replaying?replay.advance(dt):0;
-  const shown=replaying?replay.flight:benching?bench.pose(live):live;
+  const shown=replaying?replay.flight:benching?bench.pose(live,wrecked&&benchStand):live;
   const sceneTime=replaying?replay.time:windControl.cycle.time;
   if(replay.jumped){replay.jumped=false;effects.reset();audio.reset();if(views.mode===1)views.set(1);}
   replay.refresh();
@@ -494,7 +496,7 @@ function frame(ms){
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
-  if(setup&&aircraft.userData.loaded&&!breakup.active)drawServoView();
+  if(setup&&aircraft.userData.loaded)drawServoView();
   if(setup){surfaceSetup.update(shown);ratePanel.update(shown,shown.controlAngles,switches.highRate);}
   if(deck.home){el('binocular').hidden=true;showroom.render(scene,LEVELS[qualityName].map&&el('dof').checked);}
   else {

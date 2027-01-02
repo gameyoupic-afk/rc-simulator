@@ -45,14 +45,14 @@ export class RadioMonitor {
       row.append(control);
       settings.append(row);
     };
-    add('model','송신기 외형',Array.from(radioModels,([id,m])=>[id,m.name]),'tx16s-mkii');
+    add('model','조종기 모델',Array.from(radioModels,([id,m])=>[id,m.name]),'tx16s-mkii');
     add('side','표시 위치 (T)',[['right','오른쪽'],['left','왼쪽'],['off','숨김']],'right');
-    add('size','표시 크기',[['small','작게'],['medium','보통'],['large','크게']],'medium');
     this.lastSide=saved.side==='left'?'left':'right';
     this.apply();
   }
   apply(){
     const prefs=Object.fromEntries(Object.entries(this.controls).map(([key,c])=>[key,c.value]));
+    prefs.size='small'; // one size only
     try {preferences.setItem(storageKey,JSON.stringify(prefs));} catch { /* storage optional */ }
     this.host.hidden=!this.previewing&&prefs.side==='off';
     this.host.dataset.side=prefs.side;

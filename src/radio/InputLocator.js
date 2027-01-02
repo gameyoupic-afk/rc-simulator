@@ -1,49 +1,63 @@
 import {preferences} from '../cloud/Preferences.js';
-import {places,stickPlaces,validPlaces,inputName,guessSticks,readInputs,movedInputs,PlaceLearner} from '../input/InputPlaces.js';
+import {validPlaces,inputName,guessSticks,readInputs,movedInputs,functions,threeStages,usualStages} from '../input/InputPlaces.js';
+import {flapLimits} from '../input/RateSettings.js';
 
-// Centre, width and height as a share of the TX16S render's width, except y,
-// which is a share of its height. Read off assets/radio/tx16s_web.glb as framed
-// by Tx16sModel.js. Shoulder levers follow the manual: SF and SH stand behind.
-const spots={
-  LX:[23.8,41.6,25,13],LY:[23.8,41.6,13,25],RX:[76.4,41.6,25,13],RY:[76.4,41.6,13,25],
-  SA:[16.3,22.6,9,10],SB:[23.5,20.5,9,11],SC:[76.5,20.5,9,11],SD:[83.8,22.6,9,10],
-  SE:[4.6,16.3,5,8,-24],SF:[5.6,12.3,5.5,12,-24],SG:[95.3,16.6,5,8,24],SH:[94.5,12.3,5.5,12,24],
-  S1:[39.5,18.6,9,9],S2:[60.3,18.6,9,9],LS:[3.4,24.6,6,8],RS:[96.6,24.6,6,8],'6P':[50.2,26.7,34,6]
-};
 const storagePrefix='sagot.tx.places.v1.';
-const liveTime=3000;
+const keyboard={gear:'G',flap:'L',gyro:'Y',rate:'R',brake:'B'};
+// The stages of each function, chosen for the positions of its switch.
+const actions={gear:['기어 내림','반응 없음','기어 올림'],flap:['플랩 올림','플랩 1단','플랩 2단'],rate:['LOW','반응 없음','HIGH'],brake:['풀림','절반','최대']};
+const gather=200,liveTime=3000,helpTime=7000;
 
-// Shows which physical control is behind "button 2" or "axis 5".
+// Assigns functions to switches by the name printed on the radio. USB does not
+// carry names, so a switch is moved once when it is first chosen.
 export class InputLocator {
   constructor(radio,tx,root,switchMap){
-    this.radio=radio;this.tx=tx;this.map={};this.guess={};
+    this.radio=radio;this.tx=tx;
+    this.controls=new Map(radio.model.controls.map(c=>[c.id,c]));
+    this.switchList=radio.model.controls.filter(c=>!c.stick);
+    this.map={};this.guess={};this.note='';
     this.marker=document.createElement('div');
     this.marker.className='tx-marker';this.marker.hidden=true;
-    radio.host.append(this.marker);
-    root.innerHTML=`<p role="status"></p><div class="tx-locate-actions">
-      <button type="button" data-skip hidden>건너뛰기</button>
-      <button type="button" data-learn>스위치 위치 등록</button></div>`;
+    this.spots=document.createElement('div');
+    this.spots.className='tx-spots';this.spots.hidden=true;
+    for(const {id,kind,at,dot} of this.switchList){
+      const spot=document.createElement('button');
+      spot.type='button';spot.dataset.spot=id;spot.textContent=kind?.[0]??'';
+      spot.title=this.title(id);
+      spot.setAttribute('aria-label',spot.title);
+      const [x,y]=dot??at;
+      Object.assign(spot.style,{left:x+'%',top:y+'%'});
+      spot.onclick=()=>this.choose(this.row,id);
+      this.spots.append(spot);
+    }
+    radio.host.append(this.marker,this.spots);
+    root.innerHTML='<p role="status"></p>';
     this.root=root;
     this.status=root.querySelector('p');
-    this.skip=root.querySelector('[data-skip]');
-    this.start=root.querySelector('[data-learn]');
-    this.start.onclick=()=>this.learner?this.stop():this.learn();
-    this.skip.onclick=()=>{this.learner.next();this.advance();};
-    this.rows=[];
-    for(const select of switchMap.querySelectorAll('select')){
-      const button=document.createElement('button');
-      button.type='button';button.className='tx-detect';
-      button.onclick=()=>{this.listening=this.listening===select?null:select;this.live=null;this.render();};
-      select.after(button);
-      this.rows.push({select,button,name:select.parentElement.firstChild.textContent.trim()});
-    }
-    const key=el=>el.dataset?.axis?'axis:'+el.value:el.dataset?.aircraftSwitch?el.value:null;
+    // The switches come first; the meters and the aircraft view sit side by side.
+    tx.panel.querySelector('[data-guide]').after(switchMap);
+    tx.panel.querySelector('.tx-sticks').append(document.querySelector('.servo-check'));
+    this.rows=Object.entries(functions).map(([key,name])=>{
+      const row=document.createElement('div');
+      row.className='switch-row';row.dataset.switch=key;
+      row.innerHTML=`<b>${name}</b><select data-aircraft-switch="${key}" aria-label="${name} 스위치"></select>
+        <button type="button" data-cancel-link hidden>취소</button>
+        <button type="button" data-more aria-expanded="false">세부 설정</button><small>키보드 ${keyboard[key]}</small>
+        <div class="switch-more" hidden></div>`;
+      const select=row.querySelector('select'),more=row.querySelector('[data-more]');
+      select.onchange=()=>this.choose(key,select.value.startsWith('place:')?select.value.slice(6):null);
+      row.querySelector('[data-cancel-link]').onclick=()=>this.cancel();
+      more.onclick=()=>{this.open=this.open===key?null:key;this.render();};
+      switchMap.querySelector('#switch-rows').append(row);
+      return {key,name,row,select,more,details:row.querySelector('.switch-more')};
+    });
     const panel=root.closest('#controls');
     const pick=e=>{
-      const value=key(e.target);
-      if(value===null)return;
-      this.live=null;
-      this.selected=value;
+      const row=e.target.closest('.switch-row')?.dataset.switch??null;
+      if(!row&&!e.target.dataset.axis)return;
+      if(row!==this.row)this.note='';
+      this.live=null;this.row=row;
+      this.selected=row?null:'axis:'+e.target.value;
       this.render();
     };
     panel.addEventListener('focusin',pick);
@@ -53,113 +67,233 @@ export class InputLocator {
       const {axis}=e.target.dataset;
       if(axis&&!e.target.isConnected)panel.querySelector('[data-axis="'+axis+'"]')?.focus({preventScroll:true});
     });
-    panel.addEventListener('focusout',e=>{if(key(e.target)!==null){this.selected=null;this.render();}});
-    tx.placeName=input=>this.map[input]?places.get(this.map[input]).name:'';
+    panel.addEventListener('focusout',e=>{
+      // The numbers on the picture belong to the row in use.
+      if(this.spots.contains(e.relatedTarget)||e.relatedTarget?.closest?.('.switch-row'))return;
+      if(this.row||this.selected){this.row=this.selected=null;this.render();}
+    });
+    this.spots.addEventListener('pointerdown',e=>e.preventDefault());
+    tx.placeName=input=>this.controls.get(this.map[input])?.name??'';
     tx.onSample=pad=>this.sample(pad);
     this.render();
+  }
+  // `setup` gives the expo, rate and flap settings of the selected aircraft.
+  use(switches,setup){this.switches=switches;this.setup=setup;this.render();}
+  title(id){const {name,kind}=this.controls.get(id);return name+(kind?' · '+kind:'');}
+  place(node,id){
+    const [x,y,w,h,turn=0]=this.controls.get(id).at;
+    Object.assign(node.style,{left:x+'%',top:y+'%',width:w+'%',aspectRatio:w+'/'+h,rotate:turn+'deg'});
   }
   connect(pad){
     const id=pad?.id??null;
     if(id===this.device)return;
     this.device=id;
-    this.learner=this.listening=this.live=this.baseline=null;
+    this.clear();
     this.map={};this.guess={};
     if(pad){
       this.guess=guessSticks(this.tx.settings);
       try{
         const saved=JSON.parse(preferences.getItem(storagePrefix+id));
-        if(validPlaces(saved))this.map=saved;
-      }catch{ /* Places can be registered again. */ }
+        if(validPlaces(saved))this.map=Object.fromEntries(Object.entries(saved).filter(([,id])=>this.controls.has(id)));
+      }catch{ /* Switches can be connected again. */ }
       this.tx.renderSettings();
     }
-    this.render();
   }
   sample(pad){
+    const before=this.device;
     this.connect(pad);
+    if(pad)this.switches?.load(pad);
+    if(this.device!==before)this.render();
     if(!pad)return;
     if(this.tx.sweep){
-      if(this.learner||this.listening)this.cancel();
+      if(this.linking)this.cancel();
       this.baseline=null;
       return;
     }
-    const now=performance.now();
-    if(this.learner){
-      if(this.learner.sample(pad,now)){this.save();this.advance();}
-      return;
-    }
-    const state=readInputs(pad);
+    const now=performance.now(),state=readInputs(pad);
     this.baseline??=state;
     const sticks=Object.values(this.tx.settings.axis);
-    const moved=movedInputs(this.baseline,state).find(({key})=>!sticks.some(i=>key==='axis:'+i));
-    if(moved){
+    const moved=movedInputs(this.baseline,state).filter(({key})=>!sticks.some(i=>key==='axis:'+i));
+    if(this.linking){this.detect(moved,state,now);return;}
+    if(moved.length){
       this.baseline=state;
-      const row=this.rows.find(r=>r.select===this.listening);
-      if(row&&[...row.select.options].some(o=>o.value===moved.key)){
-        this.listening=null;
-        row.select.value=moved.key;
-        row.select.dispatchEvent(new Event('change',{bubbles:true}));
-        row.select.focus({preventScroll:true});
-      }else if(!row){
-        this.live={key:moved.key,until:now+liveTime};
-        this.render();
-      }
+      this.live={key:moved[0].key,until:now+liveTime};
+      this.render();
     }else if(this.live&&now>this.live.until){this.live=null;this.render();}
   }
-  learn(){
-    if(!this.device||this.tx.sweep)return;
-    this.listening=this.live=null;
-    this.learner=new PlaceLearner(this.map,Object.values(this.tx.settings.axis));
+  inputsOf(id){return Object.keys(this.map).filter(input=>this.map[input]===id);}
+  // A switch picked by name. Known ones work at once.
+  choose(key,id){
+    if(!key||!this.device||this.tx.sweep)return;
+    this.clear();this.row=key;
+    if(!id){this.switches.assign(key,'');this.render();return;}
+    const owner=this.switches.ownerOf(id,key,this.map);
+    if(owner){this.note=`${this.controls.get(id).name}는 이미 ${functions[owner]}에 쓰고 있습니다. 다른 스위치를 고르세요.`;this.render();return;}
+    const sticks=Object.values(this.tx.settings.axis),inputs=this.inputsOf(id).filter(i=>!sticks.some(n=>i==='axis:'+n));
+    if(inputs.length)this.assign(key,id,inputs);
+    else this.link(key,id);
+  }
+  // Waits for the named switch to be moved once.
+  link(key,id){
+    if(!id){this.note='먼저 목록에서 스위치 이름을 고르세요.';this.render();return;}
+    this.clear();this.row=key;
+    this.linking={key,id,since:performance.now()};
     this.render();
   }
-  advance(){
-    if(this.learner.target)this.render();
-    else this.stop();
-  }
-  save(){
-    this.map={...this.learner.result};
+  detect(moved,state,now){
+    const {linking}=this;
+    if(!moved.length&&!linking.seen){
+      if(!linking.helped&&now-linking.since>helpTime){linking.helped=true;this.render();}
+      return;
+    }
+    // Wait a moment: one switch may reach USB as an axis and as a button.
+    linking.seen??=new Set();linking.until??=now+gather;
+    for(const {key} of moved)linking.seen.add(key);
+    if(now<linking.until)return;
+    const inputs=[...linking.seen],{key,id}=linking,{mapping}=this.switches;
+    this.baseline=state;
+    const owner=Object.keys(functions).find(k=>k!==key&&inputs.includes(mapping[k]));
+    if(owner){
+      Object.assign(linking,{seen:null,until:null,since:now});
+      this.note=`방금 움직인 것은 ${functions[owner]}에 쓰는 스위치입니다. ${this.controls.get(id).name}를 움직이세요.`;
+      this.render();
+      return;
+    }
+    for(const old of this.inputsOf(id))delete this.map[old];
+    for(const input of inputs)this.map[input]=id;
     try{preferences.setItem(storagePrefix+this.device,JSON.stringify(this.map));}catch{ /* Session only. */ }
-  }
-  stop(){
-    this.cancel();
+    this.assign(key,id,inputs);
     this.tx.renderSettings();
   }
-  cancel(){
-    this.learner=this.listening=this.selected=this.live=this.baseline=null;
+  assign(key,id,inputs){
+    // Only an axis knows the middle of a switch.
+    const input=inputs.find(i=>i.startsWith('axis'))??inputs[0];
+    const latched=this.latches(id,input);
+    const {baseline}=this,stages=this.switches.mapping[key]===input?this.switches.modes[key].stages:usualStages[key];
+    this.clear();this.baseline=baseline;this.row=key;
+    this.switches.assign(key,input,{latched,stages});
+    this.note=`${functions[key]} → ${this.title(id)}. ${this.summary(key)} ${this.advice(key,id,input)}`;
     this.render();
   }
-  describe(key,verb){
-    const name=inputName(key),place=this.map[key]??this.guess[key];
-    if(!place){
-      const [kind,index]=key.split(':');
-      const channel=kind==='button'?` EdgeTX 기본 USB 설정이면 조종기의 CH${Number(index)+9}입니다.`:'';
-      return [null,`${name}의 위치가 아직 등록되지 않았습니다.${channel}`];
-    }
-    return [place,`${verb}${name} · ${places.get(place).name}${this.map[key]?'':' (추정, 위치 등록으로 확인)'}`];
+  // Says so when the switch cannot reach every stage of the function.
+  advice(key,id,input){
+    const {name,kind}=this.controls.get(id);
+    if(kind==='2단'&&threeStages.includes(key))return `2단이라 중간을 쓸 수 없습니다. 3단 스위치(${this.switchList.filter(c=>c.kind==='3단').map(c=>c.id).join(', ')})를 권합니다.`;
+    if(kind==='3단'&&input.startsWith('button'))return `다만 ${name}가 켜짐과 꺼짐으로만 들어와 중간을 알 수 없습니다. ${this.radio.model.channelHint(id,'CH5~CH8')}한 뒤 세부 설정에서 "다시 연결"을 누르세요.`;
+    return '';
   }
+  // A switch that stays put is read by position, a spring or push button by press.
+  latches(id,input){
+    const control=this.controls.get(id);
+    return input.startsWith('axis')||!(control?.presses||control?.kind==='누름');
+  }
+  choices(key){
+    return actions[key]??(this.setup?.rates.config.aircraft_physics.control_dynamics.gyro_system==='FMS_Reflex_V2'?['OFF','OPTIMIZED','STABILIZED']:['OFF','SPORT','SAFE']);
+  }
+  // Positions this input can report, with their names.
+  positions(key){
+    const input=this.switches.mapping[key],kind=this.controls.get(this.map[input])?.kind;
+    const ends=kind==='누름'?['뗌','','누름']:kind?['위','중간','아래']:['한쪽 끝','중간','반대쪽 끝'];
+    return ends.map((name,i)=>({name,i})).filter(({i})=>i!==1||input.startsWith('axis')&&kind!=='2단'&&kind!=='누름');
+  }
+  summary(key){
+    const mode=this.switches.modes[key],choices=this.choices(key);
+    return mode.latched?this.positions(key).map(({name,i})=>name+' '+choices[mode.stages[i]]).join(', ')+'.':'누를 때마다 다음 단계.';
+  }
+  // Folded away until asked for; the defaults work without it.
+  details(key){
+    const {more,details}=this.rows.find(r=>r.key===key),input=this.switches?.mapping[key],mode=this.switches?.modes[key];
+    const open=this.open===key&&this.linking?.key!==key,flap=key==='flap'?this.setup?.rates.values.flap:null;
+    more.hidden=!input&&!flap||this.linking?.key===key;
+    more.setAttribute('aria-expanded',String(open&&!more.hidden));
+    details.hidden=!open||more.hidden;
+    if(details.hidden){details.dataset.signature='';return;}
+    const id=this.map[input],limit=flap&&flapLimits(this.setup.rates.config);
+    const signature=JSON.stringify([input,id,mode,flap,limit]);
+    if(details.dataset.signature===signature)return;
+    details.dataset.signature=signature;
+    const choices=this.choices(key);
+    const positions=mode?.latched?this.positions(key).map(({name,i})=>`<label>${name}<select data-stage="${i}">${choices.map((c,v)=>`<option value="${v}"${mode.stages[i]===v?' selected':''}>${c}</option>`).join('')}</select></label>`).join(''):'';
+    details.innerHTML=(input?`${input.startsWith('button')?`<label>동작 방식<select data-latched><option value="1"${mode.latched?' selected':''}>스위치 위치대로</option>
+        <option value=""${mode.latched?'':' selected'}>누를 때마다 다음 단계</option></select></label>`:''}${positions}`:'')+
+      (flap?`<label>1단 각도 °<input type="number" data-flap="mid" min="0" max="${flap.full}" step="1" value="${flap.mid}"></label>
+        <label>2단 각도 °<input type="number" data-flap="full" min="${flap.mid}" max="${limit.max}" step="1" value="${flap.full}"></label>
+        <label>내리는 시간 초<input type="number" data-flap="seconds" min="${limit.seconds}" max="${limit.slowest}" step="0.1" value="${flap.seconds}"></label>`:'')+
+      `<div>${mode?.latched?'<button type="button" data-flip>방향 반전</button>':''}${id?'<button type="button" data-relink>다시 연결</button>':''}
+        <button type="button" data-plain>기본값</button></div>
+      ${flap?`<small>이 기체는 플랩 ${limit.max}°, ${limit.seconds}초가 한계입니다. 그 안에서만 바꿀 수 있습니다.</small>`:''}`;
+    const tune=change=>{this.switches.tune(key,change);this.render();};
+    for(const select of details.querySelectorAll('[data-stage]'))select.onchange=()=>{
+      const stages=[...mode.stages];stages[select.dataset.stage]=Number(select.value);tune({stages});
+    };
+    const on=(name,event,act)=>{const node=details.querySelector('['+name+']');if(node)node[event]=()=>act(node);};
+    on('data-latched','onchange',node=>tune({latched:!!node.value}));
+    on('data-flip','onclick',()=>tune({stages:[...mode.stages].reverse()}));
+    on('data-relink','onclick',()=>this.link(key,id));
+    on('data-plain','onclick',()=>{
+      if(input)this.switches.tune(key,{stages:usualStages[key],latched:this.latches(id,input)});
+      if(flap){this.setup.rates.restoreFlap();this.setup.apply();}
+      this.render();
+    });
+    for(const field of details.querySelectorAll('[data-flap]'))field.onchange=()=>{
+      field.value=this.setup.rates.setFlap(field.dataset.flap,field.value===''?NaN:Number(field.value));
+      this.setup.apply();this.render();
+    };
+  }
+  label(input){return this.map[input]?this.title(this.map[input]):this.controls.get(this.guess[input])?.name??inputName(input)+' (이름 미지정)';}
+  clear(){this.linking=this.selected=this.row=this.live=this.baseline=null;this.note='';}
+  cancel(){this.clear();this.render();}
   render(){
-    const {learner,listening}=this;
-    let place=null,text='버튼이나 축을 고르면 조종기 그림에 붉게 표시합니다.';
-    if(learner){
-      place=learner.target;
-      text=`${learner.step+1}/${learner.order.length} · ${places.get(place).act} 반응이 없으면 조종기에서 채널에 배정되지 않은 것이니 건너뛰세요.`;
-    }else if(listening)text=`${this.rows.find(r=>r.select===listening).name}에 쓸 스위치를 조종기에서 움직이세요.`;
-    else if(this.live)[place,text]=this.describe(this.live.key,'움직임 감지: ');
-    else if(this.selected)[place,text]=this.describe(this.selected,'');
+    const {linking}=this,mapping=this.switches?.mapping??{};
+    let place=null,text=this.note||'기능마다 쓸 스위치를 이름으로 고르세요.';
+    if(linking){
+      place=linking.id;
+      if(linking.helped)text=`${this.controls.get(place).name}의 움직임이 들어오지 않습니다. ${this.radio.model.channelHint(place,'CH5~CH8')}하세요.`;
+      else if(!this.note)text=`조종기의 ${this.controls.get(place).name}를 한 번 움직이세요. 처음 한 번만 하면 됩니다.`;
+    }else{
+      const input=this.live?.key??(this.row?mapping[this.row]:this.selected);
+      if(input){
+        place=this.map[input]??this.guess[input]??null;
+        const used=Object.keys(functions).find(k=>mapping[k]===input);
+        if(this.live||!this.note)text=this.label(input)+(used?' → '+functions[used]:this.live?' · 지정된 기능 없음':'');
+      }else if(threeStages.includes(this.row)&&!this.note)text=`${functions[this.row]}에는 3단 스위치가 알맞습니다.`;
+    }
     this.root.hidden=!this.device;
-    this.status.textContent=text;
-    this.start.textContent=learner?'등록 마치기':'스위치 위치 등록';
-    this.skip.hidden=!learner;
-    for(const {select,button,name} of this.rows){
-      button.hidden=!this.device;
-      button.disabled=!!learner;
-      button.textContent=listening===select?'취소':'감지';
-      button.setAttribute('aria-label',name+(listening===select?' 감지 취소':' 스위치를 움직여 지정'));
+    if(this.status.textContent!==text)this.status.textContent=text;
+    const taken=(id,key)=>this.switches?.ownerOf(id,key,this.map);
+    for(const {key,row,select} of this.rows){
+      const input=mapping[key],active=linking?.key===key,id=active?linking.id:this.map[input];
+      const options=[['',this.device?'지정 안 함':'USB 조종기를 연결하세요']];
+      if(input&&!this.map[input])options.push(['input:'+input,inputName(input)+' (이름을 골라 주세요)']);
+      for(const {id:p,kind} of this.switchList){
+        const owner=taken(p,key),fits=threeStages.includes(key)&&kind==='3단';
+        options.push(['place:'+p,this.title(p)+(owner?' · '+functions[owner]+'에서 사용 중':fits?' · 권장':''),!!owner]);
+      }
+      const signature=options.join();
+      if(select.dataset.signature!==signature){
+        select.replaceChildren(...options.map(([value,label,off])=>{const o=new Option(label,value);o.disabled=!!off;return o;}));
+        select.dataset.signature=signature;
+      }
+      const value=id?'place:'+id:input?'input:'+input:'';
+      if(select.value!==value)select.value=value;
+      select.disabled=!this.device;
+      row.classList.toggle('listening',active);
+      row.classList.toggle('moving',!!input&&this.live?.key===input);
+      row.querySelector('[data-cancel-link]').hidden=!active;
+      this.details(key);
+    }
+    // Number of positions of every switch while a row is in use.
+    this.spots.hidden=!this.device||!this.row||!!linking;
+    this.radio.host.setAttribute('role',this.spots.hidden?'img':'group');
+    for(const spot of this.spots.children){
+      const id=spot.dataset.spot;
+      spot.disabled=!this.spots.hidden&&!!taken(id,this.row);
+      spot.classList.toggle('fits',threeStages.includes(this.row)&&this.controls.get(id).kind==='3단');
     }
     this.marker.hidden=!this.device||!place;
     if(this.marker.hidden||this.marker.dataset.place===place)return;
-    const [x,y,w,h,turn=0]=spots[place];
     this.marker.dataset.place=place;
-    this.marker.dataset.arrow=stickPlaces.includes(place)?(place[1]==='X'?'↔':'↕'):'';
-    Object.assign(this.marker.style,{left:x+'%',top:y+'%',width:w+'%',aspectRatio:w+'/'+h,rotate:turn+'deg'});
+    this.marker.dataset.arrow=this.controls.get(place).stick??'';
+    this.place(this.marker,place);
   }
 }

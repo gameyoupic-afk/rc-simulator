@@ -1,5 +1,5 @@
 import {preferences} from '../cloud/Preferences.js';
-import {validSwitches} from './InputPlaces.js';
+import {functions,parseAssignment,usualStages,validSwitches} from './InputPlaces.js';
 
 const storagePrefix='sagot.tx.switches.v1.';
 // Keys and assignable Web Gamepad buttons. Rising edges avoid toggle repeats.
@@ -7,7 +7,7 @@ const storagePrefix='sagot.tx.switches.v1.';
 export class AircraftSwitches {
   constructor(tx,enabled,target=window){
     this.tx=tx;this.enabled=enabled;
-    this.config=null;this.mapping={gear:'',flap:'',gyro:'',rate:'',brake:''};this.brakeKey=false;this.previous={};
+    this.config=null;this.mapping={gear:'',flap:'',gyro:'',rate:'',brake:''};this.modes={};this.brakeKey=false;this.previous={};
     target.addEventListener('keydown',e=>{
       if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||!this.enabled()||
         e.target?.closest?.('input,select,textarea'))return;
@@ -28,21 +28,54 @@ export class AircraftSwitches {
     if(!pad?.id||pad.id===this.device)return;
     this.device=pad.id;this.previous={};
     for(const key of Object.keys(this.mapping))this.mapping[key]='';
+    this.modes={};
     try{
       const saved=JSON.parse(preferences.getItem(storagePrefix+pad.id));
       if(!validSwitches(saved))return;
-      for(const [key,map] of Object.entries(saved)){
-        const [kind,id]=map.split(':'),index=Number(id);
+      for(const key of Object.keys(functions)){
+        if(!saved[key])continue;
+        const {input,latched,stages}=parseAssignment(saved[key]),[kind,id]=input.split(':'),index=Number(id);
         const usable=kind==='button'?index<pad.buttons.length
           :index<pad.axes.length&&!Object.values(this.tx.settings.axis).includes(index);
-        if(usable)this.mapping[key]=map;
+        // Older versions allowed one switch on two functions; the first keeps it.
+        if(!usable||this.owner(input,key))continue;
+        this.mapping[key]=input;this.modes[key]={latched,stages};
       }
     }catch{ /* Switches can be assigned again. */ }
   }
   save(){
     if(!this.device)return;
-    const assigned=Object.fromEntries(Object.entries(this.mapping).filter(([,map])=>map));
+    const assigned={};
+    for(const [key,map] of Object.entries(this.mapping))if(map){
+      const {latched,stages}=this.modes[key]??{};
+      assigned[key]=map+(latched&&map.startsWith('button')?',on':'')+(stages&&stages.join('')!=='012'?',s'+stages.join(''):'');
+    }
     try{preferences.setItem(storagePrefix+this.device,JSON.stringify(assigned));}catch{ /* Session only. */ }
+  }
+  // Another function that already works with this switch, also when the radio
+  // sends the same physical switch as two inputs.
+  owner(input,except){
+    const place=this.tx.placeName?.(input);
+    return Object.keys(this.mapping).find(key=>key!==except&&this.mapping[key]&&
+      (this.mapping[key]===input||place&&this.tx.placeName(this.mapping[key])===place));
+  }
+  ownerOf(place,except,names){
+    return Object.keys(this.mapping).find(key=>key!==except&&this.mapping[key]&&names[this.mapping[key]]===place);
+  }
+  // Refuses a switch that is in use and returns the function using it.
+  assign(key,input,mode={}){
+    const owner=input&&this.owner(input,key);
+    if(owner)return owner;
+    this.mapping[key]=input;this.modes[key]={latched:input.startsWith('axis'),stages:usualStages[key],...mode};
+    delete this.previous[key];
+    this.save();
+    return null;
+  }
+  // Changes how a switch acts without connecting it again.
+  tune(key,change){
+    Object.assign(this.modes[key],change);
+    delete this.previous[key];
+    this.save();
   }
   toggle(key){
     if(key==='gear'&&this.config?.aircraft_physics.ground_and_damage.retractable)this.gearDown=!this.gearDown;
@@ -57,23 +90,33 @@ export class AircraftSwitches {
     this.load(pad);
     if(pad)for(const [key,map] of Object.entries(this.mapping)){
       if(!map)continue;
-      const [kind,id]=map.split(':'),index=Number(id);
+      const [kind,id]=map.split(':'),index=Number(id),{latched,stages=[0,1,2]}=this.modes[key]??{};
       if(key==='brake'){
-        const value=kind==='button'?(pad.buttons[index]?.value??0):((pad.axes[index]??-1)+1)/2;
-        brake=Math.max(brake,Math.min(1,Math.max(0,value)));
+        // A dial brakes smoothly through the same three points.
+        const value=kind==='button'?2*(pad.buttons[index]?.value??0):(pad.axes[index]??-1)+1;
+        const at=Math.min(2,Math.max(0,value)),low=Math.min(1,Math.floor(at));
+        brake=Math.max(brake,(stages[low]+(stages[low+1]-stages[low])*(at-low))/2);
         continue;
       }
-      if(kind==='button'){
+      if(kind==='button'&&!latched){
         const pressed=!!pad.buttons[index]?.pressed;
         // The first reading is the resting position, not a press.
         if(pressed&&this.previous[key]===false)this.toggle(key);
         this.previous[key]=pressed;
-      }else if(kind==='axis'&&Number.isFinite(pad.axes[index])){
-        const value=pad.axes[index];
-        if(key==='gear')this.gearDown=value<0;
-        if(key==='rate')this.highRate=value>0;
-        if(key==='flap'||key==='gyro')this[key]=value<-.45?0:value>.45?2:1;
+        continue;
       }
+      const raw=kind==='button'?(pad.buttons[index]?.pressed?1:-1):pad.axes[index];
+      if(!Number.isFinite(raw))continue;
+      const stage=stages[raw<-.45?0:raw>.45?2:1];
+      if(key==='gear'||key==='rate'){
+        // Stage 1 keeps the last choice. The gear always starts down, wherever
+        // its lever stands, and answers once the lever is moved.
+        const last=this.previous[key];
+        this.previous[key]=stage;
+        if(stage===1)continue;
+        if(key==='rate')this.highRate=stage===2;
+        else if(last!==undefined&&last!==stage)this.gearDown=stage===0;
+      }else this[key]=stage;
     }
     if(!this.config.aircraft_physics.ground_and_damage.retractable)this.gearDown=true;
     if(!this.config.aircraft_physics.control_dynamics.max_throw_deg.flap_landing)this.flap=0;
@@ -82,35 +125,5 @@ export class AircraftSwitches {
   // Current switch positions without reading the transmitter.
   apply(cmd){
     return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,brake:cmd.brake??0};
-  }
-  mount(root){
-    for(const key of ['gear','flap','gyro','rate','brake']){
-      const select=root.querySelector('[data-aircraft-switch="'+key+'"]');
-      select.onchange=()=>{this.mapping[key]=select.value;delete this.previous[key];this.save();};
-    }
-    this.refresh(root);
-  }
-  refresh(root){
-    const pad=this.tx.currentPad();
-    this.load(pad);
-    for(const key of Object.keys(this.mapping)){
-      const select=root.querySelector('[data-aircraft-switch="'+key+'"]');
-      const options=[['','미지정']];
-      if(pad){
-        for(let i=0;i<pad.buttons.length;i++)options.push(['button:'+i,'버튼 '+(i+1)]);
-        for(let i=0;i<pad.axes.length;i++)if(!Object.values(this.tx.settings.axis).includes(i))
-          options.push(['axis:'+i,'축 / 스위치 '+(i+1)]);
-      }
-      for(const option of options){
-      const place=option[0]&&this.tx.placeName?.(option[0]);
-      if(place)option[1]+=' · '+place;
-    }
-    const signature=options.join();
-      if(select.dataset.signature===signature)continue;
-      select.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
-      select.dataset.signature=signature;
-      if(options.some(x=>x[0]===this.mapping[key]))select.value=this.mapping[key];
-      else if(pad)this.mapping[key]='';
-    }
   }
 }

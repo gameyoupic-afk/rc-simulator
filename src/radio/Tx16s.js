@@ -83,8 +83,36 @@ function faceplate() {
   <g data-gimbals></g></svg>`;
 }
 
+// Every control by the name printed on the radio. `kind` comes from the TX16S
+// MKII user manual and EdgeTX hw_defs/tx16s.json. `at` is centre, width and
+// height (and tilt) on the 3D picture: x, width and height as a share of its
+// width, y of its height. `dot` moves the number aside where levers overlap.
+// SF and SH stand behind SE and SG. Another radio needs a list like this one.
+const controls=[
+  {id:'LX',name:'왼쪽 스틱 좌우',stick:'↔',at:[23.8,41.6,25,13]},
+  {id:'LY',name:'왼쪽 스틱 상하',stick:'↕',at:[23.8,41.6,13,25]},
+  {id:'RX',name:'오른쪽 스틱 좌우',stick:'↔',at:[76.4,41.6,25,13]},
+  {id:'RY',name:'오른쪽 스틱 상하',stick:'↕',at:[76.4,41.6,13,25]},
+  {id:'SA',name:'SA',kind:'3단',at:[16.3,22.6,9,10],dot:[14.5,23]},
+  {id:'SB',name:'SB',kind:'3단',at:[23.5,20.5,9,11],dot:[24.5,20]},
+  {id:'SC',name:'SC',kind:'3단',at:[76.5,20.5,9,11],dot:[75.5,20]},
+  {id:'SD',name:'SD',kind:'3단',at:[83.8,22.6,9,10],dot:[85.5,23]},
+  {id:'SE',name:'SE',kind:'3단',at:[4.6,16.3,5,8,-24],dot:[2.5,17.5]},
+  {id:'SF',name:'SF',kind:'2단',at:[5.6,12.3,5.5,12,-24],dot:[6,8.5]},
+  {id:'SG',name:'SG',kind:'3단',at:[95.3,16.6,5,8,24],dot:[97.5,17.5]},
+  {id:'SH',name:'SH',kind:'누름',at:[94.5,12.3,5.5,12,24],dot:[94,8.5]},
+  {id:'S1',name:'S1 다이얼',at:[39.5,18.6,9,9]},
+  {id:'S2',name:'S2 다이얼',at:[60.3,18.6,9,9]},
+  {id:'LS',name:'LS 슬라이더',at:[3.4,24.6,6,8]},
+  {id:'RS',name:'RS 슬라이더',at:[96.6,24.6,6,8]},
+  {id:'6P',name:'1~6번 버튼',presses:true,at:[50.2,26.7,34,6]}
+];
+
 export const tx16s = {
   name:'RadioMaster TX16S MKII',
+  controls,
+  // Where a switch is put on a channel, for the pilot's own radio menu.
+  channelHint:(id,channels)=>`조종기의 MDL → MIXES에서 ${channels} 중 빈 채널의 Source를 ${id}로 정`,
   load3D:()=>import('./Tx16sModel.js').then(m=>m.loadTx16s()),
   faceplate,
   centers:[[117,192],[363,192]],

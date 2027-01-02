@@ -1,5 +1,5 @@
-// Virtual TX16S: selected inputs light up on the radio picture, places are
-// learned by moving controls. CHROME_PATH=/path/to/chromium node tools/check-locator.mjs [url]
+// Virtual TX16S: switches are chosen by name and connected by moving them once.
+// CHROME_PATH=/path/to/chromium node tools/check-locator.mjs [url] [crash]
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {resolve} from 'node:path';
@@ -23,89 +23,117 @@ try{
       buttons:Array.from({length:24},()=>({pressed:false,value:0}))};
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[testPad]});
   });
-  const open=async()=>{
-    await page.goto(url,{waitUntil:'domcontentloaded'});
+  const load=async()=>{
+    await page.goto(url+'?aircraft=fms_p51_voodoo_1100mm_4s',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.sagotAirfield?.aircraft.userData.loaded&&document.querySelector('#load').hidden);
     await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});
+  };
+  const open=async()=>{
+    await load();
     // Only the settings panel matters here; skip drawing the airfield.
     await page.evaluate(()=>{sagotAirfield.scene.visible=false;});
     await page.click('#mode-link');
     await page.waitForSelector('#tx-model #radio canvas');
-    await page.selectOption('[data-source]','0');
-    await page.waitForSelector('#tx-locate:not([hidden])');
-    await page.waitForFunction(()=>document.querySelector('[data-aircraft-switch=gear]').options.length>20);
   };
   const place=()=>page.evaluate(()=>{const m=document.querySelector('.tx-marker');return m.hidden?null:m.dataset.place;});
-  const text=()=>page.innerText('#tx-locate p');
+  const says=pattern=>page.waitForFunction(p=>new RegExp(p).test(document.querySelector('#tx-locate p').textContent),pattern);
   const button=(i,on)=>page.evaluate(([i,on])=>{testPad.buttons[i]={pressed:on,value:+on};},[i,on]);
   const axis=(i,v)=>page.evaluate(([i,v])=>{testPad.axes[i]=v;},[i,v]);
-  const reach=id=>page.waitForFunction(id=>document.querySelector('.tx-marker').dataset.place===id,id);
+  const sel=key=>'[data-aircraft-switch='+key+']',mapping=()=>page.evaluate(()=>sagotAirfield.switches.mapping);
+  const option=(key,id)=>page.evaluate(([key,id])=>{const o=document.querySelector('[data-aircraft-switch='+key+'] [value="place:'+id+'"]');return [o.text,o.disabled];},[key,id]);
   await mkdir('captures',{recursive:true});
   const shot=async name=>{
     await page.addStyleTag({content:'.tx-marker{animation:none!important}'});
     await page.screenshot({path:'captures/locator-'+name+'.png'});
   };
-  await open();
-  await page.focus('[data-axis=roll]');
-  assert.equal(await place(),'RX');
-  assert.match(await text(),/축 3 · 오른쪽 스틱 좌우 \(추정/);
-  await shot('stick');
-  await page.selectOption('[data-aircraft-switch=gear]','button:1');
-  await page.focus('[data-aircraft-switch=gear]');
-  assert.equal(await place(),null);
-  assert.match(await text(),/버튼 2의 위치가 아직.*CH10/);
-
-  await page.click('[data-learn]');
-  const spin=async(i,rest)=>{await axis(i,-1);await page.waitForTimeout(120);await axis(i,1);await page.waitForTimeout(120);await axis(i,rest);};
-  await page.waitForTimeout(150);
-  for(const [i,rest,next] of [[0,0,'LY'],[1,0,'RX'],[2,0,'RY']]){await spin(i,rest);await reach(next);await page.waitForTimeout(150);}
-  await axis(3,-1);await reach('SA');await axis(3,1);
-  await page.waitForTimeout(150);
-  await button(1,true);await reach('SB');await button(1,false); // returned after the step
-  await page.waitForTimeout(1200);
-  assert.equal(await place(),'SB');
-  await axis(4,1);await reach('SC');
-  await shot('learn');
-  for(const next of ['SD','SE','SF','SG','SH']){await page.click('[data-skip]');await reach(next);await shot('at-'+next);}
-  await page.waitForTimeout(150);
-  await button(5,true);await page.waitForTimeout(300);await button(5,false);await reach('S1');
-  for(const next of ['S2','LS','RS','6P']){await page.click('[data-skip]');await reach(next);await shot('at-'+next);}
-  await page.click('[data-skip]');
-  await page.waitForSelector('[data-skip]',{state:'hidden'});
-
-  await page.waitForFunction(()=>[...document.querySelector('[data-aircraft-switch=gear]').options].some(o=>o.text==='버튼 2 · SA 스위치'));
-  await page.focus('[data-aircraft-switch=gear]');
-  assert.equal(await place(),'SA');
-  assert.equal(await text(),'버튼 2 · SA 스위치');
-  assert.equal(await page.inputValue('[data-aircraft-switch=gear]'),'button:1');
-  await page.evaluate(()=>{const o=document.querySelector('#options');o.scrollTop=o.scrollHeight;});
-  const clipped=await page.evaluate(()=>document.querySelector('#options').getBoundingClientRect().top-document.querySelector('#tx-model').getBoundingClientRect().top);
-  assert.ok(clipped<1,'radio picture scrolled off by '+clipped);
-  await shot('button2');
-  // Move a switch to assign it, without knowing its number.
-  await page.locator('[data-aircraft-switch=flap]+.tx-detect').click();
-  await axis(4,-1);
-  await page.waitForFunction(()=>document.querySelector('[data-aircraft-switch=flap]').value==='axis:4');
-  assert.equal(await place(),'SB');
-  assert.equal(await page.evaluate(()=>sagotAirfield.switches.mapping.flap),'axis:4');
-  await page.click('[data-tab=environment]');
-  await page.click('[data-tab=controls]');
-  await page.waitForTimeout(500); // new resting state
-  await button(5,true);
-  await page.waitForFunction(()=>/움직임 감지: 버튼 6 · SH/.test(document.querySelector('#tx-locate p').textContent));
-  await page.setViewportSize({width:390,height:844});
-  await page.waitForTimeout(300);
-  assert.ok(await page.evaluate(()=>{const o=document.querySelector('#options');return o.scrollWidth<=o.clientWidth+1;}));
-  await shot('mobile');
-  await page.setViewportSize({width:1500,height:800});
-  await open(); // places and switch assignments survive a reload
-  await page.waitForFunction(()=>document.querySelector('[data-aircraft-switch=gear]').value==='button:1');
-  assert.equal(await page.inputValue('[data-aircraft-switch=flap]'),'axis:4');
-  assert.deepEqual(await page.evaluate(()=>[sagotAirfield.switches.mapping.gear,sagotAirfield.switches.mapping.flap]),['button:1','axis:4']);
-  await page.selectOption('[data-axis=yaw]','1');
-  await page.waitForFunction(()=>document.querySelector('.tx-marker').dataset.place==='LY'&&!document.querySelector('.tx-marker').hidden);
-  await page.click('#close');
-  assert.equal(await place(),null);
+  if(process.argv[3]!=='crash'){
+    await open();
+    await page.selectOption('[data-source]','0');
+    await page.waitForFunction(()=>!document.querySelector('[data-aircraft-switch=gear]').disabled);
+    await shot('start');
+    assert.deepEqual(await option('gear','SF'),['SF · 2단',false]);
+    assert.deepEqual(await option('flap','SD'),['SD · 3단 · 권장',false]);
+    // The owner's layout: gear on SC, flaps on SD.
+    await page.selectOption(sel('gear'),'place:SC');
+    await says('SC를 한 번 움직이세요');
+    assert.equal(await place(),'SC');
+    await shot('connect');
+    await axis(4,0);
+    await says('기어 → SC · 3단. 위 기어 올림, 중간 반응 없음, 아래 기어 내림');
+    // The same switch cannot work the flaps.
+    assert.deepEqual(await option('flap','SC'),['SC · 3단 · 기어에서 사용 중',true]);
+    await page.selectOption(sel('flap'),'place:SD');
+    await says('SD를 한 번 움직이세요');
+    await page.waitForTimeout(400);
+    await axis(4,1);
+    await says('기어에 쓰는 스위치입니다');
+    assert.equal((await mapping()).flap,'');
+    await axis(5,0);
+    await says('플랩 → SD · 3단. 위 플랩 올림, 중간 플랩 1단, 아래 플랩 2단');
+    await page.evaluate(()=>document.activeElement.blur());
+    await shot('owner');
+    // A three-position switch on a button has no middle, and says what to do.
+    await page.selectOption(sel('gyro'),'place:SB');
+    await says('SB를 한 번');await page.waitForTimeout(400);
+    await button(3,true);
+    await says('CH5~CH8 중 빈 채널의 Source를 SB로');
+    await page.selectOption(sel('gyro'),'');
+    assert.equal((await mapping()).gyro,'');
+    // Known names work at once.
+    await page.selectOption(sel('rate'),'place:SB');
+    await says('레이트 → SB');
+    await page.click('[data-switch=flap] [data-more]');
+    await page.fill('[data-flap=full]','30');await page.locator('[data-flap=full]').blur();
+    await page.selectOption('[data-stage="1"]','2');
+    assert.deepEqual(await page.evaluate(()=>[sagotAirfield.switches.modes.flap.stages,sagotAirfield.flight.controls.tx.flap.full]),[[0,2,2],30]);
+    await page.evaluate(()=>{document.querySelector('#options').scrollTop=0;});
+    await shot('details');
+    await page.click('[data-switch=flap] [data-plain]');
+    assert.equal(await page.evaluate(()=>sagotAirfield.flight.controls.tx.flap),undefined);
+    await page.click('[data-switch=flap] [data-more]');
+    await page.evaluate(()=>{const o=document.querySelector('#options');o.scrollTop=o.scrollHeight;});
+    const gone=await page.evaluate(()=>{const o=document.querySelector('#options').getBoundingClientRect(),m=document.querySelector('.tx-stage').getBoundingClientRect();return [o.top-m.top,m.bottom-o.bottom];});
+    assert.ok(Math.max(...gone)<1,'radio picture cut off by '+gone);
+    await shot('bottom');
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(()=>{const o=document.querySelector('#options');return o.scrollWidth<=o.clientWidth+1;}));
+    await page.evaluate(()=>{document.querySelector('#aircraft-switch-map').scrollIntoView();});
+    await shot('mobile');
+    await page.setViewportSize({width:1500,height:800});
+    await open(); // the radio, its names and the assignments survive a reload
+    assert.equal(await page.inputValue('[data-source]'),'0');
+    await page.waitForFunction(()=>document.querySelector('[data-aircraft-switch=gear]').value==='place:SC');
+    assert.deepEqual(await mapping(),{gear:'axis:4',flap:'axis:5',gyro:'',rate:'button:3',brake:''});
+    await page.click('#close');
+    assert.equal(await place(),null);
+    // Every lever position on the parked aircraft.
+    const state=()=>page.evaluate(()=>[sagotAirfield.switches.gearDown,sagotAirfield.switches.flap]);
+    for(const [gear,flap,want] of [[1,-1,[true,0]],[0,0,[true,1]],[-1,1,[false,2]],[0,0,[false,1]],[1,-1,[true,0]]]){
+      await axis(4,gear);await axis(5,flap);
+      await page.waitForFunction(w=>sagotAirfield.switches.gearDown===w[0]&&sagotAirfield.switches.flap===w[1],want);
+      assert.deepEqual(await state(),want);
+    }
+  }else{
+    // After a crash the aircraft view shows an undamaged aircraft that follows
+    // the sticks, and leaves the wreck alone.
+    await load();
+    await page.click('#launch');
+    await page.waitForFunction(()=>sagotAirfield.flight.time>.2);
+    await page.evaluate(()=>{const f=sagotAirfield.flight;f.controlAngles.pitch=.29;f.position.y+=12;f.velocity.set(0,-30,-10);f.grounded=false;});
+    await page.waitForFunction(()=>sagotAirfield.flight.crashed&&sagotAirfield.breakup.active);
+    const mask=await page.evaluate(()=>sagotAirfield.flight.damage.mask);
+    await page.click('#setup');await page.click('[data-tab=controls]');
+    await page.waitForFunction(()=>/엘리베이터\s*(0\.0|0)°/.test(document.querySelector('#surface-setup').innerText.replace(/\n/g,'')));
+    await page.waitForTimeout(6000);
+    const shades=await page.evaluate(()=>{const c=document.querySelector('#servo-view'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,s=new Set();for(let i=0;i<d.length;i+=400)s.add(d[i]+','+d[i+1]+','+d[i+2]);return s.size;});
+    assert.ok(shades>100,'aircraft view is blank: '+shades);
+    await page.locator('.servo-check').scrollIntoViewIfNeeded();
+    await shot('crash');
+    await page.click('#close');
+    await page.waitForTimeout(3000);
+    assert.deepEqual(await page.evaluate(()=>[sagotAirfield.flight.crashed,sagotAirfield.breakup.active,sagotAirfield.flight.damage.mask,sagotAirfield.aircraft.visible]),[true,true,mask,false]);
+  }
   assert.deepEqual(errors,[]);
   console.log('locator passed');
 }finally{await browser.close();}

@@ -195,9 +195,6 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 
 #aircraft-load-status{font-size:12px;color:#ffd18b}
 #aircraft-load-status:empty{display:none}
-#aircraft-switch-map{margin-top:14px;border:1px solid #8296a659;border-radius:9px;padding:10px}
-#aircraft-switch-map label{display:flex;justify-content:space-between;align-items:center;margin:5px 0;gap:8px}
-#aircraft-switch-map select{max-width:65%}
 #edf-telemetry{position:absolute;left:18px;bottom:108px;max-width:calc(100% - 36px);padding:8px 11px;z-index:2;font-size:12px;pointer-events:auto}
 #telemetry-data{font-variant-numeric:tabular-nums;letter-spacing:.04em;line-height:1.5;color:#f1f7fc}
 #aircraft-switch-toolbar{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}

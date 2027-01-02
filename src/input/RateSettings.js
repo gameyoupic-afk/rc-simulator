@@ -4,9 +4,17 @@ import {clamp,limits,rateAxes,validRates,validRateStore} from './RateRules.js';
 // Expo and dual rates of each aircraft, exactly as the flight controls use them.
 // Stored as percent per axis; the aircraft file supplies the defaults.
 export const ratesKey='sagot.rates.v1';
+// The aircraft file holds the largest flap angle and the quickest travel. A
+// transmitter can ask for less angle or a slower travel, never for more.
+export function flapLimits(config){
+  const c=config.aircraft_physics.control_dynamics,{flap_takeoff:mid,flap_landing:max}=c.max_throw_deg;
+  return max?{mid,max,seconds:Math.round((c.flap_travel_s??max/c.servo_speed_deg_per_sec)*100)/100,slowest:6}:null;
+}
 export function defaultRates(config){
   const t=config.default_tx_profile,percent=from=>Object.fromEntries(Object.entries(rateAxes).map(([k,name])=>[k,Math.round(from[name]*1000)/10]));
-  return {expo:percent(t.expo),low:percent(t.dual_rate_low),high:percent(t.dual_rate_high)};
+  const limit=flapLimits(config);
+  return {expo:percent(t.expo),low:percent(t.dual_rate_low),high:percent(t.dual_rate_high),
+    ...(limit?{flap:{mid:limit.mid,full:limit.max,seconds:limit.seconds}}:{})};
 }
 // Share of full throw that a stick position asks for.
 export function shape(x,expo,rate){x=clamp(x,-1,1);return (x*(1-expo/100)+x**3*expo/100)*rate/100;}
@@ -15,7 +23,7 @@ export class RateSettings {
   constructor(config){
     this.config=config;this.defaults=defaultRates(config);
     let saved;try{saved=JSON.parse(preferences.getItem(ratesKey))?.[config.aircraft_id];}catch{ /* defaults */ }
-    this.values=validRates(saved)?structuredClone(saved):structuredClone(this.defaults);
+    this.values={...structuredClone(this.defaults),...(validRates(saved)?structuredClone(saved):{})};
   }
   get changed(){return JSON.stringify(this.values)!==JSON.stringify(this.defaults);}
   set(group,axis,value){
@@ -23,7 +31,14 @@ export class RateSettings {
     if(Number.isFinite(value))this.values[group][axis]=clamp(Math.round(value*10)/10,lo,hi);
     this.save();return this.values[group][axis];
   }
-  restore(){this.values=structuredClone(this.defaults);this.save();}
+  setFlap(field,value){
+    const limit=flapLimits(this.config),flap=this.values.flap;
+    const [lo,hi]={mid:[0,flap.full],full:[flap.mid,limit.max],seconds:[limit.seconds,limit.slowest]}[field];
+    if(Number.isFinite(value))flap[field]=clamp(Math.round(value*10)/10,lo,hi);
+    this.save();return flap[field];
+  }
+  restoreFlap(){this.values.flap={...this.defaults.flap};this.save();}
+  restore(){this.values={...structuredClone(this.defaults),flap:this.values.flap};this.save();}
   save(){
     let all={};try{all=JSON.parse(preferences.getItem(ratesKey))??{};}catch{ /* start again */ }
     if(!validRateStore(all))all={};
@@ -37,7 +52,10 @@ export class RateSettings {
 export function applyRates(controls,values,config){
   if(!values){controls.tx=config.default_tx_profile;return;}
   const fraction=group=>Object.fromEntries(Object.entries(rateAxes).map(([k,name])=>[name,values[group][k]/100]));
-  controls.tx={...config.default_tx_profile,expo:fraction('expo'),dual_rate_low:fraction('low'),dual_rate_high:fraction('high')};
+  const limit=flapLimits(config),flap=limit&&values.flap&&{mid:Math.min(values.flap.mid,limit.max),full:Math.min(values.flap.full,limit.max),
+    seconds:Math.max(values.flap.seconds,limit.seconds)};
+  const moved=flap&&(flap.mid!==limit.mid||flap.full!==limit.max||flap.seconds!==limit.seconds);
+  controls.tx={...config.default_tx_profile,...(moved?{flap}:{}),expo:fraction('expo'),dual_rate_low:fraction('low'),dual_rate_high:fraction('high')};
 }
 
 const rows=[['roll','에일러론'],['pitch','엘리베이터'],['yaw','러더']];

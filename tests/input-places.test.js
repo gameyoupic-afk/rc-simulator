@@ -1,82 +1,130 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PlaceLearner,guessSticks,inputName,validPlaces} from '../src/input/InputPlaces.js';
+import {guessSticks,inputName,movedInputs,parseAssignment,validPlaces,validSwitches} from '../src/input/InputPlaces.js';
 import {Preferences} from '../src/cloud/Preferences.js';
 import {AircraftSwitches} from '../src/input/AircraftSwitches.js';
+import {readFileSync} from 'node:fs';
+import {Quaternion,Vector3} from 'three';
+import {RateSettings,flapLimits} from '../src/input/RateSettings.js';
+import {FlightControls} from '../src/physics/FlightControls.js';
+import {Transmitter} from '../src/input/Transmitter.js';
 
-const pad=()=>({axes:[0,0,0,1,-1,0],buttons:Array.from({length:24},()=>({pressed:false}))});
-const skipTo=(learner,id)=>{while(learner.target!==id)learner.next();};
+const storage=t=>{
+  const values=new Map();
+  globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  t.after(()=>{delete globalThis.localStorage;});
+  return values;
+};
+const device=(id='A')=>({id,index:0,connected:true,axes:[0,0,0,0,-1,-1],buttons:Array.from({length:4},()=>({pressed:false,value:0}))});
+const make=(pad,names={})=>{
+  const s=new AircraftSwitches({currentPad:()=>pad,placeName:i=>names[i]??'',settings:{axis:{roll:0,pitch:1,yaw:3,throttle:2}}},()=>true,new EventTarget());
+  s.reset({default_tx_profile:{},aircraft_physics:{ground_and_damage:{retractable:true},control_dynamics:{max_throw_deg:{flap_landing:30}}}});
+  s.read({});
+  return s;
+};
 
-test('sticks register one dominant axis and ignore diagonals',()=>{
-  const p=pad(),l=new PlaceLearner({},[0,1,2,3]);
-  l.sample(p,0);
-  p.axes[0]=.8;p.axes[1]=.8;
-  l.sample(p,40);
-  assert.equal(l.sample(p,2000),null);
-  p.axes[1]=0;p.axes[0]=1;
-  l.sample(p,2040);
-  assert.equal(l.sample(p,2900),'LX');
-  assert.deepEqual(l.result,{'axis:0':'LX'});
-  assert.equal(l.target,'LY');
-});
-
-test('a switch driving two inputs is learned once, and its return is not the next switch',()=>{
-  const p=pad(),l=new PlaceLearner({'button:7':'SA'},[0,1,2,3]);
-  skipTo(l,'SA');
-  l.sample(p,0);
-  p.axes[0]=1; // a bumped stick is not a switch
-  p.buttons[1].pressed=true;l.sample(p,40);
-  p.axes[4]=1;l.sample(p,400);
-  assert.equal(l.sample(p,900),null);
-  assert.equal(l.sample(p,1300),'SA');
-  assert.deepEqual(l.result,{'button:1':'SA','axis:4':'SA'});
-  l.sample(p,1340);
-  p.buttons[1].pressed=false;p.axes[4]=-1;
-  l.sample(p,1400);
-  assert.equal(l.sample(p,4000),null);
-  p.buttons[2].pressed=true;l.sample(p,4040);
-  p.buttons[2].pressed=false;
-  assert.equal(l.sample(p,5000),'SB'); // momentary
-});
-
-test('unregistered sticks follow the layout in use for either mode',()=>{
-  const axis={roll:2,pitch:1,yaw:0,throttle:3};
-  const expected={'axis:0':'LX','axis:1':'LY','axis:2':'RX','axis:3':'RY'};
-  assert.deepEqual(guessSticks({axis,mode:1}),expected);
-  assert.deepEqual(guessSticks({axis:{...axis,pitch:3,throttle:1},mode:2}),expected);
+test('sticks follow the layout in use for either mode',()=>{
+  const axis={roll:0,pitch:1,yaw:3,throttle:2};
+  assert.deepEqual(guessSticks({axis,mode:1}),{'axis:3':'LX','axis:1':'LY','axis:0':'RX','axis:2':'RY'});
+  assert.deepEqual(guessSticks({axis,mode:2}),{'axis:3':'LX','axis:2':'LY','axis:0':'RX','axis:1':'RY'});
   assert.equal(inputName('button:1'),'버튼 2');
 });
 
-test('places are saved with account settings and damaged ones are rejected',()=>{
+test('movement and stored values are checked',()=>{
+  assert.deepEqual(movedInputs({axes:[0,-1],buttons:[false]},{axes:[.1,0],buttons:[true]}).map(m=>m.key),['button:0','axis:1']);
   const store=new Preferences(),key='sagot.tx.places.v1.TX16S';
-  store.connect({version:1,values:{[key]:{'button:1':'SA'}}});
+  store.connect({version:1,values:{[key]:{'button:1':'SA'},'sagot.tx.switches.v1.TX16S':{gear:'button:1,on,s210',flap:'axis:4'}}});
   assert.deepEqual(store.snapshot().values[key],{'button:1':'SA'});
   for(const bad of [null,[],{'button:x':'SA'},{'button:1':'<b>'}])assert.ok(!validPlaces(bad));
+  for(const bad of [null,{gear:'button:1,x'},{boom:'axis:1'}])assert.ok(!validSwitches(bad));
+  assert.deepEqual(parseAssignment('button:1'),{input:'button:1',latched:false,stages:[0,1,2]});
 });
 
-test('switch assignments return per device and a latched switch is not a press',()=>{
-  const values=new Map();
-  globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
-  const device=(id,down)=>({id,axes:[0,0,0,0,-1],buttons:[{pressed:false},{pressed:down}]});
-  const make=pad=>{
-    const s=new AircraftSwitches({currentPad:()=>pad,settings:{axis:{roll:2,pitch:1,yaw:0,throttle:3}}},()=>true,new EventTarget());
-    s.reset({default_tx_profile:{},aircraft_physics:{ground_and_damage:{retractable:true},control_dynamics:{max_throw_deg:{flap_landing:30}}}});
-    return s;
-  };
-  const first=make(device('A',false));
-  first.read({});
-  Object.assign(first.mapping,{gear:'button:1',flap:'axis:4',rate:'axis:2'});
-  first.save();
-  const pad=device('A',true),again=make(pad);
-  assert.equal(again.read({}).gearDown,true); // already on at start
-  assert.deepEqual(again.mapping,{gear:'button:1',flap:'axis:4',gyro:'',rate:'',brake:''}); // axis 3 is a stick
-  pad.buttons[1].pressed=false;again.read({});
-  pad.buttons[1].pressed=true;
-  assert.equal(again.read({}).gearDown,false);
-  const other=make(device('B',false));other.read({});
-  assert.equal(other.mapping.gear,'');
-  const store=new Preferences();
-  store.connect(null,{length:1,key:()=>'sagot.tx.switches.v1.A',getItem:k=>values.get(k)});
-  assert.equal(Object.keys(store.snapshot().values).length,1);
-  delete globalThis.localStorage;
+test('one switch never works two functions, also in settings saved earlier',t=>{
+  const values=storage(t);
+  values.set('sagot.tx.switches.v1.A',JSON.stringify({flap:'button:1',gear:'button:1',rate:'axis:2',gyro:'axis:5'}));
+  const s=make(device(),{'axis:5':'SB','button:3':'SB'});
+  assert.deepEqual(s.mapping,{gear:'button:1',flap:'',gyro:'axis:5',rate:'',brake:''}); // axis 3 is a stick
+  assert.equal(s.assign('flap','button:1'),'gear');
+  assert.equal(s.assign('flap','button:3'),'gyro'); // same physical switch
+  assert.equal(s.mapping.flap,'');
+  assert.equal(s.assign('flap','axis:4'),null);
+  assert.equal(JSON.parse(values.get('sagot.tx.switches.v1.A')).flap,'axis:4');
+});
+
+test('a three-position switch sets three flap stages, a lever moves the gear both ways',t=>{
+  storage(t);
+  const pad=device(),s=make(pad);
+  s.assign('flap','axis:4');s.assign('gear','button:1',{latched:true});
+  const flaps=v=>{pad.axes[4]=v;return s.read({}).flap;};
+  assert.deepEqual([-1,0,1].map(flaps),[0,1,2]);
+  s.tune('flap',{stages:[2,1,0]});
+  assert.deepEqual([-1,0,1].map(flaps),[2,1,0]);
+  const gear=on=>{pad.buttons[1].pressed=on;return s.read({}).gearDown;};
+  assert.deepEqual([true,false,false,true].map(gear),[true,false,false,true]);
+  const again=make(pad);
+  assert.deepEqual([again.modes.gear.latched,again.modes.flap.stages],[true,[2,1,0]]);
+});
+
+test('gear on SC: up raises, middle does nothing, down lowers; any start position is safe',t=>{
+  const values=storage(t);
+  for(const start of [-1,0,1]){
+    const pad=device(),s=make(pad);
+    pad.axes[5]=start;s.assign('gear','axis:5');
+    const down=v=>{pad.axes[5]=v;return s.read({}).gearDown;};
+    assert.deepEqual([start,start].map(down),[true,true]);
+    assert.deepEqual([0,-1,0,1,0,-1].map(down),[true,false,false,true,true,false]);
+  }
+  // Settings saved before keep their direction.
+  values.set('sagot.tx.switches.v1.A','{"gear":"axis:5"}');
+  assert.deepEqual(make(device()).modes.gear.stages,[0,1,2]);
+});
+
+test('a momentary switch steps on',t=>{
+  storage(t);
+  const pad=device(),s=make(pad);
+  s.assign('flap','button:0',{latched:false});s.read({});
+  const press=()=>{pad.buttons[0].pressed=true;s.read({});pad.buttons[0].pressed=false;return s.read({}).flap;};
+  assert.deepEqual([press(),press(),press()],[1,2,0]);
+});
+
+test('a brake dial stays proportional and can be turned round',t=>{
+  storage(t);
+  const pad=device(),s=make(pad);s.assign('brake','axis:4');
+  const brake=v=>{pad.axes[4]=v;return s.read({}).brake;};
+  assert.deepEqual([-1,-.5,0,1].map(brake),[0,.25,.5,1]);
+  s.tune('brake',{stages:[2,1,0]});
+  assert.deepEqual([-1,0,1].map(brake),[1,.5,0]);
+});
+
+test('flap angles and travel stay within the aircraft and its defaults stay exact',t=>{
+  storage(t);
+  for(const file of ['fms_voodoo_1100mm','freewing_vulcan_70mm']){
+    const config=JSON.parse(readFileSync(new URL('../data/aircrafts/'+file+'.json',import.meta.url)));
+    const limit=flapLimits(config),rates=new RateSettings(config),still=new Quaternion(),zero=new Vector3();
+    const run=(flap,seconds)=>{
+      const c=new FlightControls(config);rates.apply(c);
+      for(let i=0;i<seconds*240;i++)c.update({flap,gyro:0},0,still,zero,1/240);
+      return c.actual.flap*180/Math.PI;
+    };
+    assert.ok(!rates.changed);
+    assert.ok(Math.abs(run(1,8)-limit.mid)<.01&&Math.abs(run(2,8)-limit.max)<.01);
+    assert.equal(rates.setFlap('full',80),limit.max);
+    assert.equal(rates.setFlap('seconds',0),limit.seconds);
+    assert.equal(rates.setFlap('mid',99),limit.max);
+    rates.setFlap('mid',10);rates.setFlap('full',30);rates.setFlap('seconds',4);
+    assert.ok(Math.abs(run(1,8)-10)<.01&&Math.abs(run(2,8)-30)<.01);
+    assert.ok(Math.abs(run(2,2)-limit.max/2)<.3);
+    assert.equal(new RateSettings(config).values.flap.mid,10);
+    rates.restoreFlap();assert.ok(!rates.changed);
+  }
+});
+
+test('a radio used before is selected again, but not over keyboard flight',t=>{
+  const values=storage(t),pad=device(),target=new EventTarget();
+  const tx=new Transmitter(null,target,()=>[pad]);
+  tx.reconnect();assert.equal(tx.device,null);
+  values.set('sagot.tx.v1.A','{}');
+  tx.throttle=.5;tx.reconnect();assert.equal(tx.device,null);
+  tx.throttle=0;tx.reconnect();assert.equal(tx.device.id,'A');
 });
