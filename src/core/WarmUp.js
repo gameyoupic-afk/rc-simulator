@@ -12,10 +12,16 @@ export class WarmUp {
     if(this.busy||this.done===this.wanted)return;
     this.busy=true;const goal=this.wanted;
     try{
-      await Promise.race([this.renderer.compileAsync(this.scene,this.camera),new Promise(r=>setTimeout(r,20000))]);
+      await this.compile();
       this.draw(finish);
     }catch(error){console.warn('Warm-up skipped',error);}
     finally{this.done=goal;this.busy=false;}
+  }
+  // Like renderer.compileAsync, which throws in a timer and never resolves when
+  // a material is disposed while its shader is still being built.
+  async compile(limit=20000){
+    const {renderer:r}=this,materials=[...r.compile(this.scene,this.camera)],end=performance.now()+limit;
+    while(performance.now()<end&&materials.some(m=>r.properties.get(m).currentProgram?.isReady()===false))await new Promise(done=>setTimeout(done,10));
   }
   // One plant of each batch is enough: buffers are uploaded whole.
   draw(shadows){
