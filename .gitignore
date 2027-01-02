@@ -2,3 +2,4 @@ node_modules/
 captures/
 *.blend1
 *.log
+__pycache__/
