@@ -7,7 +7,7 @@
 - 자기 기체의 물리는 각자 PC에서 계산하고 52바이트 자세를 1초에 20번 보낸다. 받는 쪽은 힘을 기체와 함께 돌려 예측한다(src/net/PeerTrack.js). 지연 150 ms, 손실 2%에서 수평 비행 1 cm, 루프 최대 24 cm, 롤 최대 9 cm 차이(tests/multiplayer.test.js).
 - 2명 이상이면 비행장의 시각, 하늘, 바람과 돌풍을 함께 쓴다. 혼자이면 자기 설정 그대로다. 기체끼리는 충돌하지 않고, 상대 기체의 엔진 소리는 아직 없다.
 - 상대 기체는 가벼운 모델(assets/peers, 2만 2천~4만 3천 삼각형)을 쓴다. 새 기체를 등록하면 tools/build-peers.mjs도 돌려야 한다(시험이 빠진 것을 잡는다).
-- 서버는 server/ (Cloudflare Workers와 Durable Objects, 무료 요금제). 주소를 src/net/config.js의 url에 넣기 전까지 게임은 이전처럼 혼자 비행이고 관련 화면이 숨는다. 서버가 꺼져도 비행은 계속되고, 돌아오면 같은 자리에 다시 들어간다(창 두 개로 확인).
+- 서버는 server/ (Cloudflare Workers와 Durable Objects, 무료 요금제). Cloudflare가 main을 받아 `npx wrangler deploy --config server/wrangler.jsonc`로 배포하고, 주소는 src/net/config.js에 있다. url을 비우면 모두 혼자 비행한다. 서버가 꺼져도 비행은 계속되고, 돌아오면 같은 자리에 다시 들어간다(이 PC의 서버와 창 두 개로 확인).
 - `?multi=sim`을 주소에 붙이면 서버 없이 가상의 상대 5대가 난다. 실제 그래픽카드에서의 FPS는 아직 재지 않았다.
 - `tools/browser.mjs`가 시작 위치 점검에서 멈추던 원인: 맞바람에 기체가 1초에 약 3 mm씩 뒤로 구르는데 허용 오차가 1 cm였다. 10 cm로 넓혔다. 그다음에는 키보드로 이륙하는 점검에서 추락으로 멈춘다. 이 변경이 없는 main에서도 같고, 원인은 아직 모른다. 정밀 지도에서는 길 끝의 트럭 자리를 활주로로 기대하는 점검에서 멈춘다(트럭을 놓은 뒤 점검을 고치지 않은 것). 기체별 이륙 점검(tools/aircraft-smoke.mjs)은 두 지도 모두 통과했다.
 
