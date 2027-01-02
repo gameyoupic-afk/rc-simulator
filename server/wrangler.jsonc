@@ -1,0 +1,17 @@
+{
+  // The field server: passes poses between at most six pilots per airfield.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bluesky-rc-field",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": {"bindings": [{"name": "FIELD", "class_name": "Field"}]},
+  // SQLite storage is the kind that the free plan includes.
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Field"]}],
+  // Public identifiers, as in src/cloud/config.js.
+  "vars": {
+    "ORIGINS": "https://gameyoupic-afk.github.io",
+    "SUPABASE_URL": "https://oavpsapcjdvtkylcituv.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_W7E7BN7AJ8FnldGOrFjusQ_1ANgB2XW"
+  }
+}
