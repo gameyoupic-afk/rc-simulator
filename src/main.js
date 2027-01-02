@@ -353,7 +353,6 @@ let lastPreview='',lastPreviewTime=0,showroomTime;
 const forward=new THREE.Vector3();
 const modes={clear:[-.095,3700],cloudy:[.13,2550],mist:[.04,950]};
 let benchTime=0,benching=false;
-const now=new Date();
 const clock=new Date();
 function routesRefresh(){switches.refresh(el('aircraft-switch-map'));}
 function frame(ms){
@@ -440,7 +439,8 @@ function frame(ms){
   if(resizePending)applySize();
   const hours=el('time').value;
   // DynamicEnvironment expects wall time at the Korean standard meridian.
-  clock.setTime(hours==='live'?Date.now()+9*3600000:now.getTime()+9*3600000);
+  // The date is always today's, so the sun follows the season by itself.
+  clock.setTime(Date.now()+9*3600000);
   if(hours!=='live')clock.setUTCHours(+hours,0,0,progress*1000);
   const wind=windControl.apply(environment.update(clock));
   // Keep the aircraft recognisable while choosing one at night.

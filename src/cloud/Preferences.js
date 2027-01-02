@@ -34,7 +34,7 @@ const rules={
   'sagot.radio.display.v1':s=>object(s)&&s.model==='tx16s-mkii'&&['right','left','off'].includes(s.side)
     &&['small','medium','large'].includes(s.size),
   'sagot.deck':s=>object(s)&&[1,2,3,4].includes(s.camera)&&['clear','cloudy','mist'].includes(s.weather)
-    &&['8','14','17','22','live'].includes(s.time)&&['Auto',...levelNames].includes(s.quality)
+    &&(s.time==='live'||/^(5|6|7|8|9|1\d|20|22)$/.test(s.time))&&['Auto',...levelNames].includes(s.quality)
     &&[s.adaptive,s.dof,s.metrics].every(bool)&&typeof s.brightness==='string'&&bounded(+s.brightness,60,140)
 };
 function valid(key,value){

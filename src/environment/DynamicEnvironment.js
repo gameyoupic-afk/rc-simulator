@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { solarPosition } from './SolarPosition.js';
 
-// Approximate local solar position from browser clock and the surveyed airfield location.
-// Suitable for visual daylight only; not an astronomical/navigation reference.
+// Sun and sky light for a given Korean wall time at the surveyed airfield.
+// World axes: +X east, -Z north.
 export class DynamicEnvironment {
   constructor({ latitude, longitude, sunLight, hemisphereLight, scene }) {
-    this.latitude = THREE.MathUtils.degToRad(latitude);
+    this.latitude = latitude;
     this.longitude = longitude;
     this.sunLight = sunLight;
     this.hemisphereLight = hemisphereLight;
@@ -12,21 +13,10 @@ export class DynamicEnvironment {
   }
 
   update(now = new Date(Date.now() + 9 * 3600000)) {
-    const day = dayOfYear(now);
-    const hour = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
-    const declination = THREE.MathUtils.degToRad(23.44) *
-      Math.sin((2 * Math.PI / 365) * (day - 81));
-    const solarMinutes = hour * 60 + 4 * (this.longitude - 135);
-    const hourAngle = THREE.MathUtils.degToRad(solarMinutes / 4 - 180);
-
-    const sinAltitude = Math.sin(this.latitude) * Math.sin(declination) +
-      Math.cos(this.latitude) * Math.cos(declination) * Math.cos(hourAngle);
-    const altitude = Math.asin(THREE.MathUtils.clamp(sinAltitude, -1, 1));
-    const azimuth = Math.atan2(
-      -Math.sin(hourAngle),
-      Math.tan(declination) * Math.cos(this.latitude) -
-        Math.sin(this.latitude) * Math.cos(hourAngle)
-    );
+    // `now` carries Korean wall time in its UTC fields.
+    const place = solarPosition(now.getTime() - 9 * 3600000, this.latitude, this.longitude);
+    const altitude = THREE.MathUtils.degToRad(place.altitude);
+    const azimuth = THREE.MathUtils.degToRad(place.azimuth);
 
     const daylight = THREE.MathUtils.clamp(Math.sin(altitude) * 3.2, 0.04, 1);
     const distance = 700;
@@ -45,11 +35,6 @@ export class DynamicEnvironment {
     const low = 1 - THREE.MathUtils.smoothstep(sine, 0.02, 0.32);
     this.sunLight.color.setHSL(0.10 - 0.025 * low, 0.42 + 0.48 * low, 0.90 - 0.24 * low);
 
-    return { solarAltitudeDeg: THREE.MathUtils.radToDeg(altitude) };
+    return { solarAltitudeDeg: place.altitude, solarAzimuthDeg: place.azimuth };
   }
-}
-
-function dayOfYear(date) {
-  const start = Date.UTC(date.getUTCFullYear(), 0, 0);
-  return Math.floor((date - start) / 86400000);
 }

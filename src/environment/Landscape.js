@@ -351,9 +351,10 @@ export class Landscape {
       .addScaledVector(up,Math.round(b/texel)*texel-b);
     sun.target.position.copy(centre);
     sun.position.add(centre);
-    if(!this.env || Math.abs(this.lastSun-sunDirection.y)>.1 || this.lastCover!==cloud) {
+    if(!this.env || this.lastSun.distanceTo(sunDirection)>.1 || this.lastCover!==cloud) {
       this.env?.dispose();
-      this.lastSun=sunDirection.y;
+      // Morning and evening suns of equal height stand on opposite sides.
+      (this.lastSun??=new THREE.Vector3()).copy(sunDirection);
       this.lastCover=cloud;
       const pmrem=new THREE.PMREMGenerator(this.renderer);
       const skyScene=new THREE.Scene();
