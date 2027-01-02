@@ -75,7 +75,7 @@ export class ReplayView {
   key(event){
     if(event.ctrlKey||event.metaKey||event.altKey||el('panel').open||el('cloud-dialog').open)return;
     if(!this.active){
-      if(event.code==='KeyV'&&!event.repeat&&!el('hud').hidden&&!event.target.closest?.('input,select,textarea'))this.openLatest();
+      if(event.code==='KeyV'&&!event.repeat&&!el('hud').hidden&&!el('hud').classList.contains('watching')&&!event.target.closest?.('input,select,textarea'))this.openLatest();
       return;
     }
     const actions={Space:()=>!event.repeat&&this.toggle(),KeyP:()=>!event.repeat&&this.toggle(),Escape:()=>this.close(),KeyV:()=>this.close(),

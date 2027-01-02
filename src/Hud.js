@@ -119,7 +119,7 @@ export class Hud {
     this.deck=new FlightDeck(this,reset,markPaused);
     this.touchControls();
   }
-  get stopped(){return this.deck.home||this.panel.open||!!this.replay?.active;}
+  get stopped(){return this.deck.home||this.deck.watching||this.panel.open||!!this.replay?.active;}
   clearInput(){
     const keep=this.tx.touch?.throttle??this.tx.throttle;
     this.tx.reset();

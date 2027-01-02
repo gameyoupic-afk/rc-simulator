@@ -20,8 +20,8 @@ export class Fleet {
     this.peers.set(slot,peer);
     const entry=this.catalog.find(e=>e.aircraft_id===craft&&e.ready);
     if(!entry)return peer; // A newer aircraft than this page knows: name only.
-    const {aircraft,flight}=instantiateAircraft({...entry,modelUrl:new URL('assets/peers/'+craft+'.glb',base).href},this.surface);
-    Object.assign(peer,{aircraft,flight:replayFlight(flight)});
+    const {aircraft,flight,audioType}=instantiateAircraft({...entry,modelUrl:new URL('assets/peers/'+craft+'.glb',base).href},this.surface);
+    Object.assign(peer,{aircraft,audioType,flight:replayFlight(flight)});
     peer.height=entry.config.aircraft_physics.geometry.wingspan_m*.16;
     aircraft.visible=false;this.scene.add(aircraft);
     this.work.push(this.prepare(peer));

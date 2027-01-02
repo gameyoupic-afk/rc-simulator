@@ -1,0 +1,15 @@
+#briefing #watch{width:100%;min-height:0;height:var(--row);margin:0 0 6px;border:1px solid var(--line);background:#0d2b4bb0;font-size:1.02em}
+#hud.watching #camera,#hud.watching footer,#hud.watching #pause,#hud.watching #reset,#hud.watching #replay-open,#hud.watching #message,#hud.watching #radio,#hud.watching #main-menu,#hud.watching #flight-timer{display:none!important}
+#watch-bar{position:absolute;left:2.55vw;bottom:3.2vh;display:grid;justify-items:start;gap:9px;width:max-content;max-width:min(95vw,640px);z-index:2;font-size:13px}
+#watch-bar[hidden],#watch-bar [hidden]{display:none}
+#watch-bar>div{display:flex;align-items:center;gap:3px;flex-wrap:wrap;justify-content:center}
+#watch-bar button{min-height:34px;padding:0 12px;border-radius:8px;font-weight:600;white-space:nowrap}
+#watch-bar button:hover{background:#fff2}
+#watch-bar button[aria-pressed=true]{color:#92d5ff;background:#58b9ff38}
+#watch-bar div>i{width:1px;height:20px;background:#fff3;margin:0 4px}
+#watch-bar kbd{display:inline-block;width:auto;min-width:22px;height:auto;padding:2px 6px;margin:0 1px;line-height:1.3;white-space:nowrap}
+#watch-bar p{margin:0;padding:6px 14px;border-radius:10px;background:#071e35cd;color:#f3f8fc;text-align:center;word-break:keep-all}
+#watch-help{transition:opacity .8s}
+#watch-help.gone{opacity:0}
+@media(pointer:coarse){#watch-bar kbd{display:none}#hud.watching #watch-bar{bottom:auto;top:96px;max-width:95vw}#watch-help{display:none}}
+@media(max-height:650px) and (orientation:landscape){#briefing #watch{height:30px;margin:4px 0 0}}

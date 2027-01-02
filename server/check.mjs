@@ -31,6 +31,14 @@ all[3].say({t:'set',status:'flying',craft:'<b>'});await until(()=>all[0].got.som
 assert.deepEqual([all[0].find('set').p.status,all[0].find('set').p.craft],['flying','angel-f3a']);
 all[4].say({t:'set',status:'paused'});await until(()=>all[0].got.some(m=>m.p?.status==='paused'),'paused');assert.equal(all[0].got.find(m=>m.p?.status==='paused').p.craft,'angel-f3a');
 all[0].say({t:'ping',c:5});await until(()=>all[0].find('pong'),'pong');assert(all[0].find('pong').s>0);all[0].ws.send('p');await until(()=>all[0].find('q'),'beat');
+// Five pilots fly or wait on field 1 plus one: the field is full, and still has room to watch.
+const fan=join({},'&watch=1&field=1');await until(()=>fan.find('welcome')&&all[0].find('crowd'),'spectator');
+assert.deepEqual([fan.find('welcome').slot,fan.find('welcome').field,fan.find('welcome').roster.length],[-1,1,6]);
+assert.deepEqual(all[0].find('crowd').names,[all[0].find('crowd').came]);
+all[0].ws.send(pose(40,1500));await until(()=>fan.states.length,'pose for the spectator');
+const heard=all[1].states.length;fan.ws.send(pose(77,1600));fan.say({t:'set',status:'flying'});await wait(200);assert.equal(all[1].states.length,heard);assert(!all[0].got.some(m=>m.p?.slot===-1));
+fan.ws.close();await until(()=>all[0].got.filter(m=>m.t==='crowd').at(-1).names.length===0,'spectator leaves');
+console.log('ok  spectators see the pilots, take no seat and cannot send poses');
 all[2].ws.close();await until(()=>all[0].find('left'),'left');assert.equal(all[0].find('left').slot,2);
 const back=join({},'&want=2&field=1');await until(()=>back.find('welcome'),'return');assert.deepEqual([back.find('welcome').slot,back.find('welcome').field],[2,1]);
 console.log('ok  a returning pilot gets the same seat and colour');

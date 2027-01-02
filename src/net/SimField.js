@@ -22,13 +22,13 @@ function attitude(k,t,q){
 }
 export class SimField {
   constructor({catalog,onChange,onState}){
-    Object.assign(this,{onChange,onState,clock:new FieldClock(),state:'off',roster:new Map(),mine:{craft:'',status:'ready'}});
+    Object.assign(this,{onChange,onState,clock:new FieldClock(),state:'off',roster:new Map(),crowd:[],watch:false,mine:{craft:'',status:'ready'}});
     this.crafts=catalog.filter(e=>e.ready).map(e=>e.aircraft_id);
   }
   open(){
     if(this.timer)return;
-    this.slot=0;this.field=1;this.env={seed:7,hour:14,weather:'clear',wind:{from:47,speed:2.2,pattern:'gust'}};
-    this.roster.set(0,{slot:0,name:'하늘바람',...this.mine});
+    this.slot=this.watch?-1:0;this.field=1;this.crowd=this.watch?['하늘바람','동네형']:['동네형'];this.env={seed:7,hour:14,weather:'clear',wind:{from:47,speed:2.2,pattern:'gust'}};
+    if(!this.watch)this.roster.set(0,{slot:0,name:'하늘바람',...this.mine});
     names.forEach((name,i)=>this.roster.set(i+1,{slot:i+1,name,craft:this.crafts[i%this.crafts.length],status:'flying'}));
     this.timer=setInterval(()=>this.fly(),50);
     this.state='on';this.onChange('on');
@@ -48,5 +48,5 @@ export class SimField {
   }
   set(part){Object.assign(this.mine,part);Object.assign(this.roster.get(0)??{},part);if(this.state==='on')this.onChange('on');}
   send(){}
-  close(reason='off'){clearInterval(this.timer);this.timer=null;this.roster.clear();this.state=reason;this.onChange(reason);}
+  close(reason='off'){clearInterval(this.timer);this.timer=null;this.roster.clear();this.crowd=[];this.state=reason;this.onChange(reason);}
 }
