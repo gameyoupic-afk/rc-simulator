@@ -16,6 +16,8 @@ export class InputLocator {
     this.controls=new Map(radio.model.controls.map(c=>[c.id,c]));
     this.switchList=radio.model.controls.filter(c=>!c.stick);
     this.map={};this.guess={};this.note='';
+    // Functions whose new switch still has to be moved once, latest last.
+    this.waiting=new Map();
     this.marker=document.createElement('div');
     this.marker.className='tx-marker';this.marker.hidden=true;
     this.spots=document.createElement('div');
@@ -50,7 +52,7 @@ export class InputLocator {
       row.querySelector('[data-look]').onclick=e=>e.currentTarget.focus();
       const select=row.querySelector('select'),more=row.querySelector('[data-more]');
       select.onchange=()=>this.choose(key,select.value.startsWith('place:')?select.value.slice(6):null);
-      row.querySelector('[data-cancel-link]').onclick=()=>this.cancel();
+      row.querySelector('[data-cancel-link]').onclick=()=>this.cancel(key);
       more.onclick=()=>{this.open=this.open===key?null:key;this.render();};
       switchMap.querySelector('#switch-rows').append(row);
       return {key,name,row,select,more,details:row.querySelector('.switch-more')};
@@ -92,7 +94,7 @@ export class InputLocator {
     const id=pad?.id??null;
     if(id===this.device)return;
     this.device=id;
-    this.clear();
+    this.waiting.clear();this.clear();
     this.map={};this.guess={};
     if(pad){
       this.guess=guessSticks(this.tx.settings);
@@ -111,10 +113,11 @@ export class InputLocator {
     this.radio.levers=pad?this.levers(pad):{};
     if(!pad)return;
     if(this.tx.sweep){
-      if(this.linking)this.cancel();
+      if(this.linking)this.pause();
       this.baseline=null;
       return;
     }
+    if(this.waiting.size&&!this.linking){this.resume();this.render();}
     const now=performance.now(),state=readInputs(pad);
     this.baseline??=state;
     const sticks=Object.values(this.tx.settings.axis);
@@ -148,9 +151,12 @@ export class InputLocator {
   choose(key,id){
     if(!key||!this.device||this.tx.sweep)return;
     this.clear();this.row=key;
-    if(!id){this.switches.assign(key,'');this.render();return;}
-    const owner=this.switches.ownerOf(id,key,this.map);
-    if(owner){this.note=`${this.controls.get(id).name}는 이미 ${functions[owner]}에 쓰고 있습니다. 다른 스위치를 고르세요.`;this.render();return;}
+    if(!id){this.waiting.delete(key);this.switches.assign(key,'');this.resume();this.render();return;}
+    const owner=this.taken(id,key);
+    if(owner){
+      this.note=`${this.controls.get(id).name}는 이미 ${functions[owner]}에 쓰고 있습니다. ${functions[owner]}를 먼저 다른 스위치로 바꾸세요.`;
+      this.resume();this.render();return;
+    }
     const sticks=Object.values(this.tx.settings.axis),inputs=this.inputsOf(id).filter(i=>!sticks.some(n=>i==='axis:'+n));
     if(inputs.length)this.assign(key,id,inputs);
     else this.link(key,id);
@@ -159,7 +165,28 @@ export class InputLocator {
   link(key,id){
     if(!id){this.note='먼저 목록에서 스위치 이름을 고르세요.';this.render();return;}
     this.clear();this.row=key;
+    // The old switch is free at once, so another function can take it.
+    const old=this.waiting.get(key)?.old??this.switches.release(key);
+    this.waiting.delete(key);this.waiting.set(key,{id,old});
+    this.resume();
+    this.render();
+  }
+  // Asks for the next switch that still has to be moved.
+  resume(){
+    const next=[...this.waiting].at(-1);
+    if(!next||this.linking)return;
+    const [key,{id}]=next;
     this.linking={key,id,since:performance.now()};
+    if(this.note)this.note+=` ${functions[key]}에 쓸 ${this.controls.get(id).name}도 한 번 움직이세요.`;
+  }
+  taken(id,key){
+    return this.switches?.ownerOf(id,key,this.map)??[...this.waiting].find(([k,w])=>k!==key&&w.id===id)?.[0];
+  }
+  // Back to nothing connected, for this radio only.
+  forget(){
+    this.waiting.clear();this.clear();this.map={};
+    if(this.device)try{preferences.setItem(storagePrefix+this.device,'{}');}catch{ /* Session only. */ }
+    this.switches.clear();
     this.render();
   }
   detect(moved,state,now){
@@ -191,10 +218,12 @@ export class InputLocator {
     // Only an axis knows the middle of a switch.
     const input=inputs.find(i=>i.startsWith('axis'))??inputs[0];
     const latched=this.latches(id,input);
-    const {baseline}=this,stages=this.switches.mapping[key]===input?this.switches.modes[key].stages:usualStages[key];
-    this.clear();this.baseline=baseline;this.row=key;
+    const {baseline}=this,same=this.switches.mapping[key]||this.waiting.get(key)?.old.input,
+      stages=same===input?this.switches.modes[key].stages:usualStages[key];
+    this.waiting.delete(key);this.clear();this.baseline=baseline;this.row=key;
     this.switches.assign(key,input,{latched,stages});
     this.note=`${functions[key]} → ${this.title(id)}. ${this.summary(key)} ${this.advice(key,id,input)}`;
+    this.resume();
     this.render();
   }
   // Says so when the switch cannot reach every stage of the function.
@@ -225,8 +254,8 @@ export class InputLocator {
   // Folded away until asked for; the defaults work without it.
   details(key){
     const {more,details}=this.rows.find(r=>r.key===key),input=this.switches?.mapping[key],mode=this.switches?.modes[key];
-    const open=this.open===key&&this.linking?.key!==key,flap=key==='flap'?this.setup?.rates.values.flap:null;
-    more.hidden=!input&&!flap||this.linking?.key===key;
+    const waits=this.waiting.has(key),open=this.open===key&&!waits,flap=key==='flap'?this.setup?.rates.values.flap:null;
+    more.hidden=!input&&!flap||waits;
     more.setAttribute('aria-expanded',String(open&&!more.hidden));
     details.hidden=!open||more.hidden;
     if(details.hidden){details.dataset.signature='';return;}
@@ -264,7 +293,16 @@ export class InputLocator {
   }
   label(input){return this.map[input]?this.title(this.map[input]):this.controls.get(this.guess[input])?.name??inputName(input)+' (이름 미지정)';}
   clear(){this.linking=this.selected=this.row=this.live=this.baseline=null;this.note='';}
-  cancel(){this.clear();this.render();}
+  // Stops listening for now; the prompt returns with the settings tab.
+  pause(){this.clear();this.render();}
+  // Gives the function its former switch back, if nothing else took it.
+  cancel(key){
+    for(const [k,{old}] of key?[[key,this.waiting.get(key)]].filter(([,w])=>w):[...this.waiting]){
+      this.waiting.delete(k);
+      if(old.input)this.switches.assign(k,old.input,old.mode);
+    }
+    this.clear();this.resume();this.render();
+  }
   render(){
     const {linking}=this,mapping=this.switches?.mapping??{};
     let place=null,text=this.note||'기능마다 쓸 스위치를 이름으로 고르세요.';
@@ -282,13 +320,12 @@ export class InputLocator {
     }
     this.root.hidden=!this.device;
     if(this.status.textContent!==text)this.status.textContent=text;
-    const taken=(id,key)=>this.switches?.ownerOf(id,key,this.map);
     for(const {key,row,select} of this.rows){
-      const input=mapping[key],active=linking?.key===key,id=active?linking.id:this.map[input];
+      const input=mapping[key],active=this.waiting.has(key),id=active?this.waiting.get(key).id:this.map[input];
       const options=[['',this.device?'지정 안 함':'USB 조종기를 연결하세요']];
       if(input&&!this.map[input])options.push(['input:'+input,inputName(input)+' (이름을 골라 주세요)']);
       for(const {id:p,kind} of this.switchList){
-        const owner=taken(p,key),fits=threeStages.includes(key)&&kind==='3단';
+        const owner=this.taken(p,key),fits=threeStages.includes(key)&&kind==='3단';
         options.push(['place:'+p,this.title(p)+(owner?' · '+functions[owner]+'에서 사용 중':fits?' · 권장':''),!!owner]);
       }
       const signature=options.join();
@@ -310,7 +347,7 @@ export class InputLocator {
     this.radio.host.setAttribute('role',this.spots.hidden?'img':'group');
     for(const spot of this.spots.children){
       const id=spot.dataset.spot;
-      spot.disabled=!this.spots.hidden&&!!taken(id,this.row);
+      spot.disabled=!this.spots.hidden&&!!this.taken(id,this.row);
       spot.classList.toggle('fits',threeStages.includes(this.row)&&this.controls.get(id).kind==='3단');
     }
     this.marker.hidden=!this.device||!place;

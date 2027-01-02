@@ -394,14 +394,17 @@ export class Transmitter {
       el.checked = !!s.reverse[key];
       el.onchange = () => { s.reverse[key] = el.checked; this.save(); };
     }
-    this.options.querySelector('[data-defaults]').onclick = () => {
-      if (!this.sweep) {
-        this.settings = profile(this.settings.mode);
-        this.save();
-      }
-      this.sweep = null;
-      this.renderSettings();
-    };
+    this.options.querySelector('[data-defaults]').onclick = () => this.restoreChannels();
+  }
+
+  // Channels, trims and calibration of this radio. The stick mode stays.
+  restoreChannels() {
+    if (this.device && !this.sweep) {
+      this.settings = profile(this.settings.mode);
+      this.save();
+    }
+    this.sweep = null;
+    this.renderSettings();
   }
 
   beginCalibration() {

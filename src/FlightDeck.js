@@ -113,7 +113,7 @@ export class FlightDeck {
     const showRadio=active=>{
       panel.classList.toggle('tx-open',active);
       hud.radio.setPreview(active?el('tx-model'):null);
-      if(!active){hud.tx.cancelCalibration();hud.locator.cancel();}
+      if(!active){hud.tx.cancelCalibration();hud.locator.pause();}
     };
     const tab=name=>{
       showRadio(name==='controls');

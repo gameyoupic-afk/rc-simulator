@@ -23,6 +23,7 @@ import {AircraftPicker,keyFigures} from './AircraftPicker.js';
 import {FlightEffects,BinocularView} from './aircraft/FlightEffects.js';
 import {ServoBench} from './core/ServoBench.js';
 import {PartCamera} from './core/PartCamera.js';
+import {confirmed,restoreEnvironment} from './SettingsReset.js';
 import {RatePanel,RateSettings} from './input/RateSettings.js';
 import {SurfaceMonitor} from './SurfaceMonitor.js';
 import {AircraftSwitches} from './input/AircraftSwitches.js';
@@ -318,6 +319,13 @@ const replay=hud.replay=new ReplayView({scene,recorder,getFlight:()=>flight,getE
 window.sagotAirfield.replay=replay;window.sagotAirfield.recorder=recorder;
 window.sagotAirfield.catalog=catalog;
 window.sagotAirfield.switches=switches;hud.locator.use(switches,{get rates(){return rates;},apply:applyRateChange});
+confirmed(el('reset-environment'),'한 번 더 누르면 초기화',()=>restoreEnvironment(windControl));
+confirmed(el('reset-radio'),'한 번 더 누르면 모두 지움',()=>{
+  tx.restoreChannels();
+  rates.restore();if(rates.values.flap)rates.restoreFlap();
+  applyRateChange();ratePanel.show(rates);
+  hud.locator.forget();
+});
 function chooseAircraft(id){
   const next=catalog.find(e=>e.aircraft_id===id&&e.ready);
   if(!next||next===entry||!deck.home)return;

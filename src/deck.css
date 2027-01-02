@@ -308,3 +308,9 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.plane-note.arrive>*,#briefing:not([hidden]) #aircraft-picker{animation:none}.hangar-picture img{transition:none}}
 @media(max-width:1350px){#aircraft-details>div{padding:0 .8em}#aircraft-full{display:none}}
 @media(max-height:650px),(orientation:portrait){#aircraft-details,#aircraft-full{display:none}}
+
+.reset-row{display:flex;align-items:center;gap:14px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#panel .reset-row button{flex:none;min-height:0;height:auto;padding:8px 16px;border:1px solid #78bfea66;background:#184168;color:#bce6ff}
+#panel .reset-row button.sure{border-color:#ff6a61;background:#a3211b!important;color:white}
+.reset-row small{margin:0!important;line-height:1.5}
+@media(max-width:760px){.reset-row{flex-wrap:wrap}}

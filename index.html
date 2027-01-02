@@ -226,6 +226,7 @@
         </div>
         <label>화면 밝기<input id="brightness" type="range" min="60" max="140" value="100"><output for="brightness" id="exposure">100%</output></label>
         <small id="lens-note">자동은 그래픽 장치에 맞는 단계에서 시작해 비행 중 FPS를 보고 단계를 바꿉니다. 배경 흐림은 낮음 이하 품질과 비행 중에는 꺼집니다.</small>
+        <div class="reset-row"><button type="button" id="reset-environment">비행환경 초기화</button><small>날씨, 시각, 바람, 그래픽을 처음 값으로 돌립니다. 지도와 조종기 설정은 그대로 둡니다.</small></div>
       </div>
       <div data-page id="controls" hidden>
         <section class="radio-view">
@@ -248,6 +249,7 @@
           <div class="servo-check"><b>기체 움직임 확인</b><output id="servo-part"></output><canvas id="servo-view" width="640" height="360" role="img" aria-label="스틱과 스위치에 따라 움직이는 기체"></canvas><div id="surface-setup" class="surface-monitor"></div></div>
           <details class="tx-fold"><summary>엑스포 · 타각</summary><fieldset id="rates"></fieldset></details>
           <details class="tx-fold"><summary>조종기 그림 표시</summary><div id="radio-options"></div></details>
+          <div class="reset-row"><button type="button" id="reset-radio">조종기 설정 초기화</button><small>지금 연결한 조종기의 스위치 지정, 스틱 채널, 반전, 트림, 보정과 이 기체의 엑스포, 타각, 플랩 설정을 지웁니다. 조종 모드는 그대로 둡니다.</small></div>
         </section>
       </div>
       <div data-page id="mix" hidden>

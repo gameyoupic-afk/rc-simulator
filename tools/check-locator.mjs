@@ -78,6 +78,27 @@ try{
     await shot('owner');
     await axis(4,-1);await part('기어','SC 위');assert.ok(await page.evaluate(()=>document.querySelector('.tx-spots').hidden));await shot('gear');
     await axis(4,1);await part('기어','SC 아래');
+    // Gear to another switch: its old one is free at once, also for the flaps,
+    // and the gear still gets the new one when that is moved.
+    await page.selectOption(sel('gear'),'place:SA');await says('SA를 한 번 움직이세요');
+    assert.deepEqual(await option('flap','SC'),['SC · 3단 · 권장',false]);
+    await page.selectOption(sel('flap'),'place:SC');
+    await says('플랩 → SC.*기어에 쓸 SA도 한 번');
+    assert.deepEqual(await option('rate','SA'),['SA · 3단 · 기어에서 사용 중',true]);
+    await page.waitForTimeout(400);await axis(6,1);await says('기어 → SA');
+    assert.deepEqual([(await mapping()).gear,(await mapping()).flap],['axis:6','axis:4']);
+    // Leaving the tab before moving the new switch keeps the old one free.
+    await page.selectOption(sel('gear'),'place:SE');await says('SE를 한 번');
+    await page.click('[data-tab=mix]');
+    assert.equal((await mapping()).gear,'');assert.equal(await place(),null);
+    await page.click('[data-tab=controls]');await says('SE를 한 번');
+    await page.click('[data-switch=gear] [data-cancel-link]');
+    // Giving up returns the former switch.
+    await page.selectOption(sel('gear'),'place:SE');await says('SE를 한 번');
+    await page.click('[data-switch=gear] [data-cancel-link]');
+    assert.equal((await mapping()).gear,'axis:6');
+    await page.selectOption(sel('flap'),'place:SD');await page.selectOption(sel('gear'),'place:SC');
+    assert.deepEqual([(await mapping()).gear,(await mapping()).flap],['axis:4','axis:5']);
     await page.click('[data-switch=flap] [data-look]');await page.waitForFunction(()=>document.querySelector('#servo-part').textContent==='플랩');
     // A three-position switch on a button has no middle, and says what to do.
     await page.selectOption(sel('gyro'),'place:SB');
@@ -112,6 +133,15 @@ try{
     assert.equal(await page.inputValue('[data-source]'),'0');
     await page.waitForFunction(()=>document.querySelector('[data-aircraft-switch=gear]').value==='place:SC');
     assert.deepEqual(await mapping(),{gear:'axis:4',flap:'axis:5',gyro:'',rate:'button:3',brake:''});
+    // The environment goes back to its defaults and leaves the radio alone.
+    await page.click('[data-tab=environment]');
+    await page.evaluate(()=>{for(const [id,v] of [['weather','mist'],['time','8'],['brightness','70'],['wind-speed','7']]){const n=document.getElementById(id);n.value=v;n.dispatchEvent(new Event('input'));n.dispatchEvent(new Event('change'));}});
+    await page.click('#reset-environment');await page.click('#reset-environment');
+    assert.deepEqual(await page.evaluate(()=>['weather','time','brightness','quality'].map(id=>document.getElementById(id).value)),['clear','14','100','Auto']);
+    assert.equal(await page.evaluate(()=>document.getElementById('wind-speed').value===document.getElementById('wind-speed').defaultValue),true);
+    assert.equal((await mapping()).gear,'axis:4');
+    await page.locator('#reset-environment').scrollIntoViewIfNeeded();await shot('environment');
+    await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});
     await page.click('#close');
     assert.equal(await place(),null);
     // Every lever position on the parked aircraft.
@@ -121,6 +151,16 @@ try{
       await page.waitForFunction(w=>sagotAirfield.switches.gearDown===w[0]&&sagotAirfield.switches.flap===w[1],want);
       assert.deepEqual(await state(),want);
     }
+    // The radio reset clears switches and channels, and stays cleared.
+    await page.click('#mode-link');
+    await page.click('#reset-radio');
+    assert.equal((await mapping()).gear,'axis:4'); // the first press only asks
+    await shot('reset');
+    await page.click('#reset-radio');
+    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:''});
+    await open();
+    await page.waitForFunction(()=>!document.querySelector('[data-aircraft-switch=gear]').disabled);
+    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:''});
   }else{
     // After a crash the aircraft view shows an undamaged aircraft that follows
     // the sticks, and leaves the wreck alone.

@@ -143,6 +143,12 @@ export class WindControl {
     try{preferences.setItem('sagot.wind',JSON.stringify({from,speed,pattern}));}catch{}
   }
 
+  restore(){
+    const speed=el('wind-speed');
+    speed.value=speed.defaultValue;this.pattern='gust';this.cycle.reset();
+    this.set(this.heading);
+  }
+
   apply(wind,dt=0){
     if(dt)this.cycle.advance(dt);
     return this.cycle.apply(wind,this.from,this.speed,this.pattern);

@@ -71,6 +71,19 @@ export class AircraftSwitches {
     this.save();
     return null;
   }
+  // Sets a switch free while its function waits for another one. Returns what is
+  // needed to put it back.
+  release(key){
+    const old={input:this.mapping[key],mode:this.modes[key]};
+    this.mapping[key]='';delete this.previous[key];
+    this.save();
+    return old;
+  }
+  clear(){
+    for(const key of Object.keys(this.mapping))this.mapping[key]='';
+    this.modes={};this.previous={};
+    this.save();
+  }
   // Changes how a switch acts without connecting it again.
   tune(key,change){
     Object.assign(this.modes[key],change);
