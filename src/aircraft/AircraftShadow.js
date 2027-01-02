@@ -181,6 +181,7 @@ export class AircraftShadow {
     if(!u.airSun.value)return;
     for(const proxy of this.mask.children){
       const source=proxy.userData.source;
+      proxy.geometry=source.geometry;
       proxy.visible=source.visible&&source.parent.visible;
       if(source.userData.propCoverage)proxy.material.opacity=source.material.opacity;
       proxy.matrix.copy(source.matrixWorld);

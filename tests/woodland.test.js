@@ -58,11 +58,20 @@ test('one unchanged collision envelope per tree at every level, with shared wind
       assert(object.matrixWorld.equals(new THREE.Matrix4()));
       boxes.push(...(object.userData.collisionBoxes??[]));
     }
-    for(const [d,i] of [[45,0],[315,1],[600,2]]){
+    const radius=first.boundingSphere.radius;
+    for(const [d,i] of [[0,0],[radius+60,1],[600,2]]){
       camera.position.copy(lod.position);camera.position.x+=d;camera.updateMatrixWorld();
       lod.update(camera);
       assert.equal(lod.getCurrentLevel(),i);
-      assert.equal(lod.children.filter(o=>o.visible).length,1);
+      const shown=lod.children.filter(o=>o.visible);
+      if(i){assert.equal(shown.length,1);continue;}
+      // Around the camera each tree picks its own detail; none is lost or doubled.
+      assert.equal(shown.reduce((n,o)=>n+o.count,0),first.count);
+      const p=new THREE.Vector3(),m=new THREE.Matrix4();
+      for(const o of shown)for(let k=0;k<o.count;k++){
+        o.getMatrixAt(k,m);p.setFromMatrixPosition(m);
+        assert.equal(p.distanceTo(camera.position)<55,o.geometry===first.geometry);
+      }
     }
   }
   assert.deepEqual(boxes.sort((a,b)=>b[0]-a[0]),expected);

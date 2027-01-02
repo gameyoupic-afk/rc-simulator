@@ -42,7 +42,7 @@ function makePavementTile() {
   tile.generateMipmaps=true;
   tile.minFilter=THREE.LinearMipmapLinearFilter;
   tile.magFilter=THREE.LinearFilter;
-  tile.anisotropy=8;
+  tile.anisotropy=4;
   tile.needsUpdate=true;
   return tile;
 }

@@ -6,16 +6,16 @@ import {plantSurface,shadePlant} from './PlantLighting.js';
 
 // Folded herbs and fallen straw. Separate tips and roots give the silhouette
 // a mix of vertical growth, broken edges and long drooping blades.
-export function tuft(seed=704){
+export function tuft(seed=704,blades=21,plain=false){
   const pos=[],colors=[],index=[],random=rng(seed);
-  for(let i=0;i<21;i++){
+  for(let i=0;i<blades;i++){
     const a=2.39996*i+random()*.63,dx=Math.cos(a),dz=Math.sin(a);
-    const s=i/21,h=.46+.6*random()-.27*s;
+    const s=i/blades,h=.46+.6*random()-.27*s;
     const lean=.085+.6*s+.17*random(),offset=.28*random();
-    const width=.007+.014*random(),twist=(random()-.5)*2.8;
+    const width=(plain?1.45:1)*(.007+.014*random()),twist=(random()-.5)*2.8;
     const dry=random()<.14,fall=(.17+.67*random())*s+(dry?.24:0);
     const tint=.69+.52*random(),bend=(random()-.5)*.48;
-    const steps=i%3===0?5:4;
+    const steps=plain?2:i%3===0?5:4;
     for(let j=0;j<=steps;j++){
       const t=j/steps,r=offset+lean*t*t,curve=bend*t*t,angle=a+t*twist;
       const x=dx*r-dz*curve,z=dz*r+dx*curve;
@@ -68,7 +68,7 @@ export function coarseTuft(seed=704){
 export function addVerge(root,terrain){
   const {asphaltWidthM,shoulderWidthM,lengthM}=SAGOT_AIRFIELD.runway;
   const edge=asphaltWidthM/2+shoulderWidthM;
-  const models=[tuft(),tuft(324),tuft(991)],coarse=[coarseTuft(),coarseTuft(324),coarseTuft(991)],material=plantSurface(false),random=rng(7012),pose=new THREE.Object3D();
+  const models=[tuft(),tuft(324),tuft(991)],plain=[704,324,991].map(seed=>tuft(seed,15,true)),coarse=[coarseTuft(),coarseTuft(324),coarseTuft(991)],material=plantSurface(false),random=rng(7012),pose=new THREE.Object3D();
   const palette=[0x6e783a,0x948648,0x687441,0x9e8251,0x596636,0x857c4c].map(c=>new THREE.Color(c));
   const groups=new Map();
   // Concentrate fine geometry at the transition from gravel to sandy soil.
@@ -139,7 +139,7 @@ export function addVerge(root,terrain){
     mesh.computeBoundingSphere();
     mesh.boundingSphere.radius+=.1;
     mesh.userData.fineVerge=true;
-    mesh.userData.levels=[geo,coarse[model]];
+    mesh.userData.levels=[geo,plain[model],coarse[model]];
     mesh.userData.detailRange=wide?62:key>60?25:65;
     root.add(mesh);
   }

@@ -70,7 +70,6 @@ export function createConfiguredModel(entry){
       blades.visible=fade<1;
       if(material){
         material.opacity=1-fade;
-        if(material.transparent!==fade>0){material.transparent=fade>0;material.needsUpdate=true;}
       }
     }
   };
@@ -97,6 +96,8 @@ export function createConfiguredModel(entry){
       // Blades fade out at speed while the spinner keeps turning around the shaft.
       const hub=new THREE.Vector3(...m.visual_propeller.hub_xyz),rotor=new THREE.Group(),spinner=model.getObjectByName('Spinner');
       bladeSkin=propeller;bladeSkin.material=bladeSkin.material.clone();
+      // Always in the transparent pass: switching back and forth rebuilt the shader in flight.
+      Object.assign(bladeSkin.material,{transparent:true,forceSinglePass:true});
       rotor.position.copy(hub);
       for(const part of [bladeSkin,spinner])if(part){part.position.copy(hub).negate();rotor.add(part);}
       const dark=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.8,side:THREE.DoubleSide});

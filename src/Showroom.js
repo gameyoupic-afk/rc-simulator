@@ -47,6 +47,10 @@ function lensMaterial(){
 
 // Seconds for one full turn of the parked aircraft, and the pause after a drag.
 export const TURN_SECONDS=40;
+// Every aircraft up to this size (span or length, metres) is seen from the same
+// distance, so the real difference in size shows. Larger ones step back just
+// far enough to fit.
+export const SAME_DISTANCE_M=1.45;
 const RESUME_SECONDS=2.5,ENTER_SECONDS=1.1;
 
 export class Showroom {
@@ -105,7 +109,7 @@ export class Showroom {
     const {camera,yaw,pitch}=this;
     const w=innerWidth,h=innerHeight;
     const portrait=matchMedia('(max-aspect-ratio: 1/1)').matches;
-    const distance=(1.22-.22*this.arrival)*Math.max(1,this.span/1.22)*Math.max(.49,(portrait ? .79:.74/this.slot.width)*h/w,portrait ? .96:0)/Math.tan(Math.PI/12);
+    const distance=(1.22-.22*this.arrival)*1.06*Math.max(1,this.span/SAME_DISTANCE_M)*Math.max(.49,(portrait ? .79:.74/this.slot.width)*h/w,portrait ? .96:0)/Math.tan(Math.PI/12);
     const [x,z]=world(Math.sin(yaw),Math.cos(yaw));
     camera.position.set(x*Math.cos(pitch),Math.sin(pitch),z*Math.cos(pitch)).multiplyScalar(distance).add(center);
     camera.setViewOffset(w,h,portrait?0:(.5-this.slot.center)*w,portrait ? .28*h:0,w,h);

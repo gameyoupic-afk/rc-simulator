@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 // One thin, plain line around the parked aircraft. Kept quiet on purpose: the
 // user found ticks, moving arcs and accent colours too game-like.
+// The same circle for every aircraft, 1.5 m across, as a measure of their size.
+const RADIUS=.75/.94;
 export class ShowStage {
   constructor(scene){
     this.material=new THREE.ShaderMaterial({
@@ -29,9 +31,9 @@ export class ShowStage {
     this.mesh.visible=false;
     scene.add(this.mesh);
   }
-  place(x,y,z,radius){
+  place(x,y,z){
     this.mesh.position.set(x,y+.006,z);
-    this.mesh.scale.setScalar(radius);
+    this.mesh.scale.setScalar(RADIUS);
   }
   update(visible,grow){
     this.mesh.visible=visible;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {world,local,rng} from './SagotRiLayout.js';
 import {SAGOT_AIRFIELD} from './SagotRiAirfield.js';
 import {plantSurface,shadePlant} from './PlantLighting.js';
+import {PlantLod} from './PlantLod.js';
 import {land,standDensity} from './SurveyAtlas.js';
 
 // The reviewed ground-level camera. Distances are in local runway metres.
@@ -20,7 +21,7 @@ const {sin,cos,pow}=Math;
 // A clump shares one vertex buffer across all instances. Flowering culms have
 // hollow-looking triangular stalks, bowed lanceolate leaves and branching panicles.
 // No opacity masks. Heights, colours and species mixture are visual estimates.
-export function reedGeometry(type,seed){
+export function reedGeometry(type,seed,light=false){
   const rand=rng(seed),awns=rng(seed+7231),pos=[],color=[],silk=[],index=[];
   const bloom=type==='plume',short=type==='sedge',far=type==='marsh';
   const vertex=(x,y,z,c,f=0)=>{
@@ -51,15 +52,15 @@ export function reedGeometry(type,seed){
         index.push(i,l,i+3,l,l+3,i+3);
       }
     }
-    const leaves=short||far?1:bloom?5:4;
+    const leaves=short||far?1:light?2:bloom?5:4;
     for(let l=0;l<leaves;l++){
       const b=a+3.01*l+rand()*.67,dx=cos(b),dz=sin(b);
       const t0=leaves===1?0:.06+.68*l/leaves;
-      const w=(short ? .016:far ? .016:.014)*(.63+.66*rand());
+      const w=(light ? .026:short ? .016:far ? .016:.014)*(.63+.66*rand());
       const out=(short ? .47:far ? .19:.29)*(.6+rand());
       const rise=leaves===1?h:(.19+.19*rand())*(1.-.54*t0);
       const fall=(short ? .24:far ? .07:.19)*rand();
-      const base=silk.length,steps=far?2:short?5:6;
+      const base=silk.length,steps=far||light?2:short?5:6;
       for(let k=0;k<=steps;k++){
         const t=k/steps,s=out*pow(t,1.65),y=h*t0+rise*(1.65*t-.65*t*t)-fall*t*t*t;
         const u=X(t0)+dx*s,v=Z(t0)+dz*s;
@@ -88,17 +89,17 @@ export function reedGeometry(type,seed){
       const i=spine+2*k;
       if(k<17)index.push(i,i+1,i+2,i+1,i+2,i+3);
     }
-    for(let k=0;k<17;k++){
+    for(let k=0;k<17;k+=light?2:1){
       const t=k/17,b=2.4*k+a,spread=(.012+.041*(1-t))*(.53+rand()*.67);
       const [sx,sy,sz]=head(t),[ex,ey,ez]=head(t+.18+rand()*.1);
-      const w=(.006+.009*rand())*(1.-.55*t),lum=.69+.37*rand();
+      const w=(light?2.1:1)*(.006+.009*rand())*(1.-.55*t),lum=.69+.37*rand();
       const i=vertex(sx,sy,sz,lum*.7,.74);
       vertex((sx+ex)/2+cos(b)*spread*.6-w*sin(b),sy+.024,(sz+ez)/2+sin(b)*spread*.6+w*cos(b),lum,.94);
       vertex((sx+ex)/2+cos(b)*spread*.6+w*sin(b),sy+.027,(sz+ez)/2+sin(b)*spread*.6-w*cos(b),lum,.94);
       vertex(ex+cos(b)*spread,ey,ez+sin(b)*spread,lum*1.3,1);
       index.push(i,i+1,i+2,i+2,i+1,i+3);
       // Fine awns diverge from the main seed axis with a pale translucent tip.
-      for(let j=0;j<3;j++){
+      for(let j=0;j<(light?0:3);j++){
         const q=b+(awns()-.5)*1.9,r=spread*(.71+.83*awns());
         const tx=ex+cos(q)*r,tz=ez+sin(q)*r,ty=ey+.019*awns();
         const c=lum*(.86+.49*awns()),radius=.0014+.0026*awns();
@@ -171,15 +172,21 @@ export function addReeds(root,terrain){
   for(const [type,rows] of Object.entries(batches)){
     if(!rows.length)continue;
     const geo=reedGeometry(type,563+type.length),mesh=new THREE.InstancedMesh(geo,mat,rows.length);
+    const light=new THREE.InstancedMesh(reedGeometry(type,563+type.length,true),mat,rows.length);
     mesh.name='Reed trial / '+type;
     rows.forEach(([x,y,z,h,w,color,a,b],i)=>{
       pose.position.set(x,y,z);pose.scale.set(w,h,w);pose.rotation.y=a;
       pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
       mesh.setColorAt(i,new THREE.Color(color).multiplyScalar(b));
     });
-    shadePlant(mesh);
-    mesh.computeBoundingSphere();mesh.boundingSphere.radius+=1.2;
-    root.add(mesh);
+    light.instanceMatrix=mesh.instanceMatrix;light.instanceColor=mesh.instanceColor;light.name=mesh.name;
+    const lod=new PlantLod(24);lod.name='Reed trial';
+    mesh.computeBoundingSphere();lod.position.copy(mesh.boundingSphere.center);
+    for(const m of [mesh,light]){
+      shadePlant(m);m.position.copy(lod.position).negate();
+      m.computeBoundingSphere();m.boundingSphere.radius+=1.2;
+    }
+    lod.addLevel(mesh,0);lod.addLevel(light,24);root.add(lod);
     stats.groups[type]=rows.length;
     if(type==='sedge'||type==='marsh')stats.blades+=rows.length*geo.userData.stems;
     else stats.stems+=rows.length*geo.userData.stems;

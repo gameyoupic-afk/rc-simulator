@@ -73,6 +73,17 @@ export class Views {
     }
     this.update(1);
   }
+  // Depth is stored in fixed steps that grow with distance squared over the near
+  // plane. At 4 cm, walls and windows 300 m away fell into the same step and
+  // flickered. Move it out as far as the scene in front of the lens allows.
+  nearPlane(p,wreck){
+    const c=this.camera,range=c.position.distanceTo(this.mode===4?this.orbit.target:p),height=Math.max(0,c.position.y-this.station.y+1.65);
+    if(this.mode===1)return clamp((range-1.6)*.4,.06,1);
+    if(this.mode===3)return clamp(height*.45,.05,1);
+    if(wreck)return .1;
+    if(this.mode===2)return clamp(Math.min((range-1.1)*.45,height*.8),.06,1);
+    return clamp(Math.min(range*.2,height*.4),.07,3);
+  }
   update(dt,breakup) {
     const {camera:c,flight:f,tmp,offset}=this;
     const wreck=breakup?.active;
@@ -131,7 +142,7 @@ export class Views {
       fov+=8*(1-THREE.MathUtils.smoothstep(p.distanceTo(this.station),5,12));
     }
     if(c.aspect<1 && this.mode!==3) fov=Math.min(95,fov/c.aspect);
-    c.near=this.mode===4?clamp(c.position.y*.004,.07,3):.045;
+    c.near=this.nearPlane(p,wreck);
     c.fov=dt>=1?fov:THREE.MathUtils.damp(c.fov,fov,7,dt);
     c.updateProjectionMatrix();
   }
