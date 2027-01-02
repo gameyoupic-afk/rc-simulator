@@ -16,6 +16,10 @@
 .tx-marker{display:none}
 #panel .tx-marker:not([hidden]){display:grid;place-items:center;position:absolute;translate:-50% -50%;border:3px solid #ff2a2a;border-radius:50%;background:#ff1d1d8c;box-shadow:0 0 0 2px #fff9,0 0 18px 5px #ff2020;animation:tx-blink .8s steps(1) infinite;pointer-events:none}
 .tx-marker:after{content:attr(data-arrow);color:white;font:900 clamp(18px,2.2vw,34px)/1 Arial;text-shadow:0 0 5px #700}
+/* A lever is lit red itself, so its ring stays clear enough to see it move. */
+#panel .tx-marker.lever:not([hidden]){animation:none;background:#ff1d1d2e}
+.tx-marker.lever:before{content:"";position:absolute;inset:-3px;border:3px solid #ff2a2a;border-radius:50%;animation:tx-blink .8s steps(1) infinite}
+.tx-marker.lever:after{content:attr(data-tag);position:absolute;top:calc(100% + 5px);right:50%;translate:50%;white-space:nowrap;padding:3px 7px;border-radius:4px;background:#d3120f;color:white;font:800 14px/1.1 Arial,sans-serif;text-shadow:none;z-index:2}
 #radio:has(svg:not([style*="none"])) .tx-marker{visibility:hidden}
 @keyframes tx-blink{50%{opacity:.12}}
 @media(prefers-reduced-motion:reduce){#panel .tx-marker:not([hidden]){animation:none}}
@@ -39,12 +43,13 @@
 #controls .switch-more small{flex:1 0 100%;text-align:left}
 .switch-row{flex-wrap:wrap;display:flex;align-items:center;gap:8px;min-height:42px}
 .switch-row+.switch-row{border-top:1px solid #c5e7ff14}
-.switch-row b{flex:0 0 5em}
+#panel #tx .switch-row [data-look]{flex:0 0 5em;padding:3px 0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:zoom-in}
+#panel #tx .switch-row [data-look]:hover,#panel #tx .switch-row:focus-within [data-look]{color:var(--sky)}
 #controls .switch-row select{flex:1;min-width:0;max-width:none;padding-block:5px}
 .switch-row small{flex:none;min-width:5.2em;text-align:right;margin:0!important}
 .switch-row.listening{background:#ff2a2a26;margin:0 -14px;padding:0 14px}
 .switch-row.listening select{border-color:#ff5a5a}
-.switch-row.moving b{color:#81e7cb}
+.switch-row.moving{background:#ff2a2a26;margin:0 -14px;padding:0 14px}
 #panel #tx .switch-row button{flex:none;min-height:30px;padding:3px 12px}
 #panel #tx .switch-row [aria-expanded=true]{background:var(--sky);color:#06182d}
 .tx-fold{margin-top:12px;border:1px solid var(--line);border-radius:5px;padding:0 14px}
@@ -52,8 +57,10 @@
 .tx-fold summary{cursor:pointer;padding:9px 0;font-weight:650}
 .tx-fold #rates{border:0;margin:0;padding:0}
 .tx-fold #rates legend{display:none}
-.tx-sticks{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,38%);gap:12px}
-.tx-sticks .meters{display:grid}
+.tx-check{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,40%);gap:12px;align-items:start}
+.tx-check>div{min-width:0}
+/* The aircraft stays in sight while switches and sticks are tried. */
+.tx-check .servo-check{position:sticky;top:0;margin-top:12px}
 .tx-axes{justify-content:space-around;font-size:clamp(11px,.92vw,14px);color:#c4ddec}
 .tx-axes b{color:#fff}
 #radio-options{margin-top:0}
@@ -103,6 +110,8 @@
 .rate-grid span{font-size:12px;color:#b6d4f2}
 #controls .rate-grid input{width:100%;min-width:0;padding-block:4px}
 .servo-check svg{display:none}
+#panel #servo-part{float:right;color:#ff8d84;font-weight:750}
+.surface-monitor .looking :is(dt,dd){color:#ff8d84}
 .rate-grid output{white-space:nowrap;text-align:right;color:var(--sky);font-weight:700}
 .rate-foot{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:8px}
 #panel .rate-foot button{flex:none;padding:5px 13px;min-height:0;height:auto}
@@ -141,7 +150,9 @@
   #controls #stick-mode label{padding:7px}
   .channel{grid-template-columns:5.2em 2.5em minmax(0,1fr) 3.5em;gap:4px}
   .meters{padding:3px 9px}
-  .tx-sticks{grid-template-columns:minmax(0,1fr)}
+  .tx-check{grid-template-columns:minmax(0,1fr);gap:0}
+  .tx-check .servo-check{order:-1;z-index:2;background:#071d36}
+  .tx-check .servo-check canvas{width:min(100%,34vh);margin:6px auto}
   .switch-row{flex-wrap:wrap;padding-block:4px}
   .meter-header{flex-wrap:wrap;gap:8px}
   #tx button{padding:5px 8px}

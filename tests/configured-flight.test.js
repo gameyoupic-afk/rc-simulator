@@ -66,7 +66,7 @@ test('servo speed cap, input rates and mixes, high-speed hinge blowback; SAFE li
   const c=configs[0],ctrl=new FlightControls(c),q=new Quaternion(),w=new Vector3();
   let s=ctrl.update({roll:1,highRate:true},0,q,w,FLIGHT_STEP);
   close(s.roll,600*Math.PI/180*FLIGHT_STEP);
-  for(let i=0;i<100;i++)s=ctrl.update({roll:1,highRate:true,flap:2},0,q,w,FLIGHT_STEP);
+  for(let i=0;i<300;i++)s=ctrl.update({roll:1,highRate:true,flap:2},0,q,w,FLIGHT_STEP);
   close(s.roll,23.9*Math.PI/180);close(s.flap,36.9*Math.PI/180);close(s.pitch,-2.5*Math.PI/180);
   for(let i=0;i<100;i++)s=ctrl.update({roll:1,highRate:true,flap:1},.5*1.225*51.4**2,q,w,FLIGHT_STEP);
   assert(s.roll<23.9*Math.PI/180&&ctrl.blowback.roll<1);

@@ -5,6 +5,7 @@ import {chromium} from 'playwright-core';
 import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
 const [id,base='http://127.0.0.1:8173/']=process.argv.slice(2),url=new URL(base);
+assert(id,'usage: surface-smoke.mjs <aircraft_id> [pages-url]');
 url.searchParams.set('terrain','classic');url.searchParams.set('aircraft',id);
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),
   args:['--disable-background-timer-throttling',...(process.env.CHROME_PATH?['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']:[])]});
@@ -35,6 +36,7 @@ try{
   for(const k of ['ArrowRight','ArrowDown','KeyD'])await page.keyboard.up(k);
   // Transmitter tab: expo changes the angle of the same key.
   await page.click('#mode-link');
+  await page.locator('details:has(#rates) summary').click();
   const held=async expo=>{
     await page.fill('[data-rate-field="expo.roll"]',String(expo));await page.locator('[data-rate-field="expo.roll"]').blur();
     await page.keyboard.down('ArrowRight');await page.waitForTimeout(2500);const a=await turn('Aileron_R');

@@ -61,6 +61,14 @@ export async function loadTx16s() {
   const {scene:root}=await new GLTFLoader().loadAsync(url.href);
   const move=bindGimbals(root);
   const draw=display(root.getObjectByName('LCD'));
+  // Each switch gets its own material so that one can be lit red.
+  const switches=new Map();
+  root.traverse(node=>{
+    if(!node.name.startsWith('sw_'))return;
+    node.material=node.material.clone();
+    node.material.emissiveIntensity=0;
+    switches.set(node.name.slice(3),node);
+  });
   const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-.096,.096,.121,-.099,.01,1);
   camera.position.z=.4;
@@ -86,6 +94,17 @@ export async function loadTx16s() {
   canvas.addEventListener('webglcontextrestored',()=>{dirty=true;});
   return {
     canvas,root,
+    // Lever positions (-1 up, 0 middle, 1 down) by switch name, and the lit one.
+    // The swing is drawn for reading, not measured.
+    switches(positions,lit){
+      for(const [id,node] of switches){
+        const x=(positions[id]??0)*.5,glow=id===lit?1:0;
+        if(node.rotation.x===x&&node.material.emissiveIntensity===glow)continue;
+        node.rotation.x=x;
+        node.material.emissive.set(glow?0xff1408:0);node.material.emissiveIntensity=glow;
+        dirty=true;
+      }
+    },
     update(values,input,mode,power) {
       const moved=move(values);
       const changed=draw(input,mode,power);

@@ -57,15 +57,20 @@ export class FlightControls {
         const mix=this.tx.flap_elevator_mix_deg,t=throws.flap_takeoff,l=throws.flap_landing;
         const angle=this.actual.flap/rad;
         // Follow actual servo travel for staged flaps, including hinge limits.
-        const down=this.c.flap_travel_s||flaps?(angle<=t?mix.takeoff*angle/t:
-          mix.takeoff+(mix.landing-mix.takeoff)*(angle-t)/(l-t)):[0,mix.takeoff,mix.landing][this.flap];
-        demand.pitch+=down*rad;
+        if(t)demand.pitch+=rad*(angle<=t?mix.takeoff*angle/t:mix.takeoff+(mix.landing-mix.takeoff)*(angle-t)/(l-t));
       }
       const {area,chord}=this.geo[key];
       const limit=servoLimit(typeof q==='number'?q:q[key],area,chord,this.c.hinge_moment_coeff,this.c.servo_torque_nm,max[key]);
       this.blowback[key]=max[key]>0?limit/max[key]:1;
-      const wanted=clamp(demand[key],-limit,limit),travel=flaps?.seconds??this.c.flap_travel_s,speed=key==='flap'&&travel?
-        Math.min(this.c.servo_speed_deg_per_sec*rad,max.flap/travel)*dt:this.c.servo_speed_deg_per_sec*rad*dt;
+      const wanted=clamp(demand[key],-limit,limit);
+      let speed=this.c.servo_speed_deg_per_sec*rad*dt;
+      const stage=key==='flap'&&(flaps?.seconds??this.c.flap_stage_s);
+      if(stage){
+        // Every stage takes the same time, whatever its angle.
+        const mid=(flaps?.mid??throws.flap_takeoff)*rad,full=(flaps?.full??throws.flap_landing)*rad,now=this.actual.flap;
+        const step=(wanted>now?now<mid-1e-9:now<=mid+1e-9)?mid:full-mid;
+        speed=Math.min(speed,(step<rad?Math.max(full,rad):step)/stage*dt);
+      }
       this.actual[key]+=clamp(wanted-this.actual[key],-speed,speed);
     }
     return this.actual;

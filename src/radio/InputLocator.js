@@ -6,7 +6,7 @@ const storagePrefix='sagot.tx.places.v1.';
 const keyboard={gear:'G',flap:'L',gyro:'Y',rate:'R',brake:'B'};
 // The stages of each function, chosen for the positions of its switch.
 const actions={gear:['기어 내림','반응 없음','기어 올림'],flap:['플랩 올림','플랩 1단','플랩 2단'],rate:['LOW','반응 없음','HIGH'],brake:['풀림','절반','최대']};
-const gather=200,liveTime=3000,helpTime=7000;
+const gather=200,liveTime=6000,helpTime=7000;
 
 // Assigns functions to switches by the name printed on the radio. USB does not
 // carry names, so a switch is moved once when it is first chosen.
@@ -34,16 +34,20 @@ export class InputLocator {
     root.innerHTML='<p role="status"></p>';
     this.root=root;
     this.status=root.querySelector('p');
-    // The switches come first; the meters and the aircraft view sit side by side.
-    tx.panel.querySelector('[data-guide]').after(switchMap);
-    tx.panel.querySelector('.tx-sticks').append(document.querySelector('.servo-check'));
+    // Switches and sticks on one side, the aircraft that answers them beside.
+    const check=document.createElement('div'),left=document.createElement('div');
+    check.className='tx-check';
+    tx.panel.querySelector('[data-guide]').after(check);
+    left.append(switchMap,tx.panel.querySelector('.meter-header'),tx.panel.querySelector('.meters'));
+    check.append(left,document.querySelector('.servo-check'));
     this.rows=Object.entries(functions).map(([key,name])=>{
       const row=document.createElement('div');
       row.className='switch-row';row.dataset.switch=key;
-      row.innerHTML=`<b>${name}</b><select data-aircraft-switch="${key}" aria-label="${name} 스위치"></select>
+      row.innerHTML=`<button type="button" data-look title="기체에서 ${name} 보기">${name}</button><select data-aircraft-switch="${key}" aria-label="${name} 스위치"></select>
         <button type="button" data-cancel-link hidden>취소</button>
         <button type="button" data-more aria-expanded="false">세부 설정</button><small>키보드 ${keyboard[key]}</small>
         <div class="switch-more" hidden></div>`;
+      row.querySelector('[data-look]').onclick=e=>e.currentTarget.focus();
       const select=row.querySelector('select'),more=row.querySelector('[data-more]');
       select.onchange=()=>this.choose(key,select.value.startsWith('place:')?select.value.slice(6):null);
       row.querySelector('[data-cancel-link]').onclick=()=>this.cancel();
@@ -104,6 +108,7 @@ export class InputLocator {
     this.connect(pad);
     if(pad)this.switches?.load(pad);
     if(this.device!==before)this.render();
+    this.radio.levers=pad?this.levers(pad):{};
     if(!pad)return;
     if(this.tx.sweep){
       if(this.linking)this.cancel();
@@ -121,6 +126,23 @@ export class InputLocator {
       this.render();
     }else if(this.live&&now>this.live.until){this.live=null;this.render();}
   }
+  // Positions of the connected switches, -1 up, 0 middle, 1 down.
+  levers(pad){
+    const found={};
+    for(const [input,id] of Object.entries(this.map)){
+      const [kind,n]=input.split(':'),raw=kind==='axis'?pad.axes[n]:pad.buttons[n]?.pressed?1:-1;
+      if(Number.isFinite(raw)&&(kind==='axis'||!(id in found)))found[id]=raw<-.45?-1:raw>.45?1:0;
+    }
+    const lit=this.marker.dataset.place;
+    if(!this.marker.hidden&&lit in found&&!this.controls.get(lit).stick)this.tag(lit,found[lit]);
+    return found;
+  }
+  tag(id,at){
+    const {name,kind}=this.controls.get(id),text=name+(at===undefined?'':' '+(kind==='누름'?['뗌','','누름']:kind?['위','중간','아래']:['한쪽 끝','중간','반대쪽 끝'])[at+1]);
+    if(this.marker.dataset.tag!==text)this.marker.dataset.tag=text;
+  }
+  // The function to look at on the aircraft: the switch that moved, or the row in use.
+  get moving(){const key=this.live?.key;return key?Object.keys(functions).find(k=>this.switches?.mapping[k]===key)??null:null;}
   inputsOf(id){return Object.keys(this.map).filter(input=>this.map[input]===id);}
   // A switch picked by name. Known ones work at once.
   choose(key,id){
@@ -218,10 +240,10 @@ export class InputLocator {
         <option value=""${mode.latched?'':' selected'}>누를 때마다 다음 단계</option></select></label>`:''}${positions}`:'')+
       (flap?`<label>1단 각도 °<input type="number" data-flap="mid" min="0" max="${flap.full}" step="1" value="${flap.mid}"></label>
         <label>2단 각도 °<input type="number" data-flap="full" min="${flap.mid}" max="${limit.max}" step="1" value="${flap.full}"></label>
-        <label>내리는 시간 초<input type="number" data-flap="seconds" min="${limit.seconds}" max="${limit.slowest}" step="0.1" value="${flap.seconds}"></label>`:'')+
+        <label>한 단 시간 초<input type="number" data-flap="seconds" min="${limit.quickest}" max="${limit.slowest}" step="0.1" value="${flap.seconds}"></label>`:'')+
       `<div>${mode?.latched?'<button type="button" data-flip>방향 반전</button>':''}${id?'<button type="button" data-relink>다시 연결</button>':''}
         <button type="button" data-plain>기본값</button></div>
-      ${flap?`<small>이 기체는 플랩 ${limit.max}°, ${limit.seconds}초가 한계입니다. 그 안에서만 바꿀 수 있습니다.</small>`:''}`;
+      ${flap?`<small>이 기체의 플랩은 최대 ${limit.max}°이며, 한 단 움직이는 데 기본 ${limit.seconds}초 걸립니다.</small>`:''}`;
     const tune=change=>{this.switches.tune(key,change);this.render();};
     for(const select of details.querySelectorAll('[data-stage]'))select.onchange=()=>{
       const stages=[...mode.stages];stages[select.dataset.stage]=Number(select.value);tune({stages});
@@ -291,9 +313,13 @@ export class InputLocator {
       spot.classList.toggle('fits',threeStages.includes(this.row)&&this.controls.get(id).kind==='3단');
     }
     this.marker.hidden=!this.device||!place;
+    const stick=place&&this.controls.get(place).stick;
+    this.radio.lit=this.marker.hidden||stick?null:place;
     if(this.marker.hidden||this.marker.dataset.place===place)return;
     this.marker.dataset.place=place;
-    this.marker.dataset.arrow=this.controls.get(place).stick??'';
+    this.marker.dataset.arrow=stick??'';
+    this.marker.classList.toggle('lever',!stick);
+    if(stick)this.marker.dataset.tag='';else this.tag(place,this.radio.levers?.[place]);
     this.place(this.marker,place);
   }
 }

@@ -115,6 +115,7 @@
       "battery_internal_res_ohm": 0.02
     },
     "control_dynamics": {
+      "flap_stage_s": 0.5,
       "servo_speed_deg_per_sec": 600.0,
       "servo_torque_nm": 0.177,
       "hinge_moment_coeff": 0.075,

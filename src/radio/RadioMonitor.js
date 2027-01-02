@@ -139,6 +139,7 @@ export class RadioMonitor {
   }
   draw(values,source,mode,power){
     if(this.view&&!this.view.canvas.hidden){
+      this.view.switches?.(this.levers??{},this.lit);
       this.view.update(values,source,mode,power);
       return;
     }

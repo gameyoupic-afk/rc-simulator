@@ -21,6 +21,7 @@ import {releaseAircraft} from './aircraft/Release.js';
 import {AircraftPicker,keyFigures} from './AircraftPicker.js';
 import {FlightEffects,BinocularView} from './aircraft/FlightEffects.js';
 import {ServoBench} from './core/ServoBench.js';
+import {PartCamera} from './core/PartCamera.js';
 import {RatePanel,RateSettings} from './input/RateSettings.js';
 import {SurfaceMonitor} from './SurfaceMonitor.js';
 import {AircraftSwitches} from './input/AircraftSwitches.js';
@@ -177,19 +178,18 @@ const applyRateChange=()=>{
   if(!recorder.moved&&recorder.current)recorder.current.header.rates=rates.changed?structuredClone(rates.values):undefined;
 };
 const ratePanel=new RatePanel(el('rates'),applyRateChange);
-tx.shape=(axis,stick)=>rates.output(axis,stick,switches.highRate);
+tx.shape=(axis,stick)=>rates.output(axis,stick,(switches.trial??switches).highRate);
 function useRates(){rates=new RateSettings(entry.config);rates.apply(flight.controls);ratePanel.show(rates);bench=new ServoBench(flight);}
 useRates();
 const surfaceSetup=new SurfaceMonitor(el('surface-setup'));
 const servoCamera=new THREE.PerspectiveCamera(31,16/9,.05,14000),servoCanvas=el('servo-view'),servoInk=servoCanvas.getContext('2d');
-// Draws the aircraft from behind into the transmitter tab. Uses a corner of the
+const partCamera=new PartCamera(servoCamera),calmMotion=matchMedia('(prefers-reduced-motion:reduce)');
+// Draws the aircraft, or the part in use, into the transmitter tab. Uses a corner of the
 // main canvas, which the normal frame then paints over.
 function drawServoView(){
   const r=renderer,w=Math.min(innerWidth,560),h=Math.round(w*9/16),visible=aircraft.visible,auto=r.shadowMap.autoUpdate,wreck=breakup.root.visible;
   if(h>innerHeight)return;
-  servoCamera.position.set(.62,.95,1.75).applyQuaternion(aircraft.quaternion).add(aircraft.position);
-  servoCamera.up.set(0,1,0).applyQuaternion(aircraft.quaternion);
-  servoCamera.lookAt(aircraft.position);
+  partCamera.aim(aircraft);
   aircraft.visible=true;breakup.root.visible=false;r.shadowMap.autoUpdate=false;r.setViewport(0,0,w,h);r.setScissor(0,0,w,h);r.setScissorTest(true);
   try{
     r.render(scene,servoCamera);
@@ -374,8 +374,15 @@ function frame(ms){
     let sticks={};
     if(setup)sticks=tx.previewCommand??{};
     else if(!hud.panel.open&&!el('cloud-dialog').open)sticks=tx.read(benchDt);
-    bench.update(deck.home?switches.read(sticks):switches.apply(sticks),benchDt);
+    bench.update(deck.home?switches.read(sticks):switches.preview(sticks),benchDt);
+    if(setup){
+      const focus=partCamera.choose(ms,hud.locator.moving,sticks,hud.locator.row);
+      partCamera.advance(benchDt,calmMotion.matches);
+      surfaceSetup.mark(focus);
+      if(el('servo-part').textContent!==partCamera.label)el('servo-part').textContent=partCamera.label;
+    }
   }
+  if(!benching||deck.home)switches.trial=null;
   benchTime=ms;
   // ANGEL can still fly with its stand-in shape when the model cannot be loaded.
   const ready=aircraft.userData.loaded||entry.visual_rig==='angel'&&aircraft.userData.failed;
@@ -395,7 +402,7 @@ function frame(ms){
     // camera moves, but avoid running the full-screen pass on idle frames.
     const key=[showroom.yaw,showroom.entry,showroom.pitch,stats.pixels,qualityName,entry.aircraft_id,aircraft.userData.loaded,aircraft.userData.failed,reliefReady,
       ...['brightness','time','weather','wind-speed'].map(id=>el(id).value),el('dof').checked,
-      windControl.from,windControl.pattern,hud.panel.open,setup,bench.signature].join('/');
+      windControl.from,windControl.pattern,hud.panel.open,setup,bench.signature,partCamera.signature].join('/');
     if(!deck.snapshot&&key===lastPreview&&ms-lastPreviewTime<240)return;
     lastPreviewTime=ms;
     lastPreview=key;
@@ -488,7 +495,7 @@ function frame(ms){
   landscape.shadowLive=!calm||calm!==wasCalm||++shadowTurn%3===0;
   wasCalm=calm;
   landscape.update(lens,free?views.orbit.target:aloft?views.station:shown.position,wind,hud.panel.open?0:dt,cloud,visibility);
-  if(aircraft.userData.loaded&&meshFor!==aircraft){meshFor=aircraft;aircraft.userData.damageRig.prepare();breakup.prepare(aircraft);farMesh.collect(aircraft);warmUp.request();}
+  if(aircraft.userData.loaded&&meshFor!==aircraft){meshFor=aircraft;partCamera.measure(aircraft);aircraft.userData.damageRig.prepare();breakup.prepare(aircraft);farMesh.collect(aircraft);warmUp.request();}
   // Size of a screen pixel at the aircraft, in metres.
   const pixel=lens.position.distanceTo(shown.position)*2*Math.tan(THREE.MathUtils.degToRad(lens.fov/2))/renderer.domElement.height;
   // The light mesh is that of the whole aircraft.
@@ -497,7 +504,7 @@ function frame(ms){
   audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
   if(setup&&aircraft.userData.loaded)drawServoView();
-  if(setup){surfaceSetup.update(shown);ratePanel.update(shown,shown.controlAngles,switches.highRate);}
+  if(setup){surfaceSetup.update(shown);ratePanel.update(shown,shown.controlAngles,(switches.trial??switches).highRate);}
   if(deck.home){el('binocular').hidden=true;showroom.render(scene,LEVELS[qualityName].map&&el('dof').checked);}
   else {
     if(showroom.target)showroom.release();

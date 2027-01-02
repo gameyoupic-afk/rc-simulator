@@ -21,7 +21,7 @@ export class AircraftSwitches {
   }
   reset(config){
     this.config=config;this.gearDown=true;this.flap=0;this.gyro=config?.default_tx_profile.gyro_default_mode??0;
-    this.highRate=false;this.debug=false;this.brakeKey=false;this.previous={};
+    this.highRate=false;this.debug=false;this.brakeKey=false;this.previous={};this.trial=null;
   }
   // Assignments belong to one USB device and survive a reload.
   load(pad){
@@ -121,6 +121,17 @@ export class AircraftSwitches {
     if(!this.config.aircraft_physics.ground_and_damage.retractable)this.gearDown=true;
     if(!this.config.aircraft_physics.control_dynamics.max_throw_deg.flap_landing)this.flap=0;
     return this.apply({...cmd,brake});
+  }
+  // Reads the switches for the settings tab on a copy of their state, so that a
+  // paused flight stays as it was. Ends with `trial=null`.
+  preview(cmd){
+    const take=()=>({gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,previous:{...this.previous}});
+    const flight=take();
+    Object.assign(this,this.trial??flight);
+    const result=this.read(cmd);
+    this.trial=take();
+    Object.assign(this,flight);
+    return result;
   }
   // Current switch positions without reading the transmitter.
   apply(cmd){

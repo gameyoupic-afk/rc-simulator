@@ -17,6 +17,12 @@ export class SurfaceMonitor {
     this.bars=all('[data-bar]','bar');this.rows=all('[data-row]','row');this.legs=Object.values(all('[data-leg]','leg'));
     this.rudder=root.querySelector('[data-rudder]');this.gear=root.querySelector('[data-gear]');
   }
+  // Highlights the readouts of the part in view.
+  mark(focus){
+    if(this.focus===focus)return;this.focus=focus;
+    const rows={roll:['aileronLeft','aileronRight'],pitch:['elevator'],yaw:['rudder'],brake:['gear']}[focus]??[focus];
+    for(const [key,row] of Object.entries(this.rows))row.classList.toggle('looking',rows.includes(key));
+  }
   update(flight){
     const t=flight.p.control_dynamics.max_throw_deg,raw=solvedAngles(flight),a=surfaceAngles(raw,flight.p.control_dynamics.aileron_differential_ratio);
     const gear=flight.gearExtension,retracts=flight.gear.retractable;

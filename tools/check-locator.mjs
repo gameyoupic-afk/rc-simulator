@@ -71,7 +71,14 @@ try{
     await axis(5,0);
     await says('플랩 → SD · 3단. 위 플랩 올림, 중간 플랩 1단, 아래 플랩 2단');
     await page.evaluate(()=>document.activeElement.blur());
+    // Moving a switch lights it on the radio and brings its part into view.
+    const part=(text,tag)=>page.waitForFunction(([t,g])=>document.querySelector('#servo-part').textContent===t&&document.querySelector('.tx-marker').dataset.tag===g,[text,tag]);
+    for(const [value,name] of [[1,'아래'],[-1,'위']]){await axis(5,value);await part('플랩','SD '+name);}
+    await axis(5,0);await part('플랩','SD 중간');
     await shot('owner');
+    await axis(4,-1);await part('기어','SC 위');await shot('gear');
+    await axis(4,1);await part('기어','SC 아래');
+    await page.click('[data-switch=flap] [data-look]');await page.waitForFunction(()=>document.querySelector('#servo-part').textContent==='플랩');
     // A three-position switch on a button has no middle, and says what to do.
     await page.selectOption(sel('gyro'),'place:SB');
     await says('SB를 한 번');await page.waitForTimeout(400);

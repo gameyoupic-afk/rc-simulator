@@ -7,7 +7,7 @@ export function validRates(r){
   return !!r&&typeof r==='object'&&Object.entries(limits).every(([group,[lo,hi]])=>Object.keys(rateAxes)
     .every(k=>Number.isFinite(r[group]?.[k])&&r[group][k]>=lo&&r[group][k]<=hi))&&validFlap(r.flap);
 }
-// Flap angles in degrees and seconds for the whole travel, optional.
+// Flap angles in degrees and seconds for one stage, optional.
 const validFlap=f=>f===undefined||!!f&&[f.mid,f.full,f.seconds].every(Number.isFinite)&&
   f.mid>=0&&f.mid<=f.full&&f.full<=90&&f.seconds>0&&f.seconds<=10;
 export const validRateStore=s=>!!s&&typeof s==='object'&&!Array.isArray(s)&&Object.keys(s).length<=20&&

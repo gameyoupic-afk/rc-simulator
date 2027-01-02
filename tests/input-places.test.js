@@ -110,14 +110,31 @@ test('flap angles and travel stay within the aircraft and its defaults stay exac
     assert.ok(!rates.changed);
     assert.ok(Math.abs(run(1,8)-limit.mid)<.01&&Math.abs(run(2,8)-limit.max)<.01);
     assert.equal(rates.setFlap('full',80),limit.max);
-    assert.equal(rates.setFlap('seconds',0),limit.seconds);
+    // One stage takes half a second, up or down, however large it is.
+    assert.equal(limit.seconds,.5);
+    assert.ok(Math.abs(run(1,.25)-limit.mid/2)<.2&&Math.abs(run(1,.5)-limit.mid)<.2);
+    assert.ok(Math.abs(run(2,.75)-(limit.mid+limit.max)/2)<.2&&run(2,.97)<limit.max&&Math.abs(run(2,1.01)-limit.max)<.01);
+    assert.equal(rates.setFlap('seconds',0),limit.quickest);
     assert.equal(rates.setFlap('mid',99),limit.max);
-    rates.setFlap('mid',10);rates.setFlap('full',30);rates.setFlap('seconds',4);
+    rates.setFlap('mid',10);rates.setFlap('full',30);rates.setFlap('seconds',2);
     assert.ok(Math.abs(run(1,8)-10)<.01&&Math.abs(run(2,8)-30)<.01);
-    assert.ok(Math.abs(run(2,2)-limit.max/2)<.3);
+    assert.ok(Math.abs(run(2,2)-10)<.3&&Math.abs(run(2,3)-20)<.3);
     assert.equal(new RateSettings(config).values.flap.mid,10);
     rates.restoreFlap();assert.ok(!rates.changed);
   }
+});
+
+test('trying switches in a paused flight leaves that flight alone',t=>{
+  storage(t);
+  const pad=device(),s=make(pad);
+  s.assign('gear','axis:5');s.assign('flap','axis:4');
+  pad.axes[5]=1;pad.axes[4]=-1;s.read({});
+  const tried=(gear,flap)=>{pad.axes[5]=gear;pad.axes[4]=flap;const c=s.preview({});return [c.gearDown,c.flap];};
+  assert.deepEqual(tried(-1,1),[false,2]);
+  assert.deepEqual(tried(0,0),[false,1]);
+  assert.deepEqual([s.gearDown,s.flap],[true,0]);
+  s.trial=null;
+  assert.deepEqual([s.gearDown,s.flap],[true,0]);
 });
 
 test('a radio used before is selected again, but not over keyboard flight',t=>{
