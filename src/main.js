@@ -41,6 +41,7 @@ import {Showroom} from './Showroom.js';
 import {ShowStage} from './ShowStage.js?scale';
 import {WindControl} from './environment/WindControl.js';
 import {WindField} from './environment/WindField.js';
+import {Multiplayer} from './net/Multiplayer.js';
 import {cloud} from './cloud/config.js?pilot-id-v1';
 
 const el=id=>document.getElementById(id);
@@ -212,6 +213,7 @@ window.sagotAirfield={survey,scene,camera,breakup,runwayGroup,surfaceQuery,mapCa
 const flyRadius=SAGOT_AIRFIELD.site.radiusM;
 const recorder=new FlightRecorder(),keyRudder=new KeyRudder();
 let wasCalm=false,shadowTurn=0;
+let multi=null,start=[startX,startZ];
 let accumulator=0,cmd={throttle:0},previous,physicsPrevious=performance.now(),frames=0,elapsed=0,progress=0;
 let benchStand=null;
 function reset(){
@@ -224,8 +226,9 @@ function reset(){
   tx.reset();
   cmd={throttle:0};
   accumulator=0;physicsPrevious=performance.now();
-  const ground=surfaceQuery.sample(startX,startZ);
-  flight.reset(new THREE.Vector3(startX,ground.height,startZ),runway.headingDeg);
+  start=multi?.stand??start;
+  const ground=surfaceQuery.sample(...start);
+  flight.reset(new THREE.Vector3(start[0],ground.height,start[1]),runway.headingDeg);
   track.clear();
   bench.sync();
   benchStand={position:flight.position.clone(),quaternion:flight.quaternion.clone()};
@@ -233,7 +236,7 @@ function reset(){
   views.set(views.mode);
   recorder.begin({aircraftId:entry.aircraft_id,aircraftName:entry.display_name,terrain:el('terrain').value,boundaryM:flyRadius,
     stickMode:tx.settings.mode,...(rates.changed?{rates:structuredClone(rates.values)}:{}),startHeight:flight.startHeight,
-    start:{x:startX,y:ground.height,z:startZ,headingDeg:runway.headingDeg}},flight);
+    start:{x:start[0],y:ground.height,z:start[1],headingDeg:runway.headingDeg}},flight);
 }
 reset();
 const resolution=new AdaptiveResolution();
@@ -351,6 +354,7 @@ function chooseAircraft(id){
   audio.setAircraft(audioType,flight);
   el('aircraft-switch-map').hidden=!flight.config;
   Object.assign(window.sagotAirfield,{flight,aircraft});
+  multi.choose(id);
   aircraftLabels();useRates();reset();deck.log.reset();lastPreview='';
   const url=new URL(location.href);url.searchParams.set('aircraft',entry.aircraft_id);
   history.replaceState(null,'',url);
@@ -358,13 +362,19 @@ function chooseAircraft(id){
   releaseAircraft(retired);
 }
 
+multi=new Multiplayer({scene,renderer,camera,catalog,surface:surfaceQuery,map:el('terrain').value,wind:windControl,home:()=>deck.home,
+  identity:async()=>({token:await (await import('./cloud/Pilot.js').catch(()=>null))?.pilot.token()}),
+  // Everyone has a place of their own. Never move an aircraft that is flying.
+  onSeat(){if(deck.home){reset();present3d();lastPreview='';}}});
+multi.choose(entry.aircraft_id);
+window.sagotAirfield.multi=multi;
 startSync?.();
 const showroom=new Showroom(renderer,el('orbit-pad'));
 const stageRing=new ShowStage(scene);
 function present3d(){
   const g=entry.config.aircraft_physics.geometry;
   showroom.span=Math.max(g.wingspan_m,g.length_m);
-  stageRing.place(startX,surfaceQuery.sample(startX,startZ).height,startZ);
+  stageRing.place(start[0],surfaceQuery.sample(...start).height,start[1]);
   showroom.enter();
 }
 present3d();
@@ -376,9 +386,13 @@ const started=performance.now();
 let lastPreview='',lastPreviewTime=0,showroomTime;
 const forward=new THREE.Vector3();
 const modes={clear:[-.095,3700],cloudy:[.13,2550],mist:[.04,950]};
-let benchTime=0,benching=false;
+let benchTime=0,benching=false,multiTime;
 const clock=new Date();
 function frame(ms){
+  multi.update(Math.min(.1,Math.max(0,(ms-(multiTime??ms))/1000)),{show:!deck.home&&!replay.active,
+    mine:views.mode===3||flight.crashed?null:{position:live.position,height:entry.config.aircraft_physics.geometry.wingspan_m*.16},
+    idle:hud.stopped||flight.crashed||flight.grounded&&flight.velocity.lengthSq()<.01});
+  multiTime=ms;
   // Bring physics up to this frame so its timestamp lies inside the history.
   if(accumulator+(performance.now()-physicsPrevious)/1000>=FLIGHT_STEP)physicsTick();
   if(!track.sample(ms/1000-FLIGHT_STEP,live.position,live.quaternion)){
@@ -423,7 +437,7 @@ function frame(ms){
     // No flight dynamics in the hangar. Redraw immediately for input and
     // camera moves, but avoid running the full-screen pass on idle frames.
     const key=[showroom.yaw,showroom.entry,showroom.pitch,stats.pixels,qualityName,entry.aircraft_id,aircraft.userData.loaded,aircraft.userData.failed,reliefReady,
-      ...['brightness','time','weather','wind-speed'].map(id=>el(id).value),el('dof').checked,
+      ...['brightness','time','weather','wind-speed'].map(id=>el(id).value),multi.together,el('dof').checked,
       windControl.from,windControl.pattern,hud.panel.open,setup,bench.signature,partCamera.signature].join('/');
     if(!deck.snapshot&&key===lastPreview&&ms-lastPreviewTime<240)return;
     lastPreviewTime=ms;
@@ -468,7 +482,7 @@ function frame(ms){
   }
   // Flush all size changes before the camera and drawing passes of this frame.
   if(resizePending)applySize();
-  const hours=el('time').value;
+  const hours=multi.env?.hour??el('time').value;
   // DynamicEnvironment expects wall time at the Korean standard meridian.
   // The date is always today's, so the sun follows the season by itself.
   clock.setTime(Date.now()+9*3600000);
@@ -477,7 +491,7 @@ function frame(ms){
   // Keep the aircraft recognisable while choosing one at night.
   if(deck.home)hemisphere.intensity=Math.max(hemisphere.intensity,1.1);
   if(replaying)Object.assign(wind,replay.wind,{burst:false});
-  const [cloud,visibility]=modes[el('weather').value];
+  const [cloud,visibility]=modes[multi.env?.weather??el('weather').value];
   if(flight.crashed)cmd={throttle:0};
   const shownCmd=replaying?replay.command:cmd;
   hud.radio.update(shownCmd,replaying?replay.recording.header.stickMode:0);
@@ -536,6 +550,7 @@ function frame(ms){
   if(deck.home){el('binocular').hidden=true;showroom.render(scene,LEVELS[qualityName].map&&el('dof').checked);}
   else {
     if(showroom.target)showroom.release();
+    multi.label(innerWidth,innerHeight);
     renderer.render(scene,camera);
     farMesh.end();
     binocular.render(views,shown,!hud.panel.open);
@@ -555,6 +570,7 @@ function frame(ms){
       binocular.collect(views.station);
       stage(100,'준비 완료');
       loading.finish();
+      multi.start();
       el('briefing').hidden=false;
       resizePending=true;
     }else stage(finalStage(loaded?1:aircraft.userData.progress,reliefReady),loaded?'원거리 지형 준비 중':entry.display_name+' 불러오는 중');
@@ -577,6 +593,7 @@ const physicsWind={};
 function physicsTick(){
   const now=performance.now(),delta=Math.min(.25,(now-physicsPrevious)/1000);
   physicsPrevious=now;
+  multi.report(now,flight,{home:deck.home,stopped:hud.stopped||document.hidden});
   if(hud.stopped||flight.crashed||document.hidden){accumulator=0;track.clear();return;}
   accumulator+=Math.max(0,delta);
   let steps=0;

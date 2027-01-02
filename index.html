@@ -11,6 +11,7 @@
   <link rel="preload" as="image" href="./assets/loading/steam.webp">
   <link rel="stylesheet" href="./src/loading.css?picture-v1">
   <link rel="stylesheet" href="./src/transmitter.css">
+  <link rel="stylesheet" href="./src/net/company.css">
   <link rel="stylesheet" href="./src/cloud/account.css?pilot-id-v1">
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
@@ -82,6 +83,12 @@
       <button data-menu="guide"><svg class="glyph" aria-hidden="true"><use href="#keys-icon"/></svg> 조작법</button>
     </div>
   </div>
+  <section id="company-card" hidden aria-label="지금 비행장에 있는 사람">
+    <div class="company-head"><b><span id="company-title" role="status"></span><span id="company-count"></span></b><label><input type="checkbox" data-company="solo"> 혼자 연습</label></div>
+    <ul id="company-list"></ul>
+    <small id="company-note">함께 있을 때 바람, 시각, 하늘은 모두 같습니다.</small>
+    <button type="button" id="company-invite" hidden>초대 링크 복사</button>
+  </section>
   <div id="orbit-pad" aria-label="기체 둘러보기" tabindex="0" role="group"></div>
   <div class="plane-note"><div class="overline" id="aircraft-category">SKYWING　 /　 48″</div>
     <strong id="aircraft-title">ANGEL F3A</strong>
@@ -129,6 +136,7 @@
     <button data-menu="records">비행 배지　<span id="badge-count">0 / 4</span></button></div>
   </div>
 </section>
+<div id="names" aria-hidden="true"></div>
 <div id="hud" hidden>
   <header>
     <div class="brand">
@@ -149,7 +157,8 @@
       <button id="setup" title="비행 설정" aria-label="비행 설정"></button>
     </div>
   </header>
-  <div id="condition"><div class="wind-dial"><svg id="windIcon" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2 26 17 18 14 18 29 14 29 14 14 6 17Z"/></svg></div><div><b id="wind"></b> m/s <span id="windMode"></span><small id="windDir"></small></div><span id="clock"></span></div>
+  <div id="condition"><div class="wind-dial"><svg id="windIcon" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2 26 17 18 14 18 29 14 29 14 14 6 17Z"/></svg></div><div><b id="wind"></b> m/s <span id="windMode"></span><small id="windDir"></small></div><span id="clock"></span><span id="company-chip" hidden></span></div>
+  <div id="company-news" hidden role="status"></div>
   <div id="perf" hidden></div>
   <div id="binocular" hidden aria-label="쌍안경 확대창"><span>BINOCULAR</span></div>
   <div id="edf-telemetry" hidden class="glass">
@@ -219,6 +228,13 @@
         </div>
         <small>지도를 바꾸면 메인메뉴로 돌아갑니다.</small>
         <div id="wind-menu"></div>
+        <div id="company-settings" hidden><h3>함께 비행</h3>
+          <div class="grid">
+            <label>혼자 연습<input type="checkbox" data-company="solo"></label>
+            <label>기체 위에 이름 표시 (I)<input type="checkbox" data-company="names"></label>
+            <label>내 이름도 표시<input type="checkbox" data-company="own"></label>
+          </div>
+          <small>다른 사람과 함께 있을 때는 비행장의 공통 바람, 시각, 하늘이 적용됩니다. 혼자 있거나 혼자 연습을 켜면 내 설정을 그대로 씁니다.</small></div>
         <h3>그래픽</h3>
         <div class="grid">
           <label>그래픽 품질<select id="quality"><option value="Auto" selected>자동 (권장)</option><option value="Ultra">최고</option><option value="VeryHigh">매우 높음</option><option value="High">높음</option><option value="Medium">보통</option><option value="Low">낮음</option><option value="Lowest">최저</option></select></label>
@@ -285,6 +301,7 @@
       <dt>V</dt><dd>최근 비행 다시보기 · 닫기 (←/→ 1초, 쉼표/마침표 한 장면)</dd>
       <dt>T</dt><dd>송신기 표시 / 숨김</dd>
       <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
+      <dt>I</dt><dd>함께 비행할 때 이름 표시 / 숨김</dd>
     </dl>
     <p>터치 기본값은 Mode 1입니다. 왼쪽은 피치와 러더, 오른쪽은 스로틀과 롤입니다. Mode 2에서는 세로축이 바뀝니다. USB 조종기는 송신기 탭에서 설정하세요.</p>
     <p>바람은 둥근 그림을 누르거나 돌려 방향을 정합니다. 그림의 띠는 활주로입니다. 풍향 이름과 숫자는 바람이 불어오는 쪽입니다. 화살표는 북쪽을 위로 놓고 바람이 가는 쪽을 가리킵니다. 똥바람은 무작위 방향에서 짧게 불어옵니다.</p>

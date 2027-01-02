@@ -61,6 +61,23 @@ export class GustCycle {
   }
 }
 
+// Same numbers on every computer that starts from the same seed.
+export function seeded(seed){
+  return ()=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+}
+// Gusts of a shared field: they follow from its seed and its clock alone, so a
+// pilot who arrives an hour later meets the same ones.
+export class SharedGusts extends GustCycle {
+  constructor(seed){super(seeded(seed));}
+  seek(time){
+    if(time<this.time-1)return;
+    const goal=Math.max(time,this.time);
+    while(this.next<=goal){this.time=this.next;this.advance(0);}
+    this.time=goal;
+  }
+}
+const BLEND=4;
+
 const el=id=>document.getElementById(id);
 export class WindControl {
   constructor(heading){
@@ -149,8 +166,27 @@ export class WindControl {
     this.set(this.heading);
   }
 
+  // Wind of a shared field, {from,speed,pattern,seed,time()}, or null for your own.
+  // It fades in and out, so nobody is surprised in the middle of a landing.
+  share(common){
+    if(common)this.common={...common,cycle:this.common?.seed===common.seed?this.common.cycle:new SharedGusts(common.seed)};
+    this.sharing=!!common;
+  }
   apply(wind,dt=0){
-    if(dt)this.cycle.advance(dt);
-    return this.cycle.apply(wind,this.from,this.speed,this.pattern);
+    if(dt){
+      this.cycle.advance(dt);
+      this.part=Math.max(0,Math.min(1,(this.part??0)+(this.sharing?dt:-dt)/BLEND));
+    }
+    this.cycle.apply(wind,this.from,this.speed,this.pattern);
+    if(!this.part)return wind;
+    const {common,part}=this,own={...wind};
+    if(dt)common.cycle.seek(common.time());
+    common.cycle.apply(wind,common.from,common.speed,common.pattern);
+    if(part===1)return wind;
+    const turn=((wind.directionDeg-own.directionDeg)%360+540)%360-180;
+    wind.directionDeg=(own.directionDeg+turn*part+360)%360;
+    wind.speedMps=own.speedMps+(wind.speedMps-own.speedMps)*part;
+    wind.gustMps=own.gustMps+(wind.gustMps-own.gustMps)*part;
+    return wind;
   }
 }

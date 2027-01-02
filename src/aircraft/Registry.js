@@ -32,7 +32,7 @@ export async function loadAircraftCatalog(fetcher=fetch) {
 }
 export function instantiateAircraft(entry,surface) {
   if(!entry.ready)throw Error('Aircraft not available');
-  const aircraft=entry.visual_rig==="angel"?createAngel():createConfiguredModel(entry);
+  const aircraft=entry.visual_rig==="angel"?createAngel(entry.modelUrl):createConfiguredModel(entry);
   if(entry.visual_rig==="angel"){
     aircraft.userData.config=entry.config;
     aircraft.userData.tyres=Object.values(entry.config.aircraft_physics.local_offsets_threejs.gear_contact_xyz).map(x=>new Vector3(...x));

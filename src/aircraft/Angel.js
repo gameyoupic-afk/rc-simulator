@@ -107,7 +107,7 @@ function propDisc(){
   return new THREE.Mesh(new THREE.CircleGeometry(.151,64),material);
 }
 
-export function createAngel(){
+export function createAngel(modelUrl=aircraftRegistry[defaultAircraftId].modelUrl){
   const lod=new THREE.LOD();
   const near=new THREE.Group();
   lod.addLevel(near,0);
@@ -126,7 +126,7 @@ export function createAngel(){
     blur.material.opacity=1.25*THREE.MathUtils.smoothstep(rpm,200,720);
     blur.visible=rpm>200;
   };
-  new GLTFLoader().load(aircraftRegistry[defaultAircraftId].modelUrl,({scene})=>{
+  new GLTFLoader().load(modelUrl,({scene})=>{
     // X extrema are wingtips. The empennage spans 0.46 m at -Z and the spinner is at +Z.
     // Keep source units. Register the wheel bottoms and a provisional CG near the wing.
     scene.rotation.y=Math.PI;
