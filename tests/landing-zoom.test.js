@@ -29,14 +29,24 @@ test('gear down and close to the ground moves in smoothly and holds through the 
     assert(down[i]-down[i-1]<.02,'no visible step');
   }
   assert(fly(zoom,f,4,()=>0,8).at(-1)>.98,'roll-out');
-  assert(fly(zoom,f,5,()=>0,0).at(-1)<.01,'released at rest');
+  assert(fly(zoom,f,5,()=>0,0).at(-1)>.98,'taxi and the next takeoff keep it');
 });
 
-test('gear up, takeoff and climb-out keep the normal view',()=>{
-  const pass=new LandingZoom(),low=fly(pass,state({gearExtension:0}),10,t=>Math.max(2,25-3*t),25);
-  assert(Math.max(...low)<.001,'gear-up low pass');
-  const takeoff=fly(new LandingZoom(),state(),14,t=>Math.max(0,(t-4)*2.5),t=>Math.min(14,4*t));
-  assert(Math.max(...takeoff)<.08,'takeoff '+Math.max(...takeoff));
+test('a gear-up low pass keeps the normal view',()=>{
+  const low=fly(new LandingZoom(),state({gearExtension:0}),10,t=>Math.max(2,25-3*t),25);
+  assert(Math.max(...low)<.001);
+});
+
+test('takeoff: close before the run, held until lift-off, released once in the climb',()=>{
+  for(const climb of [1,2.5,6])for(const gear of [{retractable:true},{retractable:false}]){
+    const f=state({grounded:true,gear}),zoom=new LandingZoom();
+    assert.equal(zoom.update(f,1/60),zoom.amount);assert(zoom.amount<.01,'eases in, no cut');
+    const out=fly(zoom,f,5+20/climb,t=>Math.max(0,(t-5)*climb),t=>Math.min(14,Math.max(0,5*(t-2.5))));
+    assert(out[150]>.9,'ready before the throttle opens '+out[150]);
+    assert(out[300]>.98,'lift-off');assert(zoom.run<.05);
+    for(let i=301;i<out.length;i++)assert(out[i]<=out[i-1]+1e-3,'pumps at climb '+climb+' frame '+i);
+    assert(out.at(-1)<.05,'climb-out '+out.at(-1));
+  }
 });
 
 test('a go-around lets go of the close-up',()=>{
@@ -58,10 +68,20 @@ test('same close-up at any frame rate; a restart or replay jump starts over',()=
   assert(Math.abs(end(30)-end(144))<.02);
   const zoom=new LandingZoom(),f=state();fly(zoom,f,13,approach);
   f.time=0;f.grounded=true;f.agl=0;f.velocity.set(0,0,0);
-  assert.equal(zoom.update(f,1/60),0);
+  assert(zoom.update(f,1/60)<.01);
 });
 
-test('zooming keeps the horizon line in place and the aircraft in frame',()=>{
+test('the pilot view does not widen during a takeoff run, and a roll-out keeps the landing view',()=>{
+  const z=LANDING_ZOOM.pilot;
+  for(const d of [13,20,30,45])assert(losFrame(d,0,z,1).fov<=LANDING_ZOOM.run&&losFrame(d,0,z,0).fov>LANDING_ZOOM.run);
+  const zoom=new LandingZoom(),f=state({grounded:true});
+  fly(zoom,f,4,()=>0,10);assert(zoom.run>.95,'takeoff run');
+  const land=new LandingZoom(),g=state();
+  fly(land,g,14,approach);fly(land,g,2,()=>0,8);assert(land.run<.01&&land.amount>.95,'roll-out');
+  fly(land,g,4,()=>0,0);assert(land.run>.95,'ready for the next takeoff');
+});
+
+test('the close-up keeps the horizon line in place and the aircraft in frame',()=>{
   const horizon=(d,e,z)=>{const {fov,pitch}=losFrame(d,e,z);return -Math.tan(pitch)/Math.tan(fov*Math.PI/360);};
   for(const d of [20,40,80])assert(Math.abs(horizon(d,.02,1)-horizon(d,.02,LANDING_ZOOM.pilot))<1e-9);
   const canvas={addEventListener(){},removeEventListener(){},style:{},clientHeight:1080,

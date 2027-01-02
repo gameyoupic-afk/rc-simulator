@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {KeyRudder} from './input/KeyRudder.js';
 import {WarmUp} from './core/WarmUp.js';
 import {AdaptiveResolution,integratedGpu} from './core/AdaptiveResolution.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
@@ -202,7 +203,7 @@ window.airfieldSurfaceQuery=surfaceQuery;
 window.sagotAirfield={survey,scene,camera,breakup,runwayGroup,surfaceQuery,mapCalibration:survey?.calibration??SAGOT_MAP_CALIBRATION,zones:survey?.zoneData??SAGOT_ZONE_DATA,flight,aircraft,views,stats,audio};
 
 const flyRadius=SAGOT_AIRFIELD.site.radiusM;
-const recorder=new FlightRecorder();
+const recorder=new FlightRecorder(),keyRudder=new KeyRudder();
 let wasCalm=false,shadowTurn=0;
 let accumulator=0,cmd={throttle:0},previous,physicsPrevious=performance.now(),frames=0,elapsed=0,progress=0;
 let benchStand=null;
@@ -553,6 +554,7 @@ function physicsTick(){
   let steps=0;
   // Sample continuous axes/sticks once per timer dispatch, not once per render.
   cmd=switches.read(tx.read(delta));
+  if(!tx.device&&!tx.touch)cmd=keyRudder.update(cmd,flight,delta);
   while(accumulator+1e-10>=FLIGHT_STEP&&steps<60){
     windControl.apply(physicsWind,FLIGHT_STEP);
     updateMastWind(physicsWind,windControl.cycle.time,FLIGHT_STEP);

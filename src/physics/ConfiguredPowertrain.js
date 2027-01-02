@@ -82,7 +82,7 @@ export class ConfiguredPowertrain {
     return {phase:this.phase,throttle:this.spool,rpm:this.rpm,thrustN:m.thrust(speed)*density/1.225,ramDragN:0,voltageV:voltage,currentA:current,
       capacityUsed:clamp(this.usedAh/capacity,0,1),rotorMomentum:direction*a.prop_inertia_kg_m2*m.omega,
       // The stator feels exactly the torque that drives the shaft.
-      reactionTorque:m.motorTorque*direction*a.torque_roll_gain,remainingAh:Math.max(0,capacity-this.usedAh),
+      airTorque:m.airTorque(speed),reactionTorque:m.motorTorque*direction*a.torque_roll_gain,remainingAh:Math.max(0,capacity-this.usedAh),
       ratedEnduranceS:this.reference.flight_time_s,expectedAvgCurrentA:capacity*3600/this.reference.flight_time_s,
       estimatedRemainingS:current>1?Math.max(0,capacity-this.usedAh)*3600/current:Infinity,motorKv:this.kv,
       ratedRPM:m.rated*30/Math.PI,blades:this.blades};

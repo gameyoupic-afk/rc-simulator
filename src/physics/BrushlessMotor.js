@@ -48,5 +48,7 @@ export class BrushlessMotor {
     this.motorTorque=torque;this.current=pack;
     return this;
   }
+  // Torque that the blades pass to the air, without rotor spin-up or bearings.
+  airTorque(speed){const {square,advance}=this.blade(speed);return this.kq*square*torqueShape(advance);}
   thrust(speed){const {square,advance}=this.blade(speed);return this.kt*square*thrustShape(advance);}
 }
