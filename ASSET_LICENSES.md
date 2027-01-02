@@ -30,7 +30,7 @@
 - assets/radio/tx16s_web.glb는 사용자가 이 게임의 송신기 교체 및 공개 배포를 위해 제공한 3D 모델이다. 원본과 동일한 파일을 사용하며 LCD 표시만 실행 중에 바꾼다. 별도의 외부 재사용 허가는 확인되지 않았다.
 
 ## Additional aircraft (2027-01-01)
-- `assets/models/voodoo_optimized.glb`: user-provided optimized model, preserved byte-for-byte, used by a physics test only. `assets/models/vulcan_70mm_optimized.glb`: derived from the user-provided file of the same name (byte-for-byte copy in commit 8096ec4) by `tools/refine-aircraft/aircraft.py vulcan` (dents smoothed, lettering and trim redrawn). Original modeling provenance and redistribution license were not independently verified; repository owner should confirm rights before redistribution.
+- `assets/models/voodoo_optimized.glb`: user-provided optimized model, preserved byte-for-byte, used by a physics test only. `assets/models/vulcan_70mm_optimized.glb`: derived from the user-provided `vulcan.glb` (same mesh as the earlier optimized file, 4096 textures; not in the repository) by `tools/refine-aircraft/aircraft.py vulcan` (dents smoothed, lettering and trim redrawn). Original modeling provenance and redistribution license were not independently verified; repository owner should confirm rights before redistribution.
 - `data/aircrafts/*.json`: user-supplied simulation data preserved byte-for-byte. Values are not independently certified manufacturer data.
 - EDF, propeller and impact sound synthesis, wingtip ribbons, nozzle shimmer and test code are original procedural implementation.
 - `assets/models/voodoo_sealed.glb`: derived from the user-provided 2 M triangle `voodoo.glb` by `tools/refine-aircraft/aircraft.py voodoo` (aligned to game coordinates, reduced, rotor separated, lettering redrawn). Same unverified provenance. The original is not in the repository.

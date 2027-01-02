@@ -1,17 +1,17 @@
 """Rebuild the game's aircraft meshes from their source GLBs and repair smeared paint.
 
   python3 aircraft.py angel|voodoo|vulcan|corsair SOURCE.glb OUTPUT.glb
-  python3 aircraft.py vulcan vulcan_70mm_source.glb ../../assets/models/vulcan_70mm_optimized.glb
+  python3 aircraft.py vulcan vulcan.glb ../../assets/models/vulcan_70mm_optimized.glb
 
 ANGEL, Voodoo and Corsair start from the supplied 2 M triangle originals, Vulcan from the
-supplied optimized file (no original available).  Never feed an output back in.
+supplied vulcan.glb (already reduced; only its textures are full size).  Never feed an output back in.
 Needs numpy numba scipy Pillow, `npm i --no-save meshoptimizer`, and FONT_DIR with
 the OFL fonts named below (github.com/google/fonts).
 After this, run tools/rig-aircraft.mjs where it exists.
 """
 import sys
 from paint import *
-from shape import smooth_shape
+from shape import smooth_shape,loft
 from repair import *
 from reduce import *
 RS='RacingSansOne-Regular.ttf';EX='Exo2-Italic%5Bwght%5D.ttf';MO='Montserrat%5Bwght%5D.ttf';DA='Damion-Regular.ttf'
@@ -139,9 +139,26 @@ def corsair():
     s.decal('top',(.535,-.060),.15,code);s.decal('bot',(-.535,-.060),.15,code)
     ok=s.ok;s.finish();encode(m,ON,ok)
     return m,None
+def transform_vulcan(h):
+    """The 4096-texture file has the game's mesh facing the other way at 92 % size."""
+    k=1.08699334;h.P=h.P*[-k,k,-k]+[-.000827193,0,.0934487281];h.N=unit(h.N*[-1,1,-1])
+def tuck_wells(m):
+    """Torn scraps hang from the main gear wells.  Lay them flat on the wing skin; keep doors, legs and wheels."""
+    FN=unit(np.cross(m.P[m.F[:,1]]-m.P[m.F[:,0]],m.P[m.F[:,2]]-m.P[m.F[:,0]]));down=np.zeros(len(m.P),bool);down[m.F[FN[:,1]<-.9].ravel()]=True
+    for sx in (-1,1):
+        x,y,z=m.P[:,0]*sx,m.P[:,1],m.P[:,2];near=(x>.1)&(x<.24)&(z>-.01)&(z<.145)&down;A=lambda q:np.stack([np.ones(q.sum()),x[q],z[q],x[q]*z[q],z[q]**2],1);f=near.copy()
+        for _ in range(6):c=np.linalg.lstsq(A(f),y[f],rcond=None)[0];r=y[near]-A(near)@c;f=near.copy();f[np.nonzero(near)[0][np.abs(r-np.median(r))>.0012]]=False
+        zone=(x>.1)&(x<.1595)&(z>.03)&(z<.14);a,b=np.array([.1775,.0725]),np.array([.0845,.0535]);d=(b-a)/np.linalg.norm(b-a);off=np.abs((x-a[0])*d[1]-(z-a[1])*d[0])
+        i=np.nonzero(zone&(y>.05))[0];fit=np.zeros(len(x));fit[i]=A(zone&(y>.05))@c;loose=np.zeros(len(x),bool);loose[i]=(y[i]<fit[i]-.0012)&((off[i]>.0045)|(y[i]<.072))
+        print('well scraps',loose.sum(),'deepest mm',(fit-y)[loose].max()*1000 if loose.any() else 0);m.P[loose,1]=fit[loose]-.0002;m.N[loose]=[0,-1,0]
 def vulcan():
-    m=Model(SOURCE);s=Paint(m,[(226,156,32),(178,177,177),(18,39,82),(44,43,46),(10,9,11),(230,232,232)]);Y,Gy,B,C,K,W=range(6)
-    top=s.N[:,1]>.3;ax=np.abs(s.x)
+    m=Model(SOURCE);m.color=half(m.color,2048);m.mr=half(m.mr,1024);transform_vulcan(m);tuck_wells(m);m.json['nodes']=[{'name':'Freewing_Vulcan_70mm','mesh':0}];m.json['meshes'][0]['name']='Freewing_Vulcan_70mm_Mesh'
+    axis=lambda z:np.interp(z,[-.60,-.45,-.20,.5],[.108,.125,.150,.150])
+    loft(m,(-.585,-.200),axis,.009,lambda x,y,z:np.clip((y-.0935)/.004,0,1))
+    m.fields=[loft(m,(-.085,.345),axis,.018,lambda x,y,z:np.clip((y-np.interp(z,[-.1,.1,.19,.24],[.137,.137,.130,.110]))/.006,0,1)*(np.abs(x)<.1)*np.clip((.345-z)/.03+(np.abs(x)-.018)/.01,0,1))]
+    s=Paint(m,[(226,156,32),(178,177,177),(18,39,82),(44,43,46),(10,9,11),(230,232,232)]);Y,Gy,B,C,K,W=range(6)
+    tri,bc,_=raster(m.T,m.F,2048);s.N=unit((m.N[m.F[tri[s.yy,s.xx]]]*bc[s.yy,s.xx][:,:,None]).sum(1))
+    top=(s.N[:,1]>.3)&(s.y>.0965);ax=np.abs(s.x)
     canopy=s.box(y=(.155,1),z=(-.445,-.088))&(ax<.046);gear=s.y<.088;jet=s.box(y=(.10,.20),z=(.50,.58))&(ax<.036)
     s.mirror(s.box(x=(.088,.40),z=(.055,.205))&top,0.)
     s.fill(s.box(z=(-.062,-.012),y=(.198,.224))&(ax<.06),Y);s.fill(s.box(z=(.38,.42),y=(.18,.2))&(ax<.05)&(s.C[:,1]<120)&(s.C[:,2]<60),Y)
@@ -169,14 +186,51 @@ def vulcan():
     s.poly(fin,Z,H,[(.455,.353),(.4895,.3567),(.4705,.299),(.5115,.353),(.529,.3565),(.529,.327),(.442,.253)],Gy)
     s.poly(fin,Z,H,[(.5295,.3565),(.59,.370),(.59,.3655),(.560,.350),(.5455,.3265),(.5470,.3445),(.5295,.334)],Gy)
     s.line(fin,Z,H,[(.4505,.341),(.437,.240),(.529,.3225)],.0027,B);s.line(fin,Z,H,[(.5305,.3275),(.545,.337),(.541,.311),(.562,.344),(.59,.361)],.0027,B)
+    # Tailplane trim, mirrored.
+    tail=(ax>.036)&(s.y>.14)&(s.y<.19)&(s.N[:,1]>-.15)&(s.z>.438)&(s.z<.60);s.fill(tail&(s.N[:,1]>.25)&((s.label()==B)|(s.label()==K))&~((ax<.04)&(s.z<.48)),Y)
+    for p in ([(.027,.498),(.066,.5035),(.2036,.5555),(.124,.487),(.124,.46),(.30,.46),(.30,.5975),(.2235,.5817),(.069,.5125),(.0738,.5245),(.054,.509)],
+              [(.0405,.4475),(.1035,.487),(.1035,.440),(.1215,.440),(.1215,.5085),(.1035,.4915)]):s.poly(tail,ax,s.z,p,B)
+    # Side stripes: one clean set of straight lines for both sides.
+    from scipy.interpolate import PchipInterpolator as curve
+    out=s.N[:,0]*np.sign(s.x);side=(out>.2)&(ax<.095)&(s.y>.1)&~jet
+    lo=curve([-.63,-.5,-.3,-.114,-.113,0,.15,.24,.40,.60],[.1045,.109,.1165,.1215,.126,.1315,.1330,.1225,.1275,.136]);hi=curve([-.63,-.5,-.3,-.114,-.113,0,.2,.428,.43,.47,.60],[.1115,.1205,.133,.1405,.146,.1535,.164,.1735,.1735,.158,.1595])
+    wing_root=(s.z>-.07)&(s.z<.17)&(s.y<.1335);rod=(s.z>.47)&(s.y>.1575)
+    band=side&(s.y>lo(s.z))&(s.y<hi(s.z))&~wing_root&~rod;s.fill(band,Y)
+    for p,c in (([(-.612,.1085),(-.5,.1180),(-.4,.1255),(-.3,.1305),(-.1135,.1375),(-.1135,.1325),(-.3,.1262),(-.4,.1218),(-.5,.1160)],B),
+                ([(-.585,.1095),(-.5,.1148),(-.4,.1203),(-.3,.1240),(-.1135,.1297),(-.1135,.1248),(-.3,.1197),(-.4,.1165),(-.5,.1118)],Gy),
+                ([(-.1135,.1428),(0,.1508),(.1,.1560),(.2,.1617),(.3,.1670),(.423,.1717),(.414,.1610),(.3,.1568),(.2,.1530),(.1,.1478),(0,.1445),(-.1135,.1372)],B),
+                ([(-.1135,.1350),(0,.1422),(.1,.1462),(.2,.1510),(.3,.1550),(.4,.1590),(.3,.1445),(.255,.1283),(.3,.1297),(.4,.1352),(.5,.1438),(.58,.1500),(.58,.1400),(.5,.1380),(.4,.1305),(.3,.1267),(.237,.1262),(.285,.1437),(.2,.1405),(.1,.1368),(0,.1342),(-.1135,.1292)],Gy),
+                ([(.268,.1300),(.4,.1410),(.5,.1508),(.58,.1565),(.58,.1525),(.5,.1455),(.4,.1368)],B)):s.poly(side&~wing_root&~rod,s.z,s.y,p,c)
+    # Canopy: one even smoked tint with a smooth outline and a thin seam.
+    q=np.array([(-.437,.1632),(-.40,.1648),(-.35,.1672),(-.27,.1715),(-.20,.1747),(-.16,.1785),(-.139,.1838),(-.124,.194),(-.115,.207),(-.103,.221),(-.0915,.2335)])
+    u=np.linspace(0,1,120);e=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))];e/=e[-1];edge=np.stack([curve(e,q[:,0])(u),curve(e,q[:,1])(u)],1)
+    hull=(ax<.05)&(s.z<-.06)&(s.y>.158);s.fill(hull&(s.label()!=Y),Y);tint=(33,34,37)
+    s.poly(hull,s.z,s.y,[*map(tuple,edge),(-.085,.27),(-.437,.27)],tint)
+    t=np.gradient(edge,axis=0);t/=np.linalg.norm(t,axis=1,keepdims=True);seam=edge+np.stack([t[:,1],-t[:,0]],1)*.0042;s.line(hull,s.z,s.y,[tuple(w) for w in seam[::4]],.0007,(150,98,18))
+    # Two ragged grey chips under the belly.
+    s.fill(s.box(x=(-.06,.06),y=(-1,.1),z=(.135,.18))&(s.N[:,1]<-.5)&(s.label()!=Y),Y)
     s.decal('top',(.212,.1215),.165,text('Vulcan',EX,(19,40,83),axis=[900],stroke=18,edge=(238,241,240),shear=.15,track=6),-15)
     s.decal('top',(.246,.1615),.150,text('HIGH PERFORMANCE SPORT JET',EX,(238,241,240),axis=[800],stroke=14,edge=(19,40,83),track=10),-15)
     j=text('70MM SPORT JET',MO,(238,241,240),axis=[800],stroke=12,edge=(30,30,34))
     s.decal('left',(0,.1605),.165,j,2.5);s.decal('right',(0,.1605),.165,j,-2.5)
     s.finish()
+    # Even gloss per paint instead of smudges.
+    Lr,g=(s.C.sum(1)<115)&hull,(s.yy//2,s.xx//2)
+    for z in (Lr,(s.y>.1)&~Lr&~jet&~rod):
+        mr=m.mr[g][z];m.mr[g[0][z],g[1][z]]=np.median(mr,0).astype(np.uint8)
     fine=lambda P:((P[:,1]<.088)|((P[:,2]>.5)&(np.abs(P[:,0])<.036)&(P[:,1]>.10)&(P[:,1]<.20))).astype(float)
-    return m,fine
+    def skin(P,N):
+        """Plain skin away from hinges, lips, seams between bodies and edges."""
+        x,y,z=np.abs(P[:,0]),P[:,1],P[:,2];le=-.055+.515*(x-.085);hinge=.1826+.118*(x-.0815)
+        q=(z<-.205)&(y>.0925)|(z<-.085)&(y>.178)&(x<.046)|(x<.1)&(y>.138)&(z>-.078)&(z<.33)
+        q|=(z>-.10)&(z<.42)&(y>.138)&(y<.178)&(x>.03)&(x<.1)|(z>.195)&(z<.53)&(y>.1)&(y<.148)&(x<.075)
+        q|=(x<.07)&(y<.105)&((z>-.10)&(z<.04)|(z>.19)&(z<.55))
+        q|=(x>.105)&(x<.50)&(z>le+.012)&(z<hinge-.004)&((N[:,1]>.5)|(N[:,1]<-.5)&(z<.14)&((x>.205)|(z<.03)))
+        q|=(x<.02)&(y>.235)&(z>.42+(y-.25)*.5)&(z<.520)
+        q|=(x>.1)&(x<.158)&(z>.03)&(z<.14)&(N[:,1]<-.5)&(y>.088)
+        lofted=(x<.1)&(y>.143)&(z>-.073)&(z<.33);return np.where(lofted,.99,q.astype(float))
+    m.soft=skin;return m,fine
 if __name__=='__main__':
     n,SOURCE,out=sys.argv[1:4];m,fine=globals()[n]()
-    if fine:smooth_shape(m,fine)
+    if fine:smooth_shape(m,fine,soft=getattr(m,'soft',None),fields=getattr(m,'fields',()),limit=.003,nsize=2048)
     m.save(out,(90,88,88))
