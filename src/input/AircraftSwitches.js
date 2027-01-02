@@ -26,13 +26,13 @@ export class AircraftSwitches {
   // Assignments belong to one aircraft on one USB device and survive a reload.
   // Without its own, an aircraft starts from those once shared by all of them.
   load(pad){
-    const {aircraft}=this.tx,shared=storagePrefix+pad?.id,key=aircraft?craftPrefix+aircraft+'/'+pad?.id:shared;
+    const {aircraft,base}=this.tx,shared=storagePrefix+pad?.id,key=aircraft?craftPrefix+aircraft+'/'+pad?.id:shared;
     if(!pad?.id||key===this.store)return;
     this.store=key;this.previous={};
     for(const key of Object.keys(this.mapping))this.mapping[key]='';
     this.modes={};
     try{
-      const saved=JSON.parse(preferences.getItem(key)??preferences.getItem(shared));
+      const saved=JSON.parse(preferences.getItem(key)??(base&&preferences.getItem(craftPrefix+base+'/'+pad.id))??preferences.getItem(shared));
       if(!validSwitches(saved))return;
       for(const key of Object.keys(functions)){
         if(!saved[key])continue;

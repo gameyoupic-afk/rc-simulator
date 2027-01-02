@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {classifyRotation,runBench} from '../tools/bench/maneuvers.js';
 import {markdown,rows} from '../tools/bench/report.js';
-const read=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
+const read=n=>aircraftConfig(n);
 
 test('a spin needs separated flow and settled speed; a faster dive is a spiral',()=>{
   const base={stallDeg:14,speedStart:11,turnDegS:250};

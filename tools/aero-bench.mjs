@@ -3,12 +3,13 @@
 import fs from 'node:fs';
 import {runBench} from './bench/maneuvers.js';
 import {markdown,rows} from './bench/report.js';
+import {aircraftConfig} from './aircraft-config.mjs';
 
 const root=new URL('../',import.meta.url),file=path=>new URL(path,root);
 const json=path=>JSON.parse(fs.readFileSync(file(path),'utf8'));
 const store='docs/aircraft/aero-bench.json',page='docs/aircraft/aero-bench.md';
 const results=json('data/aircrafts/manifest.json').aircrafts.map(entry=>{
-  const config=json(entry.config_path);
+  const config=aircraftConfig(entry.config_path);
   return {id:entry.aircraft_id,name:entry.display_name,rows:rows(runBench(config),config)};
 });
 const previous=fs.existsSync(file(store))?json(store):[];

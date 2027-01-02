@@ -8,12 +8,13 @@ import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {WheelRig,wheelWeight} from '../src/aircraft/WheelRig.js';
 import {bladeBlur} from '../src/aircraft/ConfiguredModel.js';
 import {readMesh,openBorders,repairWinding} from '../tools/seal-voodoo.mjs';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
 const file=p=>new URL('../'+p,import.meta.url);
 const entries=JSON.parse(fs.readFileSync(file('data/aircrafts/manifest.json'))).aircrafts;
 // Same registration as the browser loaders, without textures.
 function rigged(entry,surface){
-  const config=JSON.parse(fs.readFileSync(file(entry.config_path))),flight=new ConfiguredFlight(config,surface);
+  const config=aircraftConfig(entry.config_path),flight=new ConfiguredFlight(config,surface);
   const holder=new Group(),near=new Group(),lod=new LOD(),bytes=fs.readFileSync(file(entry.model_path)),meshes=[];
   for(const {mesh:i,translation} of readMesh(bytes).json.nodes){
     const mesh=new Mesh(new BufferGeometry());mesh.geometry.setAttribute('position',new BufferAttribute(readMesh(bytes,i).position,3));

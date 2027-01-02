@@ -7,9 +7,10 @@ import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {DamageState} from '../src/physics/Damage.js';
 import {FlightRecorder,refly,replayFlight} from '../src/replay/FlightRecording.js';
 import {towardsKerb,touchdown} from '../tools/ground-probe.mjs';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
-const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
-const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const names=['angel_f3a','fms_voodoo_1100mm','fms_dago_red_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
+const config=n=>aircraftConfig(n);
 const meadow={sampleGround:()=>({hit:true,surface:'grass',height:0,normal:new Vector3(0,1,0)})};
 
 test('kerb damage grows with speed and angle: untouched, propeller, gear, destroyed',()=>{

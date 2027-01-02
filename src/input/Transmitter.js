@@ -135,7 +135,8 @@ export class Transmitter {
           && s.reverse && s.trim && s.calibration;
         if (usable(saved)) this.settings = saved;
         // An aircraft without settings of its own starts from the old shared ones.
-        const own = this.aircraft && JSON.parse(preferences.getItem(this.craftKey));
+        const own = this.aircraft && JSON.parse(preferences.getItem(this.craftKey)
+          ?? (this.base && preferences.getItem(craftPrefix + this.base + '/' + this.device.id)) ?? 'null');
         if (usable(own)) this.settings = { ...own, calibration: this.settings.calibration };
       } catch { /* Device preferences are optional in private browsing. */ }
     }
@@ -157,8 +158,10 @@ export class Transmitter {
 
   // Channels, directions and trims belong to one aircraft. Stick calibration
   // describes the radio and is shared.
-  useAircraft(id) {
+  // `base` is the aircraft whose settings this one starts from, if any.
+  useAircraft(id, base = null) {
     if (id === this.aircraft) return;
+    this.base = base;
     this.sweep = null;
     this.aircraft = id;
     if (this.device) this.selectDevice(this.device && this.currentPad());

@@ -4,12 +4,13 @@
 import {chromium} from 'playwright-core';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {aircraftConfig} from './aircraft-config.mjs';
 
 const root=resolve(process.env.ROOT??'.'),out=process.argv[2];
 const json=async path=>JSON.parse(await readFile(resolve(root,path)));
 const cases=[];
 for(const entry of (await json('data/aircrafts/manifest.json')).aircrafts){
-  const config=await json(entry.config_path),p=config.aircraft_physics.propulsion;
+  const config=aircraftConfig(entry.config_path),p=config.aircraft_physics.propulsion;
   const fan=p.type==='EDF',kv=Number(p.motor_spec.match(/(\d+)\s*KV/i)?.[1]);
   cases.push({name:entry.aircraft_id,type:fan?'edf':'prop',config,
     rated:fan?kv*p.battery_nominal_voltage_v*.76:p.pitch_speed_m_s/p.prop_pitch_m*60});

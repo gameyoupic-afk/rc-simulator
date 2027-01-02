@@ -1,5 +1,5 @@
 // Builds the *_rigged.glb files from the untouched supplied models.
-//   node tools/rig-aircraft.mjs [angel|voodoo|vulcan|corsair]
+//   node tools/rig-aircraft.mjs [angel|voodoo|dago|vulcan|corsair]
 // The supplied skins are single merged meshes. Cut them along the hinge lines,
 // end gaps and gear legs that are visible in the scans, close every cut and give
 // each moving piece its own node. At rest the picture is the same as before.
@@ -73,6 +73,16 @@ const aircraft={
     pivot:[s*.18,.128,-.19],wheel:[s*.172,.033,-.235],stow:[-s,0,-.19],lift:.006})),
     // FMS fixes this tail wheel and glues its doors open; only the steering moves.
     steer:[{name:'Tail_Wheel',planes:[over(0,-.012),over(0,.012,-1),over(2,.294),over(2,.326,-1),over(1,.1005,-1)],pivot:[0,.1005,.304],turn:1}]},
+  // The same FMS airframe; flap, aileron and elevator gaps are where its own scan has them.
+  dago:{source:'models/dago_red_sealed.glb',out:'models/dago_red_rigged.glb',right:1,parts:[
+    ...pair('Flap','flap',{hinge:[[.088,-.0465],[.3216,-.0795]],aft:1,y:[.09,.2],ends:[.0879,.3216]}),
+    ...pair('Aileron','aileron',{hinge:[[.3216,-.0675],[.5119,-.083]],aft:1,y:[.11,.2],ends:[.3216,.5119]}),
+    ...pair('Elevator','elevator',{hinge:[[.0115,.40825],[.187,.4065]],aft:1,y:[.14,.18],ends:[.0115]}),
+    {name:'Rudder',control:'rudder',thickness:0,along:[0,1,0],y:[.1,1],hinge:sideLine([.11,.4368],[.305,.4535],[.2,.48]),ends:[]}
+  ],gear:[-1,1].map(s=>({name:s<0?'Gear_L':'Gear_R',side:s,
+    planes:[over(0,s*.15,s),over(0,s*.2,-s),over(2,-.272),over(2,-.162,-1),over(1,.1165,-1)],
+    pivot:[s*.18,.128,-.19],wheel:[s*.1703,.0285,-.235],stow:[-s,0,.02],lift:.006})),
+    steer:[{name:'Tail_Wheel',planes:[over(0,-.0185),over(0,.0185,-1),over(2,.286),over(2,.32,-1),over(1,.1024,-1)],pivot:[0,.1024,.2945],turn:1}]},
   vulcan:{source:'models/vulcan_70mm_optimized.glb',out:'models/vulcan_rigged.glb',right:1,
     // The scan carries the stowed wheels 29 mm below their wells. Seat them flush.
     seat:[-1,1].map(s=>({name:s<0?'Stowed_Wheel_L':'Stowed_Wheel_R',hub:[s*.0715,.0898],lift:.029,planes:[over(0,s*.0445,s),over(0,s*.0985,-s),over(2,.063),over(2,.1165,-1),over(1,.0905,-1)]})),

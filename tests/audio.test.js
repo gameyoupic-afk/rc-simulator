@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import { profiles, aircraftVoice, sourceAtPilot, SoundPath } from '../src/audio/Acoustics.js';
 import { windMix, gustMix } from '../src/audio/FieldAmbience.js';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
 test('wind starts quietly at 4 m/s and stays attenuated in a strong gust',()=>{
   for(const speed of [-1,0,2.2,3.99]) assert.equal(windMix(speed),0);
@@ -87,7 +88,7 @@ test('every catalogued aircraft gets its voice from its own data, at true pitch'
   const read=async path=>JSON.parse(await readFile(new URL('../'+path,import.meta.url)));
   const voice={};
   for(const entry of (await read('data/aircrafts/manifest.json')).aircrafts){
-    const config=await read(entry.config_path),p=config.aircraft_physics.propulsion,fan=p.type==='EDF';
+    const config=aircraftConfig(entry.config_path),p=config.aircraft_physics.propulsion,fan=p.type==='EDF';
     const v=voice[entry.aircraft_id]=aircraftVoice(fan?'edf':'prop',config,9000);
     assert(Number.isFinite(v.weight)&&Object.values(v).flat(2).every(Number.isFinite),entry.aircraft_id);
     assert(v.tones.some(([k])=>k===(fan?p.fan_blades:p.prop_blades)));

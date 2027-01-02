@@ -185,7 +185,7 @@ const applyRateChange=()=>{
 const ratePanel=new RatePanel(el('rates'),applyRateChange);
 tx.shape=(axis,stick)=>rates.output(axis,stick,(switches.trial??switches).highRate);
 function useRates(){
-  tx.useAircraft(entry.aircraft_id);
+  tx.useAircraft(entry.aircraft_id,entry.config.based_on_id);
   el('tx-aircraft').textContent=entry.display_name+' 전용 설정입니다. 다른 기체에는 영향을 주지 않습니다.';
   rates=new RateSettings(entry.config);rates.apply(flight.controls);ratePanel.show(rates);bench=new ServoBench(flight);}
 useRates();

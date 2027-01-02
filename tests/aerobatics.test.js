@@ -5,9 +5,10 @@ import {Vector3} from 'three';
 import {ConfiguredFlight,plateNormal,tailPolar} from '../src/core/ConfiguredFlight.js';
 import {runBench} from '../tools/bench/maneuvers.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
 const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
-const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const config=n=>aircraftConfig(n);
 const bench=Object.fromEntries(names.map(n=>[n,runBench(config(n))]));
 test('separated surfaces behave like a plate through the whole circle',()=>{
   assert.equal(plateNormal(Math.PI/2,1.2),1.2);

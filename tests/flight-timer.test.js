@@ -7,9 +7,10 @@ import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
 import {FADE_S,TIMER_RESERVE} from '../src/physics/ConfiguredPowertrain.js';
 import {validRates} from '../src/input/RateRules.js';
 import {RateSettings} from '../src/input/RateSettings.js';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
 const names=['angel_f3a','fms_voodoo_1100mm','fms_f4u_corsair_1400mm','freewing_vulcan_70mm'];
-const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const config=n=>aircraftConfig(n);
 const dt=1/120,run=(motor,seconds,throttle,timerS)=>{let r;for(let i=0;i<Math.round(seconds/dt);i++)r=motor.update(throttle,0,dt,1.225,{timerS});return r;};
 
 test('time reads down to zero and on with a minus',()=>{

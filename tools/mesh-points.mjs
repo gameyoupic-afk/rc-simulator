@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import {Matrix4,Quaternion,Vector3} from 'three';
 const types={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
-export const aircraftFiles={angel_f3a:'aircraft',fms_voodoo_1100mm:'models',freewing_vulcan_70mm:'models',fms_f4u_corsair_1400mm:'models'};
+export const aircraftFiles={angel_f3a:'aircraft',fms_voodoo_1100mm:'models',fms_dago_red_1100mm:'models',freewing_vulcan_70mm:'models',fms_f4u_corsair_1400mm:'models'};
 export function bodyVertices(name,config){
   const file=new URL('../assets/'+aircraftFiles[name]+'/'+config.model_asset.file,import.meta.url);
   const bytes=fs.readFileSync(file),length=bytes.readUInt32LE(12),json=JSON.parse(bytes.toString('utf8',20,20+length)),base=28+length;

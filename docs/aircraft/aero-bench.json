@@ -204,6 +204,108 @@
   ]
  },
  {
+  "id": "fms_p51_dago_red_1100mm_4s",
+  "name": "FMS P-51 Dago Red 1100 mm",
+  "rows": [
+   {
+    "key": "level",
+    "name": "최고 수평 속도",
+    "value": 40.9958408530201,
+    "current": "41.0 m/s",
+    "expected": "40.3 m/s ±5%",
+    "pass": true
+   },
+   {
+    "key": "stall",
+    "name": "실속 속도",
+    "value": 9.861530569843387,
+    "current": "9.9 m/s",
+    "expected": "9.67 m/s ±5%",
+    "pass": true
+   },
+   {
+    "key": "roll",
+    "name": "롤 속도",
+    "value": 270.2534900266154,
+    "current": "270 °/s (좌 286)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "loop",
+    "name": "루프",
+    "value": 3.441666666666667,
+    "current": "3.4초, 높이 35 m, 롤 흐름 -43°",
+    "expected": "한 바퀴 완성",
+    "pass": true
+   },
+   {
+    "key": "spinLeft",
+    "name": "왼쪽 스핀",
+    "value": 14.333216276433594,
+    "current": "스핀, 받음각 32°, 13 → 14 m/s, 회복 0.8초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": true
+   },
+   {
+    "key": "spinRight",
+    "name": "오른쪽 스핀",
+    "value": 14.327125775233752,
+    "current": "스핀, 받음각 32°, 13 → 14 m/s, 회복 0.8초",
+    "expected": "스핀 유지, 속도 안정, 4초 안에 회복 (추정)",
+    "pass": true
+   },
+   {
+    "key": "snap",
+    "name": "스냅롤",
+    "value": 528.9365354162144,
+    "current": "평균 529 °/s, 최고 790",
+    "expected": "에일러론 롤의 1.5배 이상 (추정)",
+    "pass": true
+   },
+   {
+    "key": "torque",
+    "name": "호버링 회전 반력",
+    "value": 0.32684859418678663,
+    "current": "모터 토크의 33%",
+    "expected": "25~80% (추정)",
+    "pass": true
+   },
+   {
+    "key": "hover",
+    "name": "호버링 조종력",
+    "value": 1822.7980299089616,
+    "current": "엘리베이터 1823, 러더 921, 에일러론 0 °/s²",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "slip",
+    "name": "15° 옆미끄럼",
+    "value": 1.413363056287732,
+    "current": "무게의 141% 지지, 롤 연동 -3772, 피치 연동 -72 °/s²",
+    "expected": "실기 측정 필요",
+    "pass": null
+   },
+   {
+    "key": "tailslide",
+    "name": "테일슬라이드",
+    "value": 2.2208333333333337,
+    "current": "뒤로 12.1 m/s, 2.2초에 기수 낙하",
+    "expected": "뒤로 미끄러진 뒤 기수 낙하",
+    "pass": true
+   },
+   {
+    "key": "glide",
+    "name": "최대 활공비",
+    "value": 11.472249071610912,
+    "current": "11.5 (12.5 m/s)",
+    "expected": "실기 측정 필요",
+    "pass": null
+   }
+  ]
+ },
+ {
   "id": "freewing_vulcan_70mm_edf_6s",
   "name": "Freewing Vulcan 70mm EDF (6S)",
   "rows": [

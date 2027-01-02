@@ -5,8 +5,9 @@ import {Vector3} from 'three';
 import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {FlightRecorder,FlightRecording,inputStride,refly,replayFlight,stateStride} from '../src/replay/FlightRecording.js';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
-const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const config=n=>aircraftConfig(n);
 const ground={sample:(x,z)=>({hit:true,surface:'runway',height:.002*x,normal:new Vector3(-.002,1,0).normalize()})};
 function record(name,seconds,{surface=ground,boundaryM=800}={}){
   const c=config(name),flight=new ConfiguredFlight(c,surface).reset(new Vector3(0,0,0),47),recorder=new FlightRecorder();
@@ -23,7 +24,7 @@ function record(name,seconds,{surface=ground,boundaryM=800}={}){
   return {c,flight,recorder,recording:recorder.latest};
 }
 test('the same inputs fly the identical flight for every aircraft, gusts and switches included',()=>{
-  for(const name of ['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm']){
+  for(const name of ['angel_f3a','fms_voodoo_1100mm','fms_dago_red_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm']){
     const {c,flight,recording}=record(name,9);
     assert(flight.position.distanceTo(new Vector3())>25,name);
     const again=refly(recording,new ConfiguredFlight(c,ground));

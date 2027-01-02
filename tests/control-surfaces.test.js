@@ -11,12 +11,13 @@ import {validRateStore} from '../src/input/RateRules.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {readMesh} from '../tools/seal-voodoo.mjs';
 import {FlightRecorder,refly} from '../src/replay/FlightRecording.js';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
 const file=p=>new URL('../'+p,import.meta.url),DEG=180/Math.PI;
 globalThis.localStorage??={data:new Map(),getItem(k){return this.data.get(k)??null;},setItem(k,v){this.data.set(k,v);}};
 const entries=JSON.parse(fs.readFileSync(file('data/aircrafts/manifest.json'))).aircrafts;
 function load(entry){
-  const config=JSON.parse(fs.readFileSync(file(entry.config_path))),bytes=fs.readFileSync(file(entry.model_path)),holder=new Group(),nodes={};
+  const config=aircraftConfig(entry.config_path),bytes=fs.readFileSync(file(entry.model_path)),holder=new Group(),nodes={};
   for(const n of readMesh(bytes).json.nodes){
     const mesh=new Mesh(new BufferGeometry()),part=readMesh(bytes,n.mesh);mesh.geometry.setAttribute('position',new BufferAttribute(part.position,3));mesh.geometry.setIndex(new BufferAttribute(part.index,1));
     if(n.translation)mesh.position.fromArray(n.translation);mesh.name=n.name;mesh.userData=n.extras??{};holder.add(mesh);nodes[n.name]=mesh;

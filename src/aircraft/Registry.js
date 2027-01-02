@@ -4,6 +4,7 @@ import { createAngel } from './Angel.js';
 import { createConfiguredModel } from './ConfiguredModel.js';
 import {WheelRig} from './WheelRig.js';
 import {DamageRig} from './DamageRig.js';
+import {resolveConfig} from './AircraftConfig.js';
 
 const base=new URL('../../',import.meta.url);
 export async function loadAircraftCatalog(fetcher=fetch) {
@@ -17,7 +18,7 @@ export async function loadAircraftCatalog(fetcher=fetch) {
     if(manifest.schema_version!=='1.0.0'||!Array.isArray(manifest.aircrafts))throw Error('Unsupported manifest');
     const aircrafts=await Promise.all(manifest.aircrafts.map(async entry=>{
       try {
-        const config=await read(entry.config_path);
+        const config=await resolveConfig(await read(entry.config_path),file=>read('data/aircrafts/'+file));
         if(config.aircraft_id!==entry.aircraft_id||config.aircraft_physics.propulsion.type!==entry.propulsion_type||!entry.model_path.endsWith('/'+config.model_asset.file))
           throw Error('Aircraft/propulsion mismatch');
         const cs=config.coordinate_system;

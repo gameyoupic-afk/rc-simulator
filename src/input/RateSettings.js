@@ -23,7 +23,8 @@ export function shape(x,expo,rate){x=clamp(x,-1,1);return (x*(1-expo/100)+x**3*e
 export class RateSettings {
   constructor(config){
     this.config=config;this.defaults=defaultRates(config);
-    let saved;try{saved=JSON.parse(preferences.getItem(ratesKey))?.[config.aircraft_id];}catch{ /* defaults */ }
+    // An aircraft based on another one starts with the settings made for that one.
+    let saved;try{const all=JSON.parse(preferences.getItem(ratesKey));saved=all?.[config.aircraft_id]??all?.[config.based_on_id];}catch{ /* defaults */ }
     this.values={...structuredClone(this.defaults),...(validRates(saved)?structuredClone(saved):{})};
   }
   get changed(){return JSON.stringify(this.values)!==JSON.stringify(this.defaults);}
@@ -50,7 +51,7 @@ export class RateSettings {
   save(){
     let all={};try{all=JSON.parse(preferences.getItem(ratesKey))??{};}catch{ /* start again */ }
     if(!validRateStore(all))all={};
-    if(this.changed)all[this.config.aircraft_id]=this.values;else delete all[this.config.aircraft_id];
+    if(this.changed||all[this.config.based_on_id])all[this.config.aircraft_id]=this.values;else delete all[this.config.aircraft_id];
     try{preferences.setItem(ratesKey,JSON.stringify(all));}catch{ /* session only */ }
   }
   output(axis,stick,high){return shape(stick,this.values.expo[axis],this.values[high?'high':'low'][axis]);}

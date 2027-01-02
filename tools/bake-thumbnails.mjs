@@ -12,6 +12,7 @@ const html=`<!doctype html><script type="importmap">{"imports":{"three":"./vendo
 <script type="module">
 import * as THREE from 'three';
 import {createAngel} from './src/aircraft/Angel.js';
+import {resolveConfig} from './src/aircraft/AircraftConfig.js';
 import {createConfiguredModel} from './src/aircraft/ConfiguredModel.js';
 const W=480,H=270,renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(2);renderer.setSize(W,H);
@@ -22,7 +23,7 @@ const studio=new THREE.Scene(),face=c=>new THREE.MeshBasicMaterial({color:new TH
 studio.add(new THREE.Mesh(new THREE.BoxGeometry(10,10,10),[.75,.75,2.2,.3,.8,.9].map(face)));
 const environment=new THREE.PMREMGenerator(renderer).fromScene(studio,.05).texture;
 window.bake=async entry=>{
-  entry.config=await (await fetch(entry.config_path)).json();entry.modelUrl=new URL(entry.model_path,location.href).href;
+  const json=async path=>(await fetch(path)).json();entry.config=await resolveConfig(await json(entry.config_path),file=>json('data/aircrafts/'+file));entry.modelUrl=new URL(entry.model_path,location.href).href;
   const aircraft=entry.visual_rig==='angel'?createAngel():createConfiguredModel(entry);
   while(!aircraft.userData.loaded){if(aircraft.userData.failed)throw Error('Model failed '+entry.model_path);await new Promise(r=>setTimeout(r,50));}
   const scene=new THREE.Scene();scene.environment=environment;scene.environmentIntensity=.55;scene.add(aircraft);

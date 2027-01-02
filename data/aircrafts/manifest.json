@@ -25,6 +25,17 @@
       "accent_color": "#c2e84e"
     },
     {
+      "aircraft_id": "fms_p51_dago_red_1100mm_4s",
+      "display_name": "FMS P-51 Dago Red 1100 mm",
+      "category": "WARBIRD_RACER",
+      "propulsion_type": "PROPELLER",
+      "config_path": "data/aircrafts/fms_dago_red_1100mm.json",
+      "model_path": "assets/models/dago_red_rigged.glb",
+      "short_name": "P-51 DAGO RED",
+      "thumbnail_path": "assets/thumbnails/fms-dago-red-1100.webp",
+      "accent_color": "#ff5140"
+    },
+    {
       "aircraft_id": "freewing_vulcan_70mm_edf_6s",
       "display_name": "Freewing Vulcan 70mm EDF (6S)",
       "category": "EDF_JET",

@@ -86,7 +86,7 @@ Node.js 22 이상에서 `npm ci`, `npm test`, `npm start` 순서로 실행한다
 
 ## 추가 기체 (JSON 카탈로그)
 
-준비 화면에서 ANGEL F3A, Freewing Vulcan 70mm EDF 6S, FMS P-51 Voodoo 1100mm 4S, FMS F4U-4 Corsair 1700mm 6S를 선택합니다. 네 기체 모두 manifest와 개별 JSON을 읽는 동일한 240 Hz 6자유도 강체 엔진을 사용합니다. 좌우 6개씩 주익 스트립, 부위별 공력, 공간 난류, 서보·자이로·배터리, 비대칭 서스펜션과 노면별 반발을 적용합니다. 수납 기어와 플랩은 해당 기체에서만 활성화됩니다. G: 기어, L: 플랩 3단, Y: 자이로, R: Low/High 레이트, F1: 공력 벡터. 송신기 설정에서 추가 USB 버튼/축을 지정할 수 있습니다.
+준비 화면에서 ANGEL F3A, Freewing Vulcan 70mm EDF 6S, FMS P-51 Voodoo 1100mm 4S, FMS P-51 Dago Red 1100mm 4S, FMS F4U-4 Corsair 1700mm 6S를 선택합니다. Dago Red는 Voodoo의 값을 그대로 읽습니다(JSON의 based_on). 다섯 기체 모두 manifest와 개별 JSON을 읽는 동일한 240 Hz 6자유도 강체 엔진을 사용합니다. 좌우 6개씩 주익 스트립, 부위별 공력, 공간 난류, 서보·자이로·배터리, 비대칭 서스펜션과 노면별 반발을 적용합니다. 수납 기어와 플랩은 해당 기체에서만 활성화됩니다. G: 기어, L: 플랩 3단, Y: 자이로, R: Low/High 레이트, F1: 공력 벡터. 송신기 설정에서 추가 USB 버튼/축을 지정할 수 있습니다.
 
 [물리 구현과 입력값 근거](docs/aircraft/Configured-aircraft-integration.md).
 

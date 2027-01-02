@@ -10,6 +10,7 @@ import {aircraftFiles,bodyVertices,thin} from './mesh-points.mjs';
 const SPACING=.065; // below the kerb width, so no gap is wide enough to straddle it
 for(const name of Object.keys(aircraftFiles)){
   const url=new URL('../data/aircrafts/'+name+'.json',import.meta.url),text=fs.readFileSync(url,'utf8'),config=JSON.parse(text);
+  if(config.based_on)continue; // uses the points of the aircraft it is based on
   const f=new ConfiguredFlight(config),region=regionOf(f),cg=f.cg;
   // The wheels stand for legs and gear doors, until a broken leg leaves its stub.
   const isGear=p=>/^Gear_|_Wheel$/.test(p.node),all=bodyVertices(name,config);

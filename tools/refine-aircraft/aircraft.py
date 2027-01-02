@@ -1,9 +1,9 @@
 """Rebuild the game's aircraft meshes from their source GLBs and repair smeared paint.
 
-  python3 aircraft.py angel|voodoo|vulcan|corsair SOURCE.glb OUTPUT.glb
+  python3 aircraft.py angel|voodoo|dago|vulcan|corsair SOURCE.glb OUTPUT.glb
   python3 aircraft.py vulcan vulcan.glb ../../assets/models/vulcan_70mm_optimized.glb
 
-ANGEL, Voodoo and Corsair start from the supplied 2 M triangle originals, Vulcan from the
+ANGEL, Voodoo, Dago Red and Corsair start from the supplied 2 M triangle originals, Vulcan from the
 supplied vulcan.glb (already reduced; only its textures are full size).  Never feed an output back in.
 Needs numpy numba scipy Pillow, `npm i --no-save meshoptimizer`, and FONT_DIR with
 the OFL fonts named below (github.com/google/fonts).
@@ -87,6 +87,110 @@ def voodoo():
     Q=np.array([[0,.2795,.434],[0,.2795,.470],[0,.292,.470],[0,.292,.434]])
     for sx,F in ((1,[[0,2,1],[0,3,2]]),(-1,[[0,1,2],[0,2,3]])):append(m,Q+[sx*.0012,0,0],np.tile([sx,0,0],(4,1)),F,yel)
     return m,None
+def repaint(m,s,ON,targets,extra=None):
+    """Reducing the mesh bends the paint a little.  Read every texel again from the full
+    surface, so that drawn markings can go on the final mesh and stay straight."""
+    from scipy.spatial import cKDTree
+    from shape import dilate
+    P=s.P if extra is None else extra;full=np.hstack([P,s.N*.004]);old,at,facing=s.C,s.P,s.N;detail=ON[s.yy,s.xx];rough=np.array(Image.fromarray(m.mr).resize((2048,2048),Image.BILINEAR))[s.yy,s.xx]
+    reduce(m,targets);s=Paint(m,s.pal);d,i=cKDTree(full).query(np.hstack([s.P,s.N*.004]),k=3,workers=-1);w=1/(d+1e-4)**2;w=(w/w.sum(1,keepdims=True))[:,:,None]
+    s.C=(old[i]*w).sum(1);ON=np.zeros((2048,2048,3));ON[s.yy,s.xx]=unit((detail[i]*w).sum(1))
+    mr=np.zeros((2048,2048,3),np.uint8);mr[s.yy,s.xx]=(rough[i]*w).sum(1);m.mr=half(dilate(mr,s.ok),1024)
+    if extra is not None:s.P=s.P+((at-P)[i]*w).sum(1);s.x,s.y,s.z=s.P.T;s.N=unit((facing[i]*w).sum(1))
+    return s,ON
+def transform_dago(h):
+    """Turn and scale the scan onto the Voodoo's game model: the two are one FMS airframe.
+    The numbers are the best fit of the two scans (median distance 2 mm)."""
+    R=np.array([[1,.000327393,-.000192115],[-.000319051,.999120838,.041921938],[.000205671,-.041921873,.999120871]])
+    h.P=.97733454*(h.P*[-1,1,-1])@R.T+[.00453672,.01631306,-.05077073];h.N=unit(h.N*[-1,1,-1]@R.T)
+def dago_shape(P):
+    """Where the scans differ, follow the Voodoo, so that both can share every flight value:
+    span 1.10 m, spinner position, tyres on y=0 and the place of the tail wheel."""
+    x,y,z=P.T;ax=np.abs(x);o=P.copy()
+    o[:,0]=np.sign(x)*(np.minimum(ax,.1)+np.maximum(ax-.1,0)*(.45/.46115))
+    leg=(ax>.15)&(ax<.2)&(z<-.16);o[:,1]-=.0086*(1-ramp(y,.068,.117))*leg
+    tail=ramp(z,.188,.213)*(1-ramp(z,.285,.40));o[:,1]+=.0098*tail*(1-ramp(y,.098,.125))*(ax<.05)
+    o[:,2]+=.0425*tail*(1-ramp(y,.135,.165))*(ax<.05)-.0105*ramp(-z,.25,.418)*((ax<.06)|(z<-.42))
+    # The scan leaves a 6 mm slot ahead of the elevators; bring the tailplane up to them.
+    slot=ramp(ax,.0272,.0284)*(1-ramp(ax,.1573,.1585))*(z<.405)*(y>.14)*(y<.18);o[:,2]+=.0052*slot*ramp(z,.375,.4005)
+    return o
+def reshape(m,f,e=1e-5):
+    """Move the vertices by f and turn the normals with it."""
+    J=np.stack([(f(m.P+e*k)-f(m.P-e*k))/(2*e) for k in np.eye(3)],2);m.P,m.N=f(m.P),unit(np.linalg.solve(np.swapaxes(J,1,2),m.N[:,:,None])[:,:,0])
+def metal(mask,stops=((0,238),(.42,120),(.46,40),(.62,120),(1,240)),edge=0,rim=(12,12,14)):
+    """Chrome lettering: brightness steps down the picture, optional dark rim."""
+    from PIL import ImageFilter
+    h,w=mask.height,mask.width;g=np.interp(np.arange(h)/h,*zip(*stops));im=np.zeros((h,w,4),np.uint8);a=np.array(mask,float)/255
+    o=np.array(mask.filter(ImageFilter.MaxFilter(2*edge+1)).filter(ImageFilter.GaussianBlur(1.5)),float)/255 if edge else a
+    for k in range(3):im[:,:,k]=rim[k]*(1-a)+g[:,None]*a
+    im[:,:,3]=255*np.maximum(o,a);return Image.fromarray(im)
+def race_four():
+    """Racing number 4, 62 x 96 mm, outline read from the scan."""
+    k=12;im=Image.new('L',(62*k,96*k),0);D=ImageDraw.Draw(im);q=lambda pts:[((z-404)*k,(273-y)*k) for z,y in pts]
+    D.polygon(q([(434.5,271),(460.5,269),(458.7,220),(465.5,218.5),(464.3,196),(455,196.5),(453.8,178.5),(431.5,179.5),(433,199),(415,200),(408.5,203.5),(405.8,211),(407,222)]),fill=255)
+    D.polygon(q([(447.5,252),(430.8,223.5),(434.5,218.5),(446,219.5)]),fill=0);D.line(q([(447.5,252),(451.5,268.5)]),fill=0,width=k)
+    return metal(im,((0,232),(.25,205),(.52,120),(.545,45),(.63,80),(.78,190),(1,238)))
+def us_flag():
+    im=Image.new('RGBA',(260,137),(232,232,232,255));D=ImageDraw.Draw(im);s=137/13
+    for i in range(0,13,2):D.rectangle([0,i*s,260,(i+1)*s-1],fill=(190,30,45,255))
+    D.rectangle([0,0,104,7*s],fill=(40,50,105,255))
+    for r in range(9):
+        for c in range(6-r%2):x=(c+.5+.5*(r%2))*104/6;y=(r+1)*7*s/10;D.ellipse([x-2.6,y-2.6,x+2.6,y+2.6],fill=(232,232,232,255))
+    return im
+def shell_wings():
+    im=Image.new('RGBA',(660,150),(238,190,20,0));D=ImageDraw.Draw(im);c=(238,190,20,255)
+    for sx in (-1,1):
+        for i in range(4):D.polygon([(330+sx*30,40+i*20),(330+sx*(325-i*55),8+i*25),(330+sx*(300-i*55),24+i*25),(330+sx*30,58+i*20)],fill=c)
+    D.pieslice([262,10,398,146],180,360,fill=c);D.polygon([(262,78),(398,78),(355,125),(305,125)],fill=c)
+    for a in (-50,-25,0,25,50):D.line([(330,122),(330+68*np.sin(np.radians(a)),78-68*np.cos(np.radians(a))+6)],fill=(200,40,25,255),width=4)
+    return im
+def dago():
+    """Same airframe as the Voodoo in Dago Red paint. Unreadable lettering is set again only
+    where the maker's photographs show the words; the left cowl names stay off."""
+    m=Model(SOURCE);m.color=half(m.color,2048);m.mr=half(m.mr,1024);transform_dago(m)
+    s=Paint(m,[(236,24,5),(122,13,18),(244,191,2),(74,40,100),(229,224,222),(12,11,12)]);R,M,Y,V,W,K=range(6);ax=np.abs(s.x);hull=ax<.06;side=np.abs(s.N[:,0])>.3
+    flat=np.zeros(len(s.P),bool)
+    def put(mask,c):
+        nonlocal flat;s.fill(mask,c);flat|=mask
+    L=s.label();r=np.hypot(s.x,s.y-.213);rotor=s.z<-.4195
+    put(hull&s.box(z=(-.345,-.195),y=(.205,.2455))&(s.y>.2185-.085*(s.z+.39))&(L!=M),R)   # smeared name
+    put(hull&s.box(z=(-.415,-.39),y=(.19,.235)),R)
+    put(hull&s.box(z=(-.165,.03),y=(.188,.240))&(s.y>.1885)&~s.box(z=(-.17,-.012),y=(.2185,1)),R)   # crew names, flag
+    put(hull&s.box(z=(.19,.272),y=(.1655,.191))&(L!=V)&((s.z<.235)|(s.y>.168)),R)
+    put(hull&s.box(z=(-.022,.016),y=(.2135,.240))&((L==W)|(L==V))&(s.C.sum(1)>150),R)
+    put(s.box(z=(-.42,-.385),x=(-.02,.02),y=(.14,.164))&(s.N[:,1]<-.3),M)
+    low=.1665-.06*np.clip(-.30-s.z,0,1);put(hull&s.box(z=(-.397,-.255),y=(.12,.1655))&(s.y<low)&((L==W)|(L==K)|(L==Y)|(L==V)),M)
+    put(hull&s.box(z=(-.394,-.36),y=(.148,.166))&(s.y<low-.0015),M)
+    put(s.box(z=(-.4135,-.406),y=(.15,.1765))&hull,M)
+    put(s.box(z=(.1165,.14),x=(-.03,.03),y=(-1,.097))&(s.N[:,1]<-.3),Y)
+    put(hull&side&s.box(z=(.325,.361),y=(.1095,.1172)),W)
+    s.mirror(s.box(x=(0,.03),z=(.322,.366),y=(.1172,.150))&side,0.)
+    fin=s.box(x=(-.02,.02),z=(.395,.4925),y=(.1755,.290));put(fin&(s.label()!=V)&~((s.label()==W)&(s.z>.475)&(s.y<.185)),R)
+    canopy=hull&(L==K)&s.box(y=(.21,1),z=(-.13,.0));exhaust=hull&(L==K)&s.box(y=(.185,.225),z=(-.40,-.28))
+    flames=hull&s.box(z=(-.42,.5),y=(.098,.1925))&((s.z>-.27)&(s.y>.1)|(s.y>low));gear=(ax>.14)&(ax<.21)&(s.z<-.15)&(s.y<.1175)
+    tailgear=s.box(x=(-.02,.02),y=(-1,.101),z=(.24,.28));links=(ax>.15)&(s.y<.15)&(s.z>-.115)&(L!=R)
+    hub=np.hypot(s.y-.0787,s.z-.2602);wheel=tailgear&(s.y<.0935);s.fill(wheel,K);s.fill(wheel&(ax<.0045)&(hub<.0062)&(np.abs(s.N[:,0])>.5),W);s.fill(wheel&(ax>.0045),(150,150,152))
+    s.clean(canopy|exhaust|flames|gear|tailgear|links|rotor,.0009,2)
+    spin=rotor&(r<.0375);s.fill(spin,(214,215,218));blade=rotor&~spin;s.fill(blade,(20,20,21));silver=blade&(r>.083)&(s.N[:,2]<0);s.fill(silver,(206,208,211))
+    # Chrome spinner, satin paint.
+    gy,gx=s.yy//2,s.xx//2
+    for q,rough,met in ((~rotor&~canopy&~exhaust&~gear&~tailgear,105,0),(canopy,38,0),(spin,36,255),(silver,80,60),(blade&~silver,120,0)):m.mr[gy[q],gx[q]]=[0,rough,met]
+    full=dago_shape(s.P);reshape(m,dago_shape);split_rotor(m,-.430,(0,.213),.0372,'P51_Dago_Red_1100mm');ON,ok=detail_normals(m);smooth_detail(m,ON,s,flat)
+    s,ON=repaint(m,s,ON,(125000,2600,6000),full)   # positions of the markings below are those of the scan
+    PA,BI,BC,CR,JO='PaytoneOne-Regular.ttf','BarlowCondensed-SemiBoldItalic.ttf','BarlowCondensed-SemiBold.ttf','CrimsonText-Bold.ttf','Jost%5Bwght%5D.ttf';white=(238,234,232)
+    name=text('Dago Red',PA,white,size=340,shear=.06,track=4).getchannel('A');pad=Image.new('L',(name.width+40,name.height+40));pad.paste(name,(20,20));name=metal(pad,((0,240),(.40,150),(.45,60),(.60,105),(.85,235),(1,240)),edge=13)
+    four=race_four();flag=us_flag();wings=shell_wings()
+    for view,sg in (('left',-1),('right',1)):
+        own=s.x*sg>0;put_=lambda at,w,im,a=0:s.decal(view,at,w,im,a*sg,-1,own)   # also into the panel lines
+        put_((-.2715,.2265),.129,name,4.2);put_((.4345,.225),.062,four);put_((-.0015,.2265),.026,flag,9)
+        put_((.2325,.1805),.052,wings,8);put_((.2325,.1725),.037,text('AeroShell',JO,white,axis=[700]),8)
+        put_((.3425,.1133),.030,text('N5410V',BC,(30,26,40)),0)
+        put_((-.0630,.2105),.046,text('PDAU SKIP HOLM',CR,white),6);put_((-.0630,.2056),.050,text('BRUCE LOCKWOOD',CR,white),6)
+        put_((-.0650,.1975),.064,text('2003 THOMPSON TROPHY WINNER',BI,white),5);put_((-.0650,.1926),.034,text('512.164 M.P.H',BI,white),5)
+    s.decal('right',(-.1440,.2145),.027,text('Rescue',DA,white,stroke=6),3,-1,own)
+    for t,z,y,w in (('DEDE WILSON',-.345,.1605,.025),('GODFREY TRACKING',-.302,.1600,.036),('CAROL BLAND',-.3035,.1550,.025),('PETE MINGO-LIZ',-.3050,.1500,.030),('MARK KALLIO',-.3165,.1450,.025),('MARGARET WATT',-.3185,.1400,.031)):s.decal('right',(z,y),w,text(t,BI,white),0,-1,own)
+    s.decal('bot',(.440,-.137),.066,four,90,-.35)
+    ok=s.ok;s.finish();encode(m,ON,ok);return m,None
 def transform_corsair(h,pitch=7.3):
     """Original faces the other way, has an arbitrary scale and sits 7.3 degrees nose up
     (read from the chords of wing and tail plane). Level it: -Z is the datum line, tyres at y=0.
@@ -128,13 +232,7 @@ def corsair():
                  (s.y>.3222+(s.z-.6)*.0957)&s.box(z=(.690,.722),y=(.32,.346))&(ax<.03),
                  s.box(x=(-.03,0),z=(.545,.6005),y=(.364,.378)),side&s.box(x=(-.2,0),z=(-.2835,-.2435),y=(.237,.249))):erase(zone)
     smooth_detail(m,ON,s,flat,.003)
-    # Reducing the mesh bends the paint a little. Read every texel again from the full
-    # surface, then place the drawn markings on the final mesh so that they stay straight.
-    full=np.hstack([s.P,s.N*.004]);old=s.C;detail=ON[s.yy,s.xx];rough=np.array(Image.fromarray(m.mr).resize((2048,2048),Image.BILINEAR))[s.yy,s.xx]
-    reduce(m,(125000,1800,5000));s=Paint(m,s.pal);d,i=cKDTree(full).query(np.hstack([s.P,s.N*.004]),k=3,workers=-1);w=1/(d+1e-4)**2;w=(w/w.sum(1,keepdims=True))[:,:,None]
-    from shape import dilate
-    s.C=(old[i]*w).sum(1);ON=np.zeros((2048,2048,3));ON[s.yy,s.xx]=unit((detail[i]*w).sum(1))
-    mr=np.zeros((2048,2048,3),np.uint8);mr[s.yy,s.xx]=(rough[i]*w).sum(1);m.mr=half(dilate(mr,s.ok),1024)
+    s,ON=repaint(m,s,ON,(125000,1800,5000))
     star=insignia((33,32,89),(226,226,226),(190,40,48));code=text('66 F','BarlowCondensed-SemiBold.ttf',(226,226,226),sx=1.15)
     # The wing chord shrinks by 4.6 % against the span when the tool sets the final size.
     star,code=[q.resize((q.width,round(q.height/.954)),Image.LANCZOS) for q in (star,code)]

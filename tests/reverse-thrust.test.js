@@ -8,9 +8,10 @@ import {RateSettings} from '../src/input/RateSettings.js';
 import {AircraftSwitches} from '../src/input/AircraftSwitches.js';
 import {aircraftVoice,sourceAtPilot} from '../src/audio/Acoustics.js';
 import {FlightRecorder,refly} from '../src/replay/FlightRecording.js';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
 const names=['angel_f3a','fms_voodoo_1100mm','fms_f4u_corsair_1400mm','freewing_vulcan_70mm'];
-const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const config=n=>aircraftConfig(n);
 const ground={sample:()=>({hit:true,surface:'runway',height:0,normal:new Vector3(0,1,0)})};
 const run=(f,seconds,throttle,options,speed=0)=>{let r;for(let i=0;i<seconds/dt;i++)r=f.motor.update(throttle,speed,dt,1.225,options);return r;};
 

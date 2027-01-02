@@ -7,8 +7,9 @@ import {grounds} from '../src/physics/Damage.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {ConfiguredPowertrain} from '../src/physics/ConfiguredPowertrain.js';
 import {AircraftSwitches} from '../src/input/AircraftSwitches.js';
+import {aircraftConfig} from '../tools/aircraft-config.mjs';
 
-const read=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const read=n=>aircraftConfig(n);
 const voodoo=()=>read('fms_voodoo_1100mm'),G=9.81;
 const ground=surface=>({sample:()=>({hit:true,surface,height:0,normal:new Vector3(0,1,0)})});
 // Positive is nose right, degrees.

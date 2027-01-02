@@ -1,0 +1,23 @@
+{
+  "based_on": "fms_voodoo_1100mm.json",
+  "aircraft_id": "fms_p51_dago_red_1100mm_4s",
+  "display_name": "FMS P-51 Dago Red 1100 mm",
+  "sku": "FMM134PX",
+  "model_asset": {
+    "file": "dago_red_rigged.glb",
+    "root_node": "P51_Dago_Red_1100mm",
+    "visual_propeller": {
+      "hub_xyz": [
+        0,
+        0.213,
+        -0.449
+      ],
+      "visual_radius_m": 0.1465
+    },
+    "glb_bounds_m": {
+      "width_x": 1.1,
+      "height_y": 0.323,
+      "length_z": 0.997
+    }
+  }
+}

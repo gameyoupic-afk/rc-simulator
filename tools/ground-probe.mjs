@@ -7,12 +7,13 @@ import {AirfieldSurfaceQuery} from '../src/airfields/AirfieldSurfaceQuery.js';
 import {world} from '../src/airfields/SagotRiLayout.js';
 import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
+import {aircraftConfig} from './aircraft-config.mjs';
 
 const scene=new Scene();createRunway(scene,true);
 const query=new AirfieldSurfaceQuery(scene);
 const meadow={sampleGround:()=>({hit:true,surface:'grass',height:0,normal:new Vector3(0,1,0)})};
-const names=['angel_f3a','fms_voodoo_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
-const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const names=['angel_f3a','fms_voodoo_1100mm','fms_dago_red_1100mm','freewing_vulcan_70mm','fms_f4u_corsair_1400mm'];
+const config=n=>aircraftConfig(n);
 const turn=new Quaternion(),up=new Vector3(0,1,0);
 
 export function run(f,seconds=5,command={}){

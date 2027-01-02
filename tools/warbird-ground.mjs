@@ -7,11 +7,12 @@ import {Vector3} from 'three';
 import {ConfiguredFlight} from '../src/core/ConfiguredFlight.js';
 import {FLIGHT_STEP as dt} from '../src/core/PhysicsClock.js';
 import {KeyRudder} from '../src/input/KeyRudder.js';
+import {aircraftConfig} from './aircraft-config.mjs';
 
 export const warbirds=['fms_voodoo_1100mm','fms_f4u_corsair_1400mm'];
 const DEG=180/Math.PI,clamp=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
 const ground={sample:()=>({hit:true,surface:'runway',height:0,normal:new Vector3(0,1,0)})};
-const config=n=>JSON.parse(fs.readFileSync(new URL('../data/aircrafts/'+n+'.json',import.meta.url)));
+const config=n=>aircraftConfig(n);
 // Positive is nose right, degrees.
 export const heading=({quaternion:q})=>Math.atan2(-2*(q.x*q.z+q.w*q.y),1-2*(q.x*q.x+q.y*q.y))*DEG;
 const bank=f=>Math.asin(new Vector3(1,0,0).applyQuaternion(f.quaternion).y)*DEG;
