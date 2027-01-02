@@ -50,4 +50,4 @@
 - `assets/obstacles/green_container.glb`, `green_container_far.glb`: 사용자가 비행장 장애물로 쓰도록 제공한 철제 컨테이너 모델을 같은 도구로 줄이고, 사용자 요청대로 앞뒤를 막고 위 뚜껑을 가운데로 열리는 양쪽 문으로 바꾼 파생본이다. 원본은 저장소에 포함하지 않는다. 별도의 외부 재사용 허가는 확인되지 않았다.
 
 ## Spectator hands (2027-01-02)
-- `assets/spectator/hands.glb`: two poses derived with `tools/spectator-hand/build.py` from the generic hand of [@webxr-input-profiles/assets 1.0.20](https://www.npmjs.com/package/@webxr-input-profiles/assets), MIT License, Copyright (c) 2019 Amazon. The knit of the glove, the sleeve, the paper cup, the coffee, the fish cake and the steam are made by the code in `src/spectator`.
+- `assets/spectator/*.webp`: cut with `tools/spectator-hand/cut.py` from two pictures the user supplied for this game (a hand with a paper cup, a hand with a fish cake skewer). The originals are not in the repository. No separate permission for reuse elsewhere has been confirmed.

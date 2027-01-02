@@ -1,16 +1,39 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {CUP,cup,skewer,knit,wool,sleeve} from './Treats.js';
 
-const url=new URL('../../assets/spectator/hands.glb',import.meta.url).href;
+const folder=new URL('../../assets/spectator/',import.meta.url);
 export const HOLD=['coffee','oden','none'];
-const clamp=THREE.MathUtils.clamp,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-// Where the cup or stick rests in the view, and where it goes for a sip or bite:
-// metres right, up and away, then turns in radians.
-const poses={
-  coffee:{rest:[.135,-.118,-.47,.16,-.5,.02],mouth:[.03,-.125,-.2,.75,-.3,.12]},
-  oden:{rest:[.165,-.165,-.5,.1,-.55,.2],mouth:[.04,-.2,-.24,-.12,-.35,.5]}
+const clamp=THREE.MathUtils.clamp,mix=THREE.MathUtils.lerp,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// The pictures the user chose, cut out by tools/spectator-hand/cut.py. All lengths are
+// shares of the screen height. size: height of the picture, x: from the middle to the
+// right as a share of the width, top: its upper edge from the middle, turn in radians.
+// The lower edge of the sleeve always has to stay below the screen.
+export const ITEMS={
+  coffee:{pictures:['coffee'],shape:500/675,steam:[.42,.82],spread:.05,
+    rest:{size:.63,x:.235,top:.12,turn:-.07},mouth:{size:1.12,x:.06,top:-.06,turn:.1}},
+  oden:{pictures:['oden-0','oden-1','oden-2'],shape:530/887,steam:[.34,.84],spread:.05,
+    rest:{size:.74,x:.25,top:.2,turn:0},mouth:{size:1.25,x:.1,top:.02,turn:-.12}}
 };
+export function place(item,up,aspect){
+  const {rest,mouth}=ITEMS[item],narrow=clamp(aspect/1.25,.62,1),at=key=>mix(rest[key],mouth[key],up);
+  const size=at('size')*narrow,top=-.5+(at('top')+.5)*narrow;
+  const turn=at('turn'),tilt=Math.abs(turn)+.05,slack=.04;
+  // Low enough that neither corner of the sleeve comes up when the hand moves.
+  const y=Math.min(top-size/2,-.5-slack+size/2*(Math.cos(tilt)-ITEMS[item].shape*Math.sin(tilt)));
+  return {size,x:at('x')*aspect,y,turn};
+}
+// Daylight leaves the photograph as it is; dusk and night take light and colour away.
+export function daylight(sun,sky,out){
+  const s=sun.intensity*.24,k=sky.intensity*.3;
+  out.setRGB(sun.color.r*s+sky.color.r*k,sun.color.g*s+sky.color.g*k,sun.color.b*s+sky.color.b*k);
+  const level=Math.max(out.r,out.g,out.b,1e-4);
+  return out.multiplyScalar(Math.min(1,.05+level)/level);
+}
+const handVertex=`varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const handFragment=`uniform sampler2D picture;uniform vec3 light;uniform vec2 side;varying vec2 at;
+void main(){vec4 c=texture2D(picture,at);if(c.a<.004)discard;
+  gl_FragColor=vec4(c.rgb*light*(1.+dot(at-.5,side)),c.a);
+  #include <colorspace_fragment>
+}`;
 const puffVertex=`attribute vec4 puff;uniform vec2 zoom;varying vec2 at;varying float fade;
 void main(){at=position.xy;fade=puff.w;vec4 p=modelViewMatrix*vec4(puff.xyz,1.);p.xy+=position.xy*zoom.x;gl_Position=projectionMatrix*p;}`;
 const puffFragment=`uniform vec3 tint;uniform float time;varying vec2 at;varying float fade;
@@ -52,81 +75,65 @@ class Steam {
 
 // What the spectator holds. It is drawn over the finished picture with a lens of its
 // own, so that zooming in on an aircraft does not enlarge the hand.
+const DEPTH=.5,FOV=38,SCREEN=2*DEPTH*Math.tan(FOV*Math.PI/360);
 export class SpectatorHand {
   constructor(renderer){
-    this.renderer=renderer;this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(38,1,.02,3);
-    this.sun=new THREE.DirectionalLight();this.sky=new THREE.HemisphereLight();
-    this.body=new THREE.Group();this.scene.add(this.sun,this.sun.target,this.sky,this.body);
-    this.held='coffee';this.raise=0;this.lag=new THREE.Vector2();this.time=0;this.sip=null;this.change=1;this.bites=0;
-    this.light=new THREE.Color();this.at=new THREE.Vector3();this.turn=new THREE.Euler();
+    this.renderer=renderer;this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(FOV,1,.02,3);
+    this.held='coffee';this.lag=new THREE.Vector2();this.time=0;this.sip=null;this.change=1;this.bites=0;
+    this.light=new THREE.Color();this.at=new THREE.Vector3();this.flow=new THREE.Vector3();this.sunSide=new THREE.Vector3();this.inverse=new THREE.Quaternion();
   }
   async load(){
     if(this.loading)return this.loading;
-    this.loading=new GLTFLoader().loadAsync(url).then(gltf=>{
-      const glove=wool(knit());this.items={};
-      for(const [name,hand,thing] of [['coffee','hand_cup',cup()],['oden','hand_stick',skewer()]]){
-        const mesh=gltf.scene.getObjectByName(hand),group=new THREE.Group();
-        mesh.material=glove;
-        const arm=sleeve(new THREE.Vector3(name==='coffee'?.062:.034,name==='coffee'?.007:.007,.088));
-        arm.rotation.set(.5,.12,0);
-        group.add(mesh,thing,arm);group.visible=false;this.items[name]={group,thing};this.body.add(group);
-      }
-      this.steam=new Steam();this.body.add(this.steam.mesh);
-      this.ready=true;
-    }).catch(error=>{this.loading=null;console.warn('관전자 손 모델 로딩 실패',error);});
+    const loader=new THREE.TextureLoader(),names=Object.values(ITEMS).flatMap(item=>item.pictures);
+    this.loading=Promise.all(names.map(name=>loader.loadAsync(new URL(name+'.webp',folder).href))).then(list=>{
+      this.pictures=new Map(list.map((t,i)=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;this.renderer.initTexture(t);return [names[i],t];}));
+      this.uniforms={picture:{value:list[0]},light:{value:new THREE.Color()},side:{value:new THREE.Vector2()}};
+      this.hand=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({uniforms:this.uniforms,vertexShader:handVertex,fragmentShader:handFragment,transparent:true,depthWrite:false,depthTest:false,toneMapped:false}));
+      this.steam=new Steam();this.scene.add(this.hand,this.steam.mesh);this.ready=true;
+    }).catch(error=>{this.loading=null;console.warn('관전자 손 그림 로딩 실패',error);});
     return this.loading;
   }
-  hold(name){if(name===this.held)return;this.next=name;this.sip=null;}
+  hold(name){this.next=name===this.held?null:name;this.sip=null;}
   // One sip or bite; false while nothing is held or the last is not finished.
   taste(){
-    if(!this.items?.[this.held]||this.sip!==null||this.next)return false;
+    if(!this.ready||!ITEMS[this.held]||this.sip!==null||this.next)return false;
     this.sip=0;return true;
   }
-  swallow(){
-    const {thing}=this.items[this.held];
-    this.bites++;
-    if(this.held==='oden'){const {cake,cakes}=thing.userData;cake.geometry=cakes[this.bites%cakes.length];}
-    else{const left=1-.28*(this.bites%4),{level,source}=thing.userData;level.position.y=source.y=CUP.surface-.05*(1-left);level.scale.setScalar(1-.27*(1-left));}
-  }
   // view: the main camera. turned: how far the gaze moved this frame, [yaw, pitch].
-  update(dt,view,turned,{sun,sky,scene,wind,zoom}){
+  update(dt,view,turned,{sun,sky,wind,zoom}){
     if(!this.ready)return;
     this.time+=dt;
     // The old thing goes down, the new one comes up.
     this.change=clamp(this.change+(this.next?-1:1)*dt*3.2,0,1);
-    if(this.next&&!this.change){this.held=this.next;this.next=null;this.bites=0;
-      if(this.held==='oden'){const {cake,cakes}=this.items.oden.thing.userData;cake.geometry=cakes[0];}}
+    if(this.next&&!this.change){this.held=this.next;this.next=null;this.bites=0;}
     if(this.sip!==null){
       const before=this.sip;this.sip+=dt/2.6;
-      if(before<.5&&this.sip>=.5)this.swallow();
+      if(before<.5&&this.sip>=.5)this.bites++;
       if(this.sip>=1)this.sip=null;
     }
-    for(const [name,{group}] of Object.entries(this.items))group.visible=name===this.held;
-    const item=this.items[this.held];this.shown=!!item;this.steam.mesh.visible=this.shown;
+    const item=ITEMS[this.held];this.shown=!!item;
     if(!item)return;
     const s=this.sip??0,up=THREE.MathUtils.smoothstep(s,.04,.4)*(1-THREE.MathUtils.smoothstep(s,.62,.97));
-    const {rest,mouth}=poses[this.held],mix=i=>THREE.MathUtils.lerp(rest[i],mouth[i],up);
     // A hand follows the head with a little delay, and breathes.
     const keep=Math.exp(-dt*7);
-    this.lag.x=clamp((this.lag.x+wrap(turned[0]))*keep,-.16,.16);this.lag.y=clamp((this.lag.y+turned[1])*keep,-.12,.12);
-    const breath=Math.sin(this.time*1.5),drift=Math.sin(this.time*.63+1),low=(1-THREE.MathUtils.smoothstep(this.change,0,1))*.3+zoom*.035;
-    const narrow=clamp(view.aspect/1.6,.42,1);
-    item.group.position.set(mix(0)*narrow+.0016*drift+this.lag.x*.16,mix(1)+.0022*breath-this.lag.y*.13-low,mix(2));
-    this.turn.set(mix(3)+.006*breath+this.lag.y*.25,mix(4)+.008*drift,mix(5)-this.lag.x*.35,'YXZ');
-    item.group.quaternion.setFromEuler(this.turn);
+    this.lag.x=clamp((this.lag.x+wrap(turned[0]))*keep,-.16,.16);this.lag.y=clamp((this.lag.y+turned[1])*keep,-.1,.12);
+    const breath=Math.sin(this.time*1.5),drift=Math.sin(this.time*.63+1),low=(1-THREE.MathUtils.smoothstep(this.change,0,1))*.8+zoom*.07;
+    const p=place(this.held,up,view.aspect),{hand,uniforms}=this;
+    hand.scale.set(p.size*item.shape*SCREEN,p.size*SCREEN,1);
+    hand.position.set((p.x+.004*drift+this.lag.x*.45)*SCREEN,(p.y+.005*breath-this.lag.y*.3-low)*SCREEN,-DEPTH);
+    hand.rotation.z=p.turn-this.lag.x*.25+.006*drift;
+    hand.updateMatrix();
     this.camera.aspect=view.aspect;this.camera.updateProjectionMatrix();
-    // Keep directions of the world, so that sun, sky and wind need no conversion.
-    this.camera.position.set(0,0,0);this.camera.quaternion.copy(view.quaternion);this.body.quaternion.copy(view.quaternion);
-    this.sun.color.copy(sun.color);this.sun.intensity=sun.intensity;this.sun.position.subVectors(sun.position,sun.target.position).normalize();
-    this.sky.color.copy(sky.color);this.sky.groundColor.copy(sky.groundColor);this.sky.intensity=sky.intensity;
-    this.scene.environment=scene.environment;this.scene.environmentIntensity=scene.environmentIntensity;
-    // Steam lives in the view frame as well; bring the wind there.
-    const source=item.thing.userData;item.group.updateMatrix();
-    this.at.copy(source.source).applyMatrix4(item.group.matrix);
-    this.flow??=new THREE.Vector3();this.inverse??=new THREE.Quaternion();
-    this.flow.copy(wind).applyQuaternion(this.inverse.copy(view.quaternion).invert());
-    const glow=Math.min(1,(sky.intensity*.32+sun.intensity*.14));
-    this.steam.update(dt,this.at,source.spread,this.flow,this.light.setRGB(1,1,1).multiplyScalar(.12+.88*glow));
+    uniforms.picture.value=this.pictures.get(item.pictures[this.bites%item.pictures.length]);
+    daylight(sun,sky,this.light);
+    uniforms.light.value.copy(this.light).multiplyScalar(this.renderer.toneMappingExposure/.92);
+    // Sun and wind are known in the world; the hand lives in the view.
+    this.inverse.copy(view.quaternion).invert();
+    this.sunSide.subVectors(sun.position,sun.target.position).normalize().applyQuaternion(this.inverse);
+    uniforms.side.value.set(this.sunSide.x,this.sunSide.y).multiplyScalar(.3*Math.min(1,sun.intensity/2));
+    this.flow.copy(wind).applyQuaternion(this.inverse);
+    this.at.set(item.steam[0]-.5,item.steam[1]-.5,0).applyMatrix4(hand.matrix);this.at.z+=.01;
+    this.steam.update(dt,this.at,item.spread*SCREEN*p.size*2,this.flow,this.light);
   }
   render(){
     if(!this.ready||!this.shown)return;

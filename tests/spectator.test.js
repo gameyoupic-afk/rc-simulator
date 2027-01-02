@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {Color} from 'three';
+import {statSync} from 'node:fs';
 import {Gaze,WIDE,CLOSEST,LOW,HIGH} from '../src/spectator/Gaze.js';
-import {fishCake,sheetPath,ODEN} from '../src/spectator/Treats.js';
+import {ITEMS,place,daylight} from '../src/spectator/SpectatorHand.js';
 import {SimField} from '../src/net/SimField.js';
 
 const none={roll:0,pitch:0,yaw:0},run=(g,stick,seconds,zoom=0,target=null)=>{for(let i=0;i<seconds*60;i++)g.update(1/60,{...none,...stick},zoom,target);return g;};
@@ -29,19 +30,25 @@ test('following keeps the aircraft in view until the stick is moved',()=>{
   assert(Math.abs(g.yaw-.6*t)<.02,'off by '+(g.yaw-.6*t));assert(Math.abs(.3-g.pitch)*180/Math.PI<g.fov/2);
   g.update(1/60,{...none,roll:.8},0,{yaw:.6*t,pitch:.3,distance:60});assert(g.moved);
 });
-test('bites take the fish cake off the top',()=>{
-  const top=n=>{const g=fishCake(n);g.computeBoundingBox();assert(!g.attributes.position.array.some(Number.isNaN));return g.boundingBox.max.y;};
-  const heights=[6,4.4,2.8,1.3].map(top);for(let i=1;i<4;i++)assert(heights[i]<heights[i-1]-.015);
-  assert(Math.abs(sheetPath(0)[1]-ODEN.from)<1e-9);
-});
 test('a spectator has no seat among the pilots',()=>{
   const field=new SimField({catalog:[{ready:true,aircraft_id:'a'}],onChange(){},onState(){}});
   field.watch=true;field.open();assert.equal(field.slot,-1);assert.equal(field.roster.size,5);assert(!field.roster.has(0));field.close();
   field.watch=false;field.open();assert.equal(field.slot,0);assert.equal(field.roster.size,6);field.close();
 });
-test('both hands come with the relaxed shape that the knit follows',()=>{
-  const file=readFileSync(new URL('../assets/spectator/hands.glb',import.meta.url)),json=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
-  assert.deepEqual(json.nodes.map(n=>n.name),['hand_cup','hand_stick']);
-  for(const m of json.meshes)assert('_REST' in m.primitives[0].attributes);
-  assert(file.length<700000);
+test('the cut end of the sleeve never shows, whatever the window or the movement',()=>{
+  for(const item of Object.keys(ITEMS))for(const aspect of [.46,.75,1.33,1.78,2.4])for(let up=0;up<=1;up+=.1){
+    const p=place(item,up,aspect),half=p.size*ITEMS[item].shape/2;
+    // Lag, breath and tilt at their largest, for both lower corners.
+    for(const turn of [p.turn-.046,p.turn+.046])for(const side of [-1,1]){
+      const y=p.y+.035-p.size/2*Math.cos(turn)+side*half*Math.sin(turn);
+      assert(y<-.5,`${item} ${aspect} ${up.toFixed(1)} ${y.toFixed(3)}`);
+    }
+  }
+});
+test('daylight leaves the photograph alone, night darkens it',()=>{
+  const light=(sun,sky)=>daylight({color:new Color(1,.97,.9),intensity:sun},{color:new Color(.8,.9,1),intensity:sky},new Color());
+  assert(light(4,1).g>.9);assert(Math.max(...light(0,.15).toArray())<.2);
+});
+test('every picture is there and small',()=>{
+  for(const {pictures} of Object.values(ITEMS))for(const name of pictures)assert(statSync(new URL('../assets/spectator/'+name+'.webp',import.meta.url)).size<200000);
 });

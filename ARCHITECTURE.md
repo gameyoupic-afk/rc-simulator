@@ -59,4 +59,4 @@ manifest.json → Registry → ConfiguredFlight / ConfiguredPowertrain / FlightC
 
 `src/net/Multiplayer.js`가 명단, 상대 기체(`Fleet`), 네임택(`Bubbles`), 공통 바람을 묶고 `FieldLink`가 서버와 연결한다. 서버(`server/src/index.js`)는 물리를 계산하지 않고 자리와 자세만 중계한다. 누가 들어올 수 있는지는 서버의 `pilot()` 한 곳에서 정한다. 시험: `server/`에서 `npm run dev` 뒤 `node check.mjs`, 게임은 `?multi=local`.
 
-관전(`src/spectator/`)은 자리 번호 -1로 들어오는 접속이다(`watch=1`). 서버는 관전자를 좌석과 따로 세고 `crowd` 메시지로 이름만 알리며, 관전자가 보낸 자세는 버린다. 관전자가 있으면 혼자 나는 사람도 자세를 보내지만 그 사람의 바람과 하늘은 바뀌지 않는다. 물리, 기록, 좌석은 관전 중에 멈춘다. 손과 컵은 자기 렌즈를 쓰는 별도 장면으로 마지막에 덧그리므로 확대해도 커지지 않는다. 손 자세는 `tools/spectator-hand/build.py`가 만든다.
+관전(`src/spectator/`)은 자리 번호 -1로 들어오는 접속이다(`watch=1`). 서버는 관전자를 좌석과 따로 세고 `crowd` 메시지로 이름만 알리며, 관전자가 보낸 자세는 버린다. 관전자가 있으면 혼자 나는 사람도 자세를 보내지만 그 사람의 바람과 하늘은 바뀌지 않는다. 물리, 기록, 좌석은 관전 중에 멈춘다. 손은 사용자가 준 그림에서 배경을 지운 것(`tools/spectator-hand/cut.py`)이고, 자기 렌즈를 쓰는 별도 장면으로 마지막에 덧그리므로 확대해도 커지지 않는다. 밝기와 색은 태양과 하늘빛을 따른다.
