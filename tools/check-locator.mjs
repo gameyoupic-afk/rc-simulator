@@ -76,7 +76,7 @@ try{
     for(const [value,name] of [[1,'아래'],[-1,'위']]){await axis(5,value);await part('플랩','SD '+name);}
     await axis(5,0);await part('플랩','SD 중간');
     await shot('owner');
-    await axis(4,-1);await part('기어','SC 위');await shot('gear');
+    await axis(4,-1);await part('기어','SC 위');assert.ok(await page.evaluate(()=>document.querySelector('.tx-spots').hidden));await shot('gear');
     await axis(4,1);await part('기어','SC 아래');
     await page.click('[data-switch=flap] [data-look]');await page.waitForFunction(()=>document.querySelector('#servo-part').textContent==='플랩');
     // A three-position switch on a button has no middle, and says what to do.

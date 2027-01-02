@@ -304,8 +304,9 @@ export class InputLocator {
       row.querySelector('[data-cancel-link]').hidden=!active;
       this.details(key);
     }
-    // Number of positions of every switch while a row is in use.
-    this.spots.hidden=!this.device||!this.row||!!linking;
+    // Number of positions of every switch while a row is in use. They make way
+    // for a lever that is being moved.
+    this.spots.hidden=!this.device||!this.row||!!linking||!!this.live;
     this.radio.host.setAttribute('role',this.spots.hidden?'img':'group');
     for(const spot of this.spots.children){
       const id=spot.dataset.spot;
