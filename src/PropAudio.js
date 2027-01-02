@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {profiles,sourceAtPilot,SoundPath} from './audio/Acoustics.js';
+import {profiles,aircraftVoice,sourceAtPilot,SoundPath} from './audio/Acoustics.js';
 import {FieldAmbience,noiseBuffer,noiseBand} from './audio/FieldAmbience.js';
 
 export class PropAudio {
@@ -16,11 +16,7 @@ export class PropAudio {
   }
   setAircraft(type,flight){
     this.type=type;
-    const base=profiles[type],motor=flight?.motor;
-    const blades=motor?.blades;
-    this.profile={...base,rated:flight?.config?flight.power.ratedRPM:base.rated,
-      tones:type==='edf'?[[1,.035],[2,.021],[6,.015],[blades??12,.11],[(blades??12)*2,.012]]:
-        blades?[[1,.045],[blades,.235],[blades*2,.1],[blades*3,.052],[7,.028],[14,.015]]:base.tones};
+    this.profile=aircraftVoice(type,flight?.config,flight?.power?.ratedRPM);
     if(this.ctx){this.rebuildTones();this.wash.bandwidth.value=this.profile.bandwidth;}
     this.reset();
   }
@@ -103,6 +99,7 @@ export class PropAudio {
     const buffer=this.noise=noiseBuffer(c);
     this.whoosh=noiseBand(c,this.filter,buffer,850,1.4,1.9);
     this.wash=noiseBand(c,this.motor,buffer,this.profile.center,this.profile.bandwidth,.6);
+    this.body=noiseBand(c,this.motor,buffer,this.profile.bodyHz,.9,3.1);
     this.field=new FieldAmbience(c,this.master,buffer);
   }
   update(flight,wind,hour,paused,t=this.ctx?.currentTime){
@@ -137,6 +134,8 @@ export class PropAudio {
       drive(this.stereo.pan,heard.pan);
       drive(this.wash.center,heard.center);
       drive(this.wash.level,heard.wash);
+      drive(this.body.center,heard.bodyHz);
+      drive(this.body.level,heard.body);
       drive(this.whoosh.center,heard.whooshHz??850);
     }
     this.field.update(t,wind,hour,this.nature,level);

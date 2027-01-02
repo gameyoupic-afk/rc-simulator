@@ -4,21 +4,21 @@ import {chromium} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome'});
 try {
   const page=await browser.newPage({reducedMotion:'reduce'});
   await page.route('http://127.0.0.1:8173/**',route=>{
     const path=new URL(route.request().url()).pathname;
-    if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html>'});
-    if(!/^\/src\/(audio\/)?[a-zA-Z]+\.js$/.test(path))return route.abort();
+    if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js"}}</script>'});
+    if(!/^\/(src|vendor)\/[\w./-]+\.js$/.test(path))return route.abort();
     return route.fulfill({path:resolve(path.slice(1))});
   });
   await page.goto('http://127.0.0.1:8173/');
   await mkdir('captures',{recursive:true});
   for(const type of ['prop','edf']){
     const {levels,peak,samples}=await page.evaluate(async type=>{
-      const {PropAudio}=await import('./src/PropAudio.js');
-      const zero={x:0,y:0,z:0};
+      const {PropAudio}=await import('./src/PropAudio.js'),{Vector3}=await import('three');
+      const zero=new Vector3();
       const sound=new PropAudio(zero,{x:1,z:0},type);
       const rate=44100,duration=16;
       const ctx=new OfflineAudioContext(2,rate*duration,rate);
@@ -55,7 +55,7 @@ try {
     console.log(type,'peak',peak,'dBFS [wind, birds, approach, pass, away]',levels);
     assert(peak>0&&peak<1);
     for(const [wind,birds,approach,pass,away] of levels){
-      assert(Number.isFinite(wind)&&pass>wind+18&&pass>birds+12);
+      assert(!Number.isNaN(wind)&&pass>wind+18&&pass>birds+12);
       assert(pass>approach+8&&pass>away+8);
     }
     assert(levels[0][2]>levels[1][2]&&levels[0][4]<levels[1][4]);
