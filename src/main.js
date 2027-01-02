@@ -181,7 +181,10 @@ const applyRateChange=()=>{
 };
 const ratePanel=new RatePanel(el('rates'),applyRateChange);
 tx.shape=(axis,stick)=>rates.output(axis,stick,(switches.trial??switches).highRate);
-function useRates(){rates=new RateSettings(entry.config);rates.apply(flight.controls);ratePanel.show(rates);bench=new ServoBench(flight);}
+function useRates(){
+  tx.useAircraft(entry.aircraft_id);
+  el('tx-aircraft').textContent=entry.display_name+' 전용 설정입니다. 다른 기체에는 영향을 주지 않습니다.';
+  rates=new RateSettings(entry.config);rates.apply(flight.controls);ratePanel.show(rates);bench=new ServoBench(flight);}
 useRates();
 const surfaceSetup=new SurfaceMonitor(el('surface-setup'));
 const servoCamera=new THREE.PerspectiveCamera(31,16/9,.05,14000),servoCanvas=el('servo-view'),servoInk=servoCanvas.getContext('2d');

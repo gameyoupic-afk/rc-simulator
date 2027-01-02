@@ -36,7 +36,6 @@ try{
   for(const k of ['ArrowRight','ArrowDown','KeyD'])await page.keyboard.up(k);
   // Transmitter tab: expo changes the angle of the same key.
   await page.click('#mode-link');
-  await page.locator('details:has(#rates) summary').click();
   const held=async expo=>{
     await page.fill('[data-rate-field="expo.roll"]',String(expo));await page.locator('[data-rate-field="expo.roll"]').blur();
     await page.keyboard.down('ArrowRight');await page.waitForTimeout(2500);const a=await turn('Aileron_R');

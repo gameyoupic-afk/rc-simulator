@@ -15,6 +15,7 @@ function profile(mode) {
   };
 }
 
+const craftPrefix = 'sagot.tx.craft.v1.';
 const modeKey = 'sagot.stickMode';
 function savedMode() {
   try {
@@ -130,8 +131,12 @@ export class Transmitter {
       this.storageKey = 'sagot.tx.v1.' + pad.id;
       try {
         const saved = JSON.parse(preferences.getItem(this.storageKey));
-        if (saved && channels.every(key => Number.isInteger(saved.axis[key]) && saved.axis[key] < pad.axes.length)
-          && saved.reverse && saved.trim && saved.calibration) this.settings = saved;
+        const usable = s => s && channels.every(key => Number.isInteger(s.axis[key]) && s.axis[key] < pad.axes.length)
+          && s.reverse && s.trim && s.calibration;
+        if (usable(saved)) this.settings = saved;
+        // An aircraft without settings of its own starts from the old shared ones.
+        const own = this.aircraft && JSON.parse(preferences.getItem(this.craftKey));
+        if (usable(own)) this.settings = { ...own, calibration: this.settings.calibration };
       } catch { /* Device preferences are optional in private browsing. */ }
     }
     if (preferred) changeLayout(this.settings, preferred);
@@ -148,9 +153,26 @@ export class Transmitter {
     if (known) this.selectDevice(known);
   }
 
+  get craftKey() { return craftPrefix + this.aircraft + '/' + this.device.id; }
+
+  // Channels, directions and trims belong to one aircraft. Stick calibration
+  // describes the radio and is shared.
+  useAircraft(id) {
+    if (id === this.aircraft) return;
+    this.sweep = null;
+    this.aircraft = id;
+    if (this.device) this.selectDevice(this.device && this.currentPad());
+  }
+
   save() {
     this.reset();
-    try { preferences.setItem(this.storageKey, JSON.stringify(this.settings)); } catch { /* Session only. */ }
+    const store = (key, value) => preferences.setItem(key, JSON.stringify(value));
+    try {
+      if (!this.aircraft) { store(this.storageKey, this.settings); return; }
+      const shared = JSON.parse(preferences.getItem(this.storageKey)) ?? profile(this.settings.mode);
+      store(this.storageKey, { ...shared, calibration: this.settings.calibration });
+      store(this.craftKey, { ...this.settings, calibration: {} });
+    } catch { /* Session only. */ }
   }
 
   read(dt) {
@@ -384,7 +406,8 @@ export class Transmitter {
         const previous = channels.find(k => s.axis[k] === index);
         if (previous) s.axis[previous] = s.axis[key];
         s.axis[key] = index;
-        s.calibration = {};
+        // Calibration belongs to the axis, which other aircraft may use as well.
+        if (!this.aircraft) s.calibration = {};
         this.save();
         this.renderSettings();
       };
@@ -397,10 +420,11 @@ export class Transmitter {
     this.options.querySelector('[data-defaults]').onclick = () => this.restoreChannels();
   }
 
-  // Channels, trims and calibration of this radio. The stick mode stays.
+  // Channels, directions and trims of this aircraft. The stick mode stays.
   restoreChannels() {
     if (this.device && !this.sweep) {
-      this.settings = profile(this.settings.mode);
+      const { mode, calibration } = this.settings;
+      this.settings = { ...profile(mode), ...(this.aircraft ? { calibration } : {}) };
       this.save();
     }
     this.sweep = null;
@@ -433,7 +457,7 @@ export class Transmitter {
     const pad = this.currentPad();
     if (!pad || !this.sweep?.advance(pad.axes)) return;
     if (this.sweep.step < 3) return this.showStep();
-    this.settings.calibration = this.sweep.ranges;
+    this.settings.calibration = { ...this.settings.calibration, ...this.sweep.ranges };
     this.sweep = null;
     this.save();
     this.renderSettings();

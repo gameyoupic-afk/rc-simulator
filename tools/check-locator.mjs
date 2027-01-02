@@ -151,8 +151,22 @@ try{
       await page.waitForFunction(w=>sagotAirfield.switches.gearDown===w[0]&&sagotAirfield.switches.flap===w[1],want);
       assert.deepEqual(await state(),want);
     }
-    // The radio reset clears switches and channels, and stays cleared.
-    await page.click('#mode-link');
+    // Another aircraft has its own set; known names work there at once.
+    const choose=async id=>{
+      await page.evaluate(id=>document.querySelector('[data-aircraft="'+id+'"]').click(),id);
+      await page.waitForFunction(()=>sagotAirfield.aircraft.userData.loaded);
+      await page.click('#mode-link');await page.waitForTimeout(400);
+    };
+    await choose('freewing_vulcan_70mm_edf_6s');
+    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:''});
+    await page.selectOption(sel('flap'),'place:SC');await says('플랩 → SC');
+    await page.check('[data-reverse=throttle]');
+    await page.evaluate(()=>{document.querySelector('#options').scrollTop=0;});await shot('vulcan');
+    await page.click('#close');
+    await choose('fms_p51_voodoo_1100mm_4s');
+    assert.deepEqual(await mapping(),{gear:'axis:4',flap:'axis:5',gyro:'',rate:'button:3',brake:''});
+    assert.equal(await page.isChecked('[data-reverse=throttle]'),false);
+    // The reset clears this aircraft, and it stays cleared.
     await page.click('#reset-radio');
     assert.equal((await mapping()).gear,'axis:4'); // the first press only asks
     await shot('reset');
@@ -161,6 +175,9 @@ try{
     await open();
     await page.waitForFunction(()=>!document.querySelector('[data-aircraft-switch=gear]').disabled);
     assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:''});
+    await page.click('#close');await choose('freewing_vulcan_70mm_edf_6s');
+    assert.equal((await mapping()).flap,'axis:4');
+    assert.equal(await page.isChecked('[data-reverse=throttle]'),true);
   }else{
     // After a crash the aircraft view shows an undamaged aircraft that follows
     // the sticks, and leaves the wreck alone.

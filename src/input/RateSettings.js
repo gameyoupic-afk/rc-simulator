@@ -62,10 +62,10 @@ const rows=[['roll','에일러론'],['pitch','엘리베이터'],['yaw','러더']
 export class RatePanel {
   constructor(root,onChange){
     this.root=root;this.onChange=onChange;
-    root.innerHTML='<legend>엑스포 · 타각</legend><div class="rate-grid"><span>채널</span><span>엑스포 %</span><span>타각 LOW %</span><span>타각 HIGH %</span><span>지금 각도</span>'+
-      rows.map(([k,name])=>'<b>'+name+'</b>'+['expo','low','high'].map(g=>'<input type="number" step="1" min="'+limits[g][0]+'" max="100" data-rate-field="'+g+'.'+k+'" aria-label="'+name+' '+{expo:'엑스포',low:'LOW 타각',high:'HIGH 타각'}[g]+' %">').join('')+
+    root.innerHTML='<legend>엑스포 · 레이트</legend><div class="rate-grid"><span>채널</span><span>엑스포 %</span><span>LOW %</span><span>HIGH %</span><span>지금 / 최대</span>'+
+      rows.map(([k,name])=>'<b>'+name+'</b>'+['expo','low','high'].map(g=>'<input type="number" step="1" min="'+limits[g][0]+'" max="100" data-rate-field="'+g+'.'+k+'" aria-label="'+name+' '+{expo:'엑스포',low:'LOW 레이트',high:'HIGH 레이트'}[g]+' %">').join('')+
         '<output data-rate-angle="'+k+'">0.0°</output>').join('')+
-      '</div><div class="rate-foot"><small id="rate-note"></small><button type="button" id="rate-defaults">기체 기본값</button></div>';
+      '</div><div class="rate-foot"><small id="rate-note"></small><button type="button" id="rate-defaults">기본값</button></div>';
     for(const input of root.querySelectorAll('input'))input.onchange=()=>{
       const [group,axis]=input.dataset.rateField.split('.');
       input.value=this.rates.set(group,axis,input.value===''?NaN:Number(input.value));this.onChange();
@@ -83,6 +83,6 @@ export class RatePanel {
       const max=flight.p.control_dynamics.max_throw_deg[rateAxes[k]]*this.rates.values[high?'high':'low'][k]/100;
       write(this.root.querySelector('[data-rate-angle='+k+']'),Math.abs(angles[k]*180/Math.PI).toFixed(1)+'° / '+max.toFixed(1)+'°');
     }
-    if(this.high!==high){this.high=high;write(this.root.querySelector('#rate-note'),'현재 '+(high?'HIGH':'LOW')+' 레이트 (R 키로 전환). 엑스포가 클수록 가운데에서 타각이 작아지고, 끝까지 밀면 같습니다.');}
+    if(this.high!==high){this.high=high;write(this.root.querySelector('#rate-note'),'현재 '+(high?'HIGH':'LOW')+' 레이트 (R 키나 레이트 스위치). 엑스포가 클수록 가운데가 부드러워집니다.');}
   }
 }

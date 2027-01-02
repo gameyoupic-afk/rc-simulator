@@ -1,7 +1,7 @@
 import {preferences} from '../cloud/Preferences.js';
 import {functions,parseAssignment,usualStages,validSwitches} from './InputPlaces.js';
 
-const storagePrefix='sagot.tx.switches.v1.';
+const storagePrefix='sagot.tx.switches.v1.',craftPrefix='sagot.tx.craftswitches.v1.';
 // Keys and assignable Web Gamepad buttons. Rising edges avoid toggle repeats.
 // Axis-switch inputs can be assigned in UI as well (3-position flap/gyro).
 export class AircraftSwitches {
@@ -23,14 +23,16 @@ export class AircraftSwitches {
     this.config=config;this.gearDown=true;this.flap=0;this.gyro=config?.default_tx_profile.gyro_default_mode??0;
     this.highRate=false;this.debug=false;this.brakeKey=false;this.previous={};this.trial=null;
   }
-  // Assignments belong to one USB device and survive a reload.
+  // Assignments belong to one aircraft on one USB device and survive a reload.
+  // Without its own, an aircraft starts from those once shared by all of them.
   load(pad){
-    if(!pad?.id||pad.id===this.device)return;
-    this.device=pad.id;this.previous={};
+    const {aircraft}=this.tx,shared=storagePrefix+pad?.id,key=aircraft?craftPrefix+aircraft+'/'+pad?.id:shared;
+    if(!pad?.id||key===this.store)return;
+    this.store=key;this.previous={};
     for(const key of Object.keys(this.mapping))this.mapping[key]='';
     this.modes={};
     try{
-      const saved=JSON.parse(preferences.getItem(storagePrefix+pad.id));
+      const saved=JSON.parse(preferences.getItem(key)??preferences.getItem(shared));
       if(!validSwitches(saved))return;
       for(const key of Object.keys(functions)){
         if(!saved[key])continue;
@@ -44,13 +46,13 @@ export class AircraftSwitches {
     }catch{ /* Switches can be assigned again. */ }
   }
   save(){
-    if(!this.device)return;
+    if(!this.store)return;
     const assigned={};
     for(const [key,map] of Object.entries(this.mapping))if(map){
       const {latched,stages}=this.modes[key]??{};
       assigned[key]=map+(latched&&map.startsWith('button')?',on':'')+(stages&&stages.join('')!=='012'?',s'+stages.join(''):'');
     }
-    try{preferences.setItem(storagePrefix+this.device,JSON.stringify(assigned));}catch{ /* Session only. */ }
+    try{preferences.setItem(this.store,JSON.stringify(assigned));}catch{ /* Session only. */ }
   }
   // Another function that already works with this switch, also when the radio
   // sends the same physical switch as two inputs.

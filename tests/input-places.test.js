@@ -137,6 +137,32 @@ test('trying switches in a paused flight leaves that flight alone',t=>{
   assert.deepEqual([s.gearDown,s.flap],[true,0]);
 });
 
+test('every aircraft keeps its own switches, channels, directions and trims',t=>{
+  const values=storage(t),pad=device(),tx=new Transmitter(null,new EventTarget(),()=>[pad]);
+  // Settings from before belonged to all aircraft; each one starts from them.
+  tx.selectDevice(pad);tx.settings.reverse.throttle=true;tx.settings.calibration[2]={min:-.9,max:.9,center:0};tx.save();
+  values.set('sagot.tx.switches.v1.A','{"gear":"axis:5,s210","flap":"axis:4"}');
+  const s=new AircraftSwitches(tx,()=>true,new EventTarget());
+  const on=id=>{tx.useAircraft(id);s.load(pad);return tx.settings;};
+  on('one');assert.equal(s.mapping.gear,'axis:5');assert.equal(tx.settings.reverse.throttle,true);
+  s.assign('gear','button:1');s.tune('flap',{stages:[2,1,0]});
+  tx.settings.trim.roll=5;tx.settings.reverse.throttle=false;tx.save();
+  on('two');
+  assert.deepEqual([s.mapping.gear,s.modes.flap.stages,tx.settings.trim.roll,tx.settings.reverse.throttle],['axis:5',[0,1,2],0,true]);
+  tx.restoreChannels();s.clear();
+  assert.deepEqual([s.mapping.gear,!!tx.settings.reverse.throttle],['',false]);
+  on('one');
+  assert.deepEqual([s.mapping.gear,s.modes.flap.stages,tx.settings.trim.roll],['button:1',[2,1,0],5]);
+  on('three');
+  assert.deepEqual([s.mapping.gear,tx.settings.reverse.throttle],['axis:5',true]);
+  // Calibration describes the sticks themselves.
+  tx.settings.calibration[2]={min:-.8,max:.8,center:0};tx.save();
+  assert.equal(on('one').calibration[2].max,.8);
+  on('two');assert.equal(s.mapping.gear,''); // a cleared aircraft stays cleared
+  const store=new Preferences();store.connect(null,{length:values.size,key:i=>[...values.keys()][i],getItem:k=>values.get(k)});
+  assert.equal(Object.keys(store.snapshot().values).length,values.size);
+});
+
 test('a radio used before is selected again, but not over keyboard flight',t=>{
   const values=storage(t),pad=device(),target=new EventTarget();
   const tx=new Transmitter(null,target,()=>[pad]);

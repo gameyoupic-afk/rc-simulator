@@ -55,8 +55,10 @@
 .tx-fold{margin-top:12px;border:1px solid var(--line);border-radius:5px;padding:0 14px}
 .tx-fold[open]{padding-bottom:10px}
 .tx-fold summary{cursor:pointer;padding:9px 0;font-weight:650}
-.tx-fold #rates{border:0;margin:0;padding:0}
-.tx-fold #rates legend{display:none}
+#panel #tx #rate-section{margin:0;border:0;padding:0}
+#panel #tx #rate-section h3{margin:12px 0 8px}
+#panel #tx #rates{margin:0;border-radius:0;background:#06192b80;padding:8px 14px 10px}
+#rates legend{display:none}
 .tx-check{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,40%);gap:12px;align-items:start}
 .tx-check>div{min-width:0}
 /* The aircraft stays in sight while switches and sticks are tried. */
@@ -105,8 +107,7 @@
 .servo-check{min-width:0;border:1px solid var(--line);background:#06192b80;padding:10px 12px}
 .servo-check canvas{display:block;position:static;width:100%;height:auto;aspect-ratio:16/9;margin:8px 0;background:#0a2440;border-radius:4px}
 #rates{border:1px solid var(--line);border-radius:5px;margin:12px 0 0;padding:8px 14px 10px;min-width:0}
-#rates legend{font-weight:bold;padding:0 6px}
-.rate-grid{display:grid;grid-template-columns:5.6em repeat(3,minmax(4em,1fr)) 8em;gap:5px 10px;align-items:center;font-variant-numeric:tabular-nums}
+.rate-grid{display:grid;grid-template-columns:5.2em repeat(3,minmax(3.4em,1fr)) 7.4em;gap:5px 10px;align-items:center;font-variant-numeric:tabular-nums}
 .rate-grid span{font-size:12px;color:#b6d4f2}
 #controls .rate-grid input{width:100%;min-width:0;padding-block:4px}
 .servo-check svg{display:none}
@@ -162,3 +163,4 @@
   #controls select,#controls input[type=number]{padding:7px}
 }
 @media(max-width:360px){.meter-key{order:3;width:100%}}
+#tx-aircraft{margin:0 0 10px;color:#9fd8ff;font-size:clamp(13px,1vw,15px)}

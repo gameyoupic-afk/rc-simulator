@@ -40,7 +40,7 @@ export class InputLocator {
     const check=document.createElement('div'),left=document.createElement('div');
     check.className='tx-check';
     tx.panel.querySelector('[data-guide]').after(check);
-    left.append(switchMap,tx.panel.querySelector('.meter-header'),tx.panel.querySelector('.meters'));
+    left.append(switchMap,document.getElementById('rate-section'),tx.panel.querySelector('.meter-header'),tx.panel.querySelector('.meters'));
     check.append(left,document.querySelector('.servo-check'));
     this.rows=Object.entries(functions).map(([key,name])=>{
       const row=document.createElement('div');
@@ -108,8 +108,12 @@ export class InputLocator {
   sample(pad){
     const before=this.device;
     this.connect(pad);
+    // The flight may have loaded the set of another aircraft already.
     if(pad)this.switches?.load(pad);
-    if(this.device!==before)this.render();
+    const loaded=this.store!==this.switches?.store;
+    this.store=this.switches?.store;
+    if(loaded&&this.device===before){this.waiting.clear();this.clear();}
+    if(loaded||this.device!==before)this.render();
     this.radio.levers=pad?this.levers(pad):{};
     if(!pad)return;
     if(this.tx.sweep){
@@ -182,10 +186,9 @@ export class InputLocator {
   taken(id,key){
     return this.switches?.ownerOf(id,key,this.map)??[...this.waiting].find(([k,w])=>k!==key&&w.id===id)?.[0];
   }
-  // Back to nothing connected, for this radio only.
+  // No switches for this aircraft. The names on the radio stay connected.
   forget(){
-    this.waiting.clear();this.clear();this.map={};
-    if(this.device)try{preferences.setItem(storagePrefix+this.device,'{}');}catch{ /* Session only. */ }
+    this.waiting.clear();this.clear();
     this.switches.clear();
     this.render();
   }

@@ -7,6 +7,9 @@ import {validRateStore} from '../input/RateRules.js';
 const txPrefix='sagot.tx.v1.';
 const placesPrefix='sagot.tx.places.v1.';
 const switchesPrefix='sagot.tx.switches.v1.';
+// The same two for one aircraft: prefix + aircraft id + '/' + device.
+const craftPrefix='sagot.tx.craft.v1.',craftSwitchesPrefix='sagot.tx.craftswitches.v1.';
+const prefixes=[txPrefix,placesPrefix,switchesPrefix,craftPrefix,craftSwitchesPrefix];
 const axes=['roll','pitch','yaw','throttle'];
 const bounded=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -41,7 +44,8 @@ function valid(key,value){
   if(Object.hasOwn(rules,key))return rules[key](value);
   if(key.startsWith(placesPrefix))return key.length<=300&&validPlaces(value);
   if(key.startsWith(switchesPrefix))return key.length<=300&&validSwitches(value);
-  return key.startsWith(txPrefix)&&key.length<=300&&transmitter(value);
+  if(key.startsWith(craftSwitchesPrefix))return key.length<=300&&validSwitches(value);
+  return (key.startsWith(txPrefix)||key.startsWith(craftPrefix))&&key.length<=300&&transmitter(value);
 }
 export function readSnapshot(snapshot){
   if(snapshot?.version!==1||!object(snapshot.values))throw Error('unknown snapshot');
@@ -71,7 +75,7 @@ export class Preferences {
     if(!guestStorage)return;
     for(let i=0;i<guestStorage.length;i++){
       const key=guestStorage.key(i);
-      if(!Object.hasOwn(rules,key)&&!key?.startsWith(txPrefix)&&!key?.startsWith(placesPrefix)&&!key?.startsWith(switchesPrefix))continue;
+      if(!Object.hasOwn(rules,key)&&!prefixes.some(p=>key?.startsWith(p)))continue;
       try{
         const raw=guestStorage.getItem(key);
         if(valid(key,JSON.parse(raw)))this.values.set(key,raw);
