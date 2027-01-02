@@ -9,11 +9,15 @@ const clamp=THREE.MathUtils.clamp;
 // At 27.5% of screen height from the bottom, horizon NDC y=-.45.
 // Prefer this framing wherever the airplane can also remain visible.
 export const magnify=(fov,zoom)=>zoom===1?fov:2*THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov/2))/zoom));
-export function losFrame(distance,elevation,zoom=1,run=0){
+export function losFrame(distance,elevation,zoom=1,run=0,land=0){
   // Zoom before aiming, so that the horizon keeps its place on the screen.
   let fov=magnify(THREE.MathUtils.lerp(50,18,THREE.MathUtils.smoothstep(distance,8,160)),zoom);
   // A takeoff run leads away from the pilot: do not widen while steering it.
   fov=THREE.MathUtils.lerp(fov,Math.min(fov,LANDING_ZOOM.run),run);
+  // The normal view widens from 18 to 50 degrees as the aircraft comes in, which
+  // swallows a fixed magnification. A landing keeps the long lens instead.
+  const framed=clamp(2*THREE.MathUtils.radToDeg(Math.atan(LANDING_ZOOM.span/2/Math.max(distance,1))),LANDING_ZOOM.narrow,LANDING_ZOOM.wide);
+  fov=THREE.MathUtils.lerp(fov,Math.min(fov,framed),land);
   const half=THREE.MathUtils.degToRad(fov*.5);
   const horizonAim=Math.atan(.45*Math.tan(half));
   const pitch=clamp(horizonAim,elevation-half*.78,elevation+half*.78);
@@ -97,7 +101,7 @@ export class Views {
       c.position.copy(this.station);
       const distance=c.position.distanceTo(p);
       const elevation=Math.atan2(p.y-this.station.y,Math.hypot(p.x-this.station.x,p.z-this.station.z));
-      const frame=losFrame(distance,elevation,1+(LANDING_ZOOM.pilot-1)*landing,this.landing.run);
+      const frame=losFrame(distance,elevation,1+(LANDING_ZOOM.pilot-1)*landing,this.landing.run,this.landing.land);
       fov=frame.fov;
       const yaw=Math.atan2(p.x-this.station.x,p.z-this.station.z);
       const a=dt<1?this.gazeYaw.update(yaw,dt):this.gazeYaw.snap(yaw);
@@ -130,7 +134,7 @@ export class Views {
       c.position.copy(p).add(this.lastOffset);
       c.position.y=Math.max(.29,c.position.y);
       c.lookAt(tmp.copy(p).addScaledVector(this.up,.1+blend*.155));
-      fov=magnify(44+blend*5,1+(LANDING_ZOOM.chase-1)*landing);
+      fov=magnify(44+blend*5,1+(LANDING_ZOOM.chase-1)*landing+(LANDING_ZOOM.chaseLand-LANDING_ZOOM.chase)*this.landing.land);
     }else if(this.mode===3){
       c.position.set(0,.115,-.12).applyQuaternion(f.quaternion).add(p);
       c.quaternion.copy(f.quaternion);

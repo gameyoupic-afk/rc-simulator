@@ -81,6 +81,14 @@ test('the pilot view does not widen during a takeoff run, and a roll-out keeps t
   fly(land,g,4,()=>0,0);assert(land.run>.95,'ready for the next takeoff');
 });
 
+test('the pilot view never widens on final until the aircraft is close',()=>{
+  const far=losFrame(150,.05).fov;
+  for(const d of [120,90,60,40,35])assert(losFrame(d,.02,LANDING_ZOOM.pilot,0,1).fov<=far+.5,d+' m');
+  // Clearly larger than without the close-up, yet not so tight that a pass is lost.
+  const gain=d=>Math.tan(losFrame(d,.02).fov*Math.PI/360)/Math.tan(losFrame(d,.02,LANDING_ZOOM.pilot,0,1).fov*Math.PI/360);
+  assert(gain(30)>2&&gain(30)<2.8,'30 m: '+gain(30));assert(gain(60)>2,'60 m: '+gain(60));
+});
+
 test('the close-up keeps the horizon line in place and the aircraft in frame',()=>{
   const horizon=(d,e,z)=>{const {fov,pitch}=losFrame(d,e,z);return -Math.tan(pitch)/Math.tan(fov*Math.PI/360);};
   for(const d of [20,40,80])assert(Math.abs(horizon(d,.02,1)-horizon(d,.02,LANDING_ZOOM.pilot))<1e-9);
