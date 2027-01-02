@@ -49,6 +49,7 @@ try {
   assert(await page.evaluate(()=>[...document.querySelectorAll('[data-pick]')].every(s=>s.offsetWidth>50)));
   await page.click('#launch');
   await page.waitForFunction(()=>!window.sagotAirfield.stats.previewBlur&&window.sagotAirfield.flight.time>0);
+  // Without brakes the wind rolls the aircraft back a few millimetres a second.
   const checkLineup=async()=>assert(await page.evaluate(async()=>{
     const {flight,views,runwayGroup}=window.sagotAirfield;
     const {local}=await import('./src/airfields/SagotRiLayout.js');
@@ -57,8 +58,8 @@ try {
     const nose=flight.position.clone().set(0,0,-1).applyQuaternion(flight.quaternion);
     const right=flight.position.clone().sub(views.station).cross(views.up).normalize();
     const mast=runwayGroup.userData.windsock.getWorldPosition(nose.clone());
-    return Math.abs(u-lineup.u)<.01&&Math.abs(v-lineup.v)<.01&&nose.dot(right)>.99&&
-      Math.abs(mast.clone().sub(flight.position).dot(right)-5)<.01&&
+    return Math.abs(u-lineup.u)<.1&&Math.abs(v-lineup.v)<.01&&nose.dot(right)>.99&&
+      Math.abs(mast.clone().sub(flight.position).dot(right)-5)<.1&&
       local(mast.x,mast.z)[1]<0&&document.querySelector('#heading').textContent==='047';
   }));
   await checkLineup();
