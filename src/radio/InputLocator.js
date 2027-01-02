@@ -32,7 +32,9 @@ export class InputLocator {
       spot.onclick=()=>this.choose(this.row,id);
       this.spots.append(spot);
     }
-    radio.host.append(this.marker,this.spots);
+    // Upright name beside a marker that may be tilted.
+    this.nameTag=document.createElement('div');this.nameTag.className='tx-tag';this.nameTag.hidden=true;
+    radio.host.append(this.marker,this.spots,this.nameTag);
     root.innerHTML='<p role="status"></p>';
     this.root=root;
     this.status=root.querySelector('p');
@@ -146,7 +148,10 @@ export class InputLocator {
   }
   tag(id,at){
     const {name,kind}=this.controls.get(id),text=name+(at===undefined?'':' '+(kind==='누름'?['뗌','','누름']:kind?['위','중간','아래']:['한쪽 끝','중간','반대쪽 끝'])[at+1]);
-    if(this.marker.dataset.tag!==text)this.marker.dataset.tag=text;
+    if(this.marker.dataset.tag===text)return;
+    this.marker.dataset.tag=this.nameTag.textContent=text;
+    const [x,y]=this.controls.get(id).at;
+    Object.assign(this.nameTag.style,{left:x+'%',top:y+'%'});
   }
   // The function to look at on the aircraft: the switch that moved, or the row in use.
   get moving(){const key=this.live?.key;return key?Object.keys(functions).find(k=>this.switches?.mapping[k]===key)??null:null;}
@@ -356,6 +361,7 @@ export class InputLocator {
     this.marker.hidden=!this.device||!place;
     const stick=place&&this.controls.get(place).stick;
     this.radio.lit=this.marker.hidden||stick?null:place;
+    this.nameTag.hidden=this.marker.hidden||!!stick;
     if(this.marker.hidden||this.marker.dataset.place===place)return;
     this.marker.dataset.place=place;
     this.marker.dataset.arrow=stick??'';

@@ -19,7 +19,9 @@
 /* A lever is lit red itself, so its ring stays clear enough to see it move. */
 #panel .tx-marker.lever:not([hidden]){animation:none;background:#ff1d1d2e}
 .tx-marker.lever:before{content:"";position:absolute;inset:-3px;border:3px solid #ff2a2a;border-radius:50%;animation:tx-blink .8s steps(1) infinite}
-.tx-marker.lever:after{content:attr(data-tag);position:absolute;top:calc(100% + 5px);right:50%;translate:50%;white-space:nowrap;padding:3px 7px;border-radius:4px;background:#d3120f;color:white;font:800 14px/1.1 Arial,sans-serif;text-shadow:none;z-index:2}
+.tx-marker.lever:after{content:none}
+.tx-tag{position:absolute;translate:-50% 20px;white-space:nowrap;padding:3px 7px;border-radius:4px;background:#d3120f;color:white;font:800 14px/1.1 Arial,sans-serif;z-index:2;pointer-events:none}
+.tx-tag[hidden],#radio:has(svg:not([style*="none"])) .tx-tag{display:none}
 #radio:has(svg:not([style*="none"])) .tx-marker{visibility:hidden}
 @keyframes tx-blink{50%{opacity:.12}}
 @media(prefers-reduced-motion:reduce){#panel .tx-marker:not([hidden]){animation:none}}

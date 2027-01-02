@@ -173,6 +173,7 @@ try{
     await page.check('#motor-brake');
     assert.equal(await page.evaluate(()=>sagotAirfield.flight.controls.tx.motorBrake),true);
     await page.evaluate(()=>{document.querySelector('#options').scrollTop=0;});await shot('reverse');
+    await page.locator('#motor-brake').scrollIntoViewIfNeeded();await shot('brake');
     await axis(7,0);await page.waitForTimeout(300);
     await page.click('#close');
     const reversed=on=>page.waitForFunction(on=>sagotAirfield.switches.reverse===on,on);
