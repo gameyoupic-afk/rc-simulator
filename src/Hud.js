@@ -53,13 +53,18 @@ export class Hud {
     };
     const sound=el('sound');
     const key='sagot-audio-v1';
-    try{
-      const stored=JSON.parse(preferences.getItem(key));
-      if(typeof stored?.enabled==='boolean')audio.enabled=stored.enabled;
-      for(const id of ['engine','nature','voice']){
-        if(Number.isFinite(stored?.[id]))audio[id]=Math.min(1,Math.max(0,stored[id]));
-      }
-    }catch{}
+    const {enabled,engine,nature,voice}=audio,usual={enabled,engine,nature,voice};
+    const readAudio=()=>{
+      Object.assign(audio,usual);
+      try{
+        const stored=JSON.parse(preferences.getItem(key));
+        if(typeof stored?.enabled==='boolean')audio.enabled=stored.enabled;
+        for(const id of ['engine','nature','voice']){
+          if(Number.isFinite(stored?.[id]))audio[id]=Math.min(1,Math.max(0,stored[id]));
+        }
+      }catch{}
+    };
+    readAudio();
     function reflect(){
       icon('sound',audio.enabled?'on':'sound');
       sound.setAttribute('aria-pressed',String(audio.enabled));
@@ -85,6 +90,22 @@ export class Hud {
       };
       slider.oninput();
     }
+    // Takes over the settings of another pilot, as the constructor does at start.
+    this.load=()=>{
+      const was=audio.enabled;
+      readAudio();
+      // The sliders store all levels together, so place every one first.
+      for(const id of ['engine','nature','voice']){
+        el('audio-'+id).value=Math.round(audio[id]*100);
+        el(id+'-level').textContent=el('audio-'+id).value+'%';
+      }
+      reflect();
+      if(audio.enabled!==was){if(audio.enabled)audio.start();else audio.mute();}
+      tx.reload();
+      this.radio.load();
+      this.locator.device=undefined;
+      this.deck.load();
+    };
     // Start only from browser-recognised gestures. Gamepad axes alone cannot unlock audio.
     const unlock=e=>{
       if(e.target.closest?.('#sound')||e.code==='KeyM'||e.repeat)return;

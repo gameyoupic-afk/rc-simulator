@@ -85,17 +85,7 @@ export class WindControl {
     this.cycle=new GustCycle();
     const speed=el('wind-speed');
     speed.max=MAX_WIND_MPS;
-    this.pattern='gust';
-    try{
-      const saved=JSON.parse(preferences.getItem('sagot.wind'));
-      if(saved&&Number.isFinite(saved.speed)&&saved.speed>=0&&
-        (saved.from===heading||bearings.some((_,i)=>i*45===saved.from))){
-        // Saves from before the limit could hold up to 12 m/s.
-        speed.value=Math.min(saved.speed,MAX_WIND_MPS);
-        if(['steady','gust','random'].includes(saved.pattern))this.pattern=saved.pattern;
-        this.from=saved.from;
-      }
-    }catch{}
+    this.read();
     const kind=this.kind=el('wind-pattern');
     kind.onchange=()=>{
       if(kind.value==='calm')speed.value=0;
@@ -110,6 +100,23 @@ export class WindControl {
     this.dial();
     this.set(this.from);
   }
+
+  // Saved wind, or the starting wind without one.
+  read(){
+    const speed=el('wind-speed'),{heading}=this;
+    speed.value=speed.defaultValue;this.pattern='gust';this.from=heading;
+    try{
+      const saved=JSON.parse(preferences.getItem('sagot.wind'));
+      if(saved&&Number.isFinite(saved.speed)&&saved.speed>=0&&
+        (saved.from===heading||bearings.some((_,i)=>i*45===saved.from))){
+        // Saves from before the limit could hold up to 12 m/s.
+        speed.value=Math.min(saved.speed,MAX_WIND_MPS);
+        if(['steady','gust','random'].includes(saved.pattern))this.pattern=saved.pattern;
+        this.from=saved.from;
+      }
+    }catch{}
+  }
+  load(){this.read();this.cycle.reset();this.set(this.from);}
 
   // The arrow follows the pointer and shows where the wind goes, as in flight.
   dial(){

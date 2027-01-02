@@ -49,6 +49,15 @@ export class RadioMonitor {
     this.lastSide=saved.side==='left'?'left':'right';
     this.apply();
   }
+  // Takes over the settings of another pilot.
+  load(){
+    let saved={};
+    try { saved=JSON.parse(preferences.getItem(storageKey))||{}; } catch { /* usual display */ }
+    const {model,side}=this.controls,has=(control,value)=>[...control.options].some(o=>o.value===value);
+    model.value=has(model,saved.model)?saved.model:'tx16s-mkii';
+    side.value=has(side,saved.side)?saved.side:'right';
+    this.apply();
+  }
   apply(){
     const prefs=Object.fromEntries(Object.entries(this.controls).map(([key,c])=>[key,c.value]));
     prefs.size='small'; // one size only
@@ -83,7 +92,7 @@ export class RadioMonitor {
   // Whose default the choice is, and how this radio reaches the PC.
   describe(){
     const note=document.getElementById('radio-note'),model=radioModels.get(this.controls.model.value);
-    note.textContent=(preferences.values?'내 아이디의 기본 조종기로 저장됩니다.':'로그인하면 고른 조종기가 내 아이디의 기본 조종기가 됩니다.')+(model.note&&!this.tx.device?' '+model.note:'');
+    note.textContent=(preferences.values?'고른 조종기는 설정 저장을 누르면 내 아이디의 기본 조종기가 됩니다.':'로그인하면 고른 조종기가 내 아이디의 기본 조종기가 됩니다.')+(model.note&&!this.tx.device?' '+model.note:'');
   }
   resetDisplay(){
     this.previous=[];

@@ -38,7 +38,7 @@ export class Multiplayer {
     const events={onChange:(state,event)=>this.changed(state,event),onState:buffer=>this.heard(buffer)};
     this.link=sim?new SimField({catalog,...events}):new FieldLink({url,map,identity,...events});
     for(const event of ['pointerdown','pointermove','keydown','wheel'])addEventListener(event,()=>this.touch(),{passive:true});
-    addEventListener('bluesky-pilot',()=>{if(this.link.state==='on'&&!sim){this.link.close();this.join();}});
+    addEventListener('bluesky-pilot',()=>{if(['on','connecting'].includes(this.link.state)&&!sim){this.link.close();this.join();}});
     addEventListener('pagehide',()=>this.link.close());
     for(const box of document.querySelectorAll('[data-company]')){
       const name=box.dataset.company;

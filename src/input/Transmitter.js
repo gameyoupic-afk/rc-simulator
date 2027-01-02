@@ -144,6 +144,15 @@ export class Transmitter {
     this.renderSettings();
   }
 
+  // Takes over the settings of another pilot, with the same device if there is one.
+  reload() {
+    const pad = this.currentPad();
+    this.settings = profile(savedMode() ?? 1);
+    this.selectDevice(pad ?? null);
+    this.reconnect();
+    this.refreshDevices();
+  }
+
   // Return to a radio that was used before. Never while flying on the keyboard,
   // and not against an explicit choice of the keyboard.
   reconnect() {

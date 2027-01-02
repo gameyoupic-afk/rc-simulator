@@ -12,9 +12,10 @@ export class FieldLink {
   }
   async open(){
     if(this.socket||this.wanted)return;
+    const turn=this.turn=(this.turn??0)+1;
     this.wanted=true;this.change('connecting');
     const who=await this.identity().catch(()=>({}));
-    if(!this.wanted)return;
+    if(!this.wanted||turn!==this.turn)return; // closed, or opened again, meanwhile
     const at=new URL('join',this.url);
     at.search=new URLSearchParams({v:PROTOCOL,map:this.map,field:this.field??this.invited,want:this.slot??-1});
     const socket=this.socket=new WebSocket(at);socket.binaryType='arraybuffer';

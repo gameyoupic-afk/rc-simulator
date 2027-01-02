@@ -187,3 +187,29 @@ test('a radio used before is selected again, but not over keyboard flight',t=>{
   tx.throttle=.5;tx.reconnect();assert.equal(tx.device,null);
   tx.throttle=0;tx.reconnect();assert.equal(tx.device.id,'A');
 });
+
+test('a login with the radio connected takes over its calibration and switches for the aircraft',t=>{
+  const values=storage(t),pad=device('Radio');
+  const tx=new Transmitter(null,new EventTarget(),()=>[pad]);
+  t.after(()=>tx.dispose());
+  tx.useAircraft('angel');tx.reconnect();
+  assert.equal(tx.device,null);
+  const own={mode:2,rate:90,expo:25,axis:{roll:3,pitch:1,yaw:0,throttle:2},trim:{roll:4,pitch:0,yaw:0,throttle:0},reverse:{yaw:true},
+    calibration:{3:{min:-.8,max:.9,center:.02}}};
+  values.set('sagot.stickMode','2');
+  values.set('sagot.tx.v1.Radio',JSON.stringify(own));
+  values.set('sagot.tx.craft.v1.angel/Radio',JSON.stringify({...own,trim:{...own.trim,roll:7}}));
+  values.set('sagot.tx.craftswitches.v1.angel/Radio','{"rate":"axis:5"}');
+  const s=new AircraftSwitches(tx,()=>true,new EventTarget());
+  tx.placeName=()=>'';
+  s.store=null;
+  tx.reload();s.load(tx.currentPad());
+  assert.equal(tx.device.id,'Radio');
+  assert.equal(tx.settings.trim.roll,7);
+  assert.equal(tx.settings.calibration[3].max,.9);
+  assert.equal(s.mapping.rate,'axis:5');
+  // Logged out again: nothing of it stays behind.
+  values.clear();s.store=null;
+  tx.reload();s.load(tx.currentPad());
+  assert.deepEqual([tx.settings.mode,tx.settings.trim.roll,tx.settings.calibration,s.mapping.rate],[1,0,{},'']);
+});
