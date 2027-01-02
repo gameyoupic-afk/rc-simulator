@@ -6,6 +6,9 @@ import { rng } from '../airfields/SagotRiLayout.js';
 import {cloudTile,cloudPars} from './CloudLayer.js';
 import {plantDetail} from '../airfields/PlantLod.js';
 import {SunCascade} from './SunCascade.js';
+import {roadSurface} from '../airfields/RoadField.js';
+import {extent} from '../airfields/SurveyAtlas.js';
+import {pavementScan} from '../airfields/RunwayScan.js';
 import {groundDetail,loadGroundDetail} from './GroundDetail.js';
 import {rootShade,dryThatch,vergeFloor} from './VergeFloor.js';
 
@@ -142,8 +145,10 @@ const landscape = `
     vec3 earth=mix(vec3(.073,.079,.027),vec3(.18,.133,.074),dusty);
     diffuseColor.rgb=mix(diffuseColor.rgb,earth*(.41+.85*mid.b+.36*detail.b),
       max(dusty,strip*(.16+.42*patches)));
+    ${roadSurface.cover(extent)}
     ${groundDetail.color}
     ${vergeFloor}
+    ${roadSurface.color}
   #endif
   #ifdef CULTIVATED
     vec2 row=vec2(dot(q,vec2(.73135,-.682)),dot(q,vec2(.682,.73135)));
@@ -227,6 +232,9 @@ export class Landscape {
       this.shared.rootShade={value:rootShade(root)};
       this.shared.thatch={value:dryThatch()};
       Object.assign(this.shared,loadGroundDetail());
+      const plain=(r,g,b)=>{const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1);t.needsUpdate=true;return t;};
+      Object.assign(this.shared,{roadMap:{value:root.userData.roadMap},roadScan:{value:plain(30,29,27)},roadNormal:{value:plain(128,128,255)}});
+      pavementScan().then(maps=>{if(maps){this.shared.roadScan.value=maps[0];this.shared.roadNormal.value=maps[1];}});
     }
     const sky=this.sky=new Sky();
     sky.scale.setScalar(10000);
@@ -270,7 +278,7 @@ export class Landscape {
           '#include <begin_vertex>\nvField=(modelMatrix*vec4(position,1.)).xyz;');
         const key=water?'#include <normal_fragment_maps>':'#include <color_fragment>';
         shader.fragmentShader='uniform sampler2D grain; uniform sampler2D groundShade; uniform sampler2D rootShade; uniform sampler2D thatch; uniform vec2 drift; varying vec3 vField;\n'+
-          (!water&&m.map?groundDetail.pars:'')+
+          (!water&&m.map?groundDetail.pars+roadSurface.pars:'')+
           shader.fragmentShader.replace(key,key+(water?ripple:landscape));
         if(water)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',mirror);
         if(!water)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>

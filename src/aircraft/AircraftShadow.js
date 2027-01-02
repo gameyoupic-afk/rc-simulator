@@ -8,7 +8,7 @@ const tyres=[
   new THREE.Vector3(-.00014,-.10273, .63741)
 ];
 const edge=.94;
-const sizes={Low:128,Medium:256,High:512,Ultra:1024};
+const sizes={Lowest:128,Low:128,Medium:256,High:512,VeryHigh:768,Ultra:1024};
 
 // Light-space XY covers only the aircraft. Z is signed distance from its
 // origin, positive away from the sun. Keep distant receivers beyond the

@@ -12,6 +12,7 @@ import { Landscape, addRelief } from './environment/Landscape.js';
 import { FLIGHT_STEP } from './core/PhysicsClock.js';
 import { PoseTrack } from './core/PoseTrack.js';
 import {FarMesh} from './aircraft/FarMesh.js';
+import {AutoQuality,LEVELS} from './core/Quality.js';
 import {plantDetail} from './airfields/PlantLod.js';
 import { Breakup } from './aircraft/Breakup.js';
 import { AircraftShadow } from './aircraft/AircraftShadow.js';
@@ -95,7 +96,8 @@ const warmUp=new WarmUp(renderer,scene,camera);
 const runwayGroup=createRunway(scene,!!survey);
 if(survey){
   const slab=runwayGroup.getObjectByName('Runway asphalt and painted lines');
-  import('./airfields/RunwayScan.js').then(({loadRunwayScan})=>loadRunwayScan(slab.material))
+  const cross=runwayGroup.getObjectByName('South-west crossroad');
+  import('./airfields/RunwayScan.js').then(({loadRunwayScan})=>Promise.all([slab,cross].map(part=>loadRunwayScan(part.material))))
     .catch(error=>console.warn('Runway textures unavailable',error)).finally(()=>warmUp.request());
 }
 const sock=runwayGroup.userData.windsock;
@@ -256,13 +258,21 @@ function placeShowroom(){
   showroom.slot={center:(left+right)/2,width:right-left};
   el('briefing').style.setProperty('--plane-x',100*(left+right)/2+'%');
 }
-function quality(name){
+const auto=new AutoQuality(gpuName,globalThis.localStorage);
+let automatic=false;
+function quality(choice,picked=false){
+  automatic=choice==='Auto';
+  if(automatic&&picked)auto.restart();
+  auto.calm();
+  useLevel(automatic?auto.name:choice);
+}
+function useLevel(name){
+  if(name===qualityName)return;
   qualityName=name;
-  // Megapixels: a ratio alone would cost four times as much on a fine display.
-  const [ratio,mapSize,vegetation,megapixels]={Ultra:[2,4096,1,8.3],High:[1.5,2048,1,2.3],Medium:[1,1024,.65,1.6],Low:[.8,0,.38,1]}[name];
+  const {ratio,map:mapSize,plants:vegetation,megapixels,range}=LEVELS[name];
   const modest=sharedGpu&&name!=='Ultra';
   ratioLimit=ratio;pixelLimit=megapixels*(modest?.7:1)*1e6;density=maxDensity=0;
-  resolution.restart();plantDetail.range=(name==='Low'?.5:name==='Medium'?.75:1)*(modest?.75:1);struggle=0;
+  resolution.restart();plantDetail.range=range*(modest?.75:1);struggle=0;
   warmUp.request();
   elapsed=frames=0;
   renderer.shadowMap.enabled=sun.castShadow=!!mapSize;
@@ -272,12 +282,12 @@ function quality(name){
   aircraftShadow.quality(name);
   landscape.cascade.quality(name);
   root.traverse(o=>{
-    if(o.userData.fineVerge)o.userData.enabled=name!=='Low';
+    if(o.userData.fineVerge)o.userData.enabled=!!mapSize;
     if(o.material?.name==='reeds'&&o.isInstancedMesh) o.count=Math.ceil(o.instanceMatrix.count*vegetation);
   });
   resizePending=true;
 }
-quality('High');
+quality('Auto');
 addEventListener('resize',()=>{resizePending=true;});
 const hud=new Hud({views,tx,audio,reset,quality});
 window.sagotAirfield.radio=hud.radio;
@@ -403,7 +413,7 @@ function frame(ms){
   if(replay.jumped){replay.jumped=false;effects.reset();audio.reset();if(views.mode===1)views.set(1);}
   replay.refresh();
 
-  const eligible=active&&!deck.home&&adaptive&&progress>3&&!document.hidden&&realDt<.5;
+  const eligible=active&&!deck.home&&(adaptive||automatic)&&progress>3&&!document.hidden&&realDt<.5;
   if(eligible!==sampling){
     sampling=eligible;
     resolution.reset();struggle=0;
@@ -413,13 +423,18 @@ function frame(ms){
   if(elapsed>=1){
     stats.fps=Math.round(frames/elapsed);
     if(eligible){
-      const next=resolution.sample(frames/elapsed,elapsed,density,maxDensity);
+      if(automatic)auto.sample(frames/elapsed,elapsed,adaptive?density/maxDensity:Math.min(.8,frames/elapsed/57));
+      const next=adaptive?resolution.sample(frames/elapsed,elapsed,density,maxDensity):density;
       if(next!==density){density=next;resizePending=true;struggle=0;}
       // Smaller pictures were not enough: bring the plant detail closer in.
       else struggle=stats.fps<45?struggle+1:0;
       if(struggle>=5&&plantDetail.range>.4){plantDetail.range*=.7;struggle=0;}
     }
     frames=elapsed=0;
+  }
+  if(automatic){
+    const level=auto.settle(!deck.home,stats.fps);
+    if(level)useLevel(level);
   }
   // Flush all size changes before the camera and drawing passes of this frame.
   if(resizePending)applySize();
@@ -480,7 +495,7 @@ function frame(ms){
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
   if(setup&&aircraft.userData.loaded&&!breakup.active)drawServoView();
   if(setup){surfaceSetup.update(shown);ratePanel.update(shown,shown.controlAngles,switches.highRate);}
-  if(deck.home){el('binocular').hidden=true;showroom.render(scene,qualityName!=='Low'&&el('dof').checked);}
+  if(deck.home){el('binocular').hidden=true;showroom.render(scene,LEVELS[qualityName].map&&el('dof').checked);}
   else {
     if(showroom.target)showroom.release();
     renderer.render(scene,camera);
@@ -509,7 +524,7 @@ function frame(ms){
   if(frames%4===0 || el('load').hidden===false){
     forward.set(0,0,-1).applyQuaternion(shown.quaternion);
     const heading=(THREE.MathUtils.radToDeg(Math.atan2(forward.x,-forward.z))+360)%360;
-    Object.assign(stats,{quality:qualityName,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+    Object.assign(stats,{quality:qualityName,qualityLabel:(automatic?'자동 · ':'')+LEVELS[qualityName].label,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
       textures:renderer.info.memory.textures,altitude:shown.position.y,airspeed:shown.airspeed,grounded:shown.grounded,
       throttle:shownCmd.throttle,crashed:shown.crashReason,heading,mode:views.mode});
     hud.show(shown,shownCmd,heading,wind,clock.toISOString().slice(11,16)+' KST',stats);

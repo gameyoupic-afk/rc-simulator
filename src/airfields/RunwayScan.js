@@ -2,24 +2,33 @@ import * as THREE from 'three';
 
 // Rob Tuytel / Poly Haven, Asphalt 02, CC0. Three metres per repeat.
 // Keep the original pavement alive until all channels are available.
+let scan;
+// One download shared by the runway, the roads and the bridge. Null if incomplete.
+export function pavementScan(){
+  return scan??=(async()=>{
+    if(typeof document==='undefined')return null;
+    const loader=new THREE.TextureLoader();
+    const loaded=await Promise.allSettled(['diff','nor_gl','rough'].map(channel=>
+      loader.loadAsync(new URL('../../assets/terrain/asphalt_02_'+channel+'_2k.jpg', import.meta.url).href)));
+    if(loaded.some(entry=>entry.status==='rejected')){
+      for(const entry of loaded)entry.value?.dispose();
+      console.warn('Asphalt scan incomplete. Keeping procedural pavement.');
+      return null;
+    }
+    const maps=loaded.map(entry=>entry.value);
+    maps[0].colorSpace=THREE.SRGBColorSpace;
+    for(const map of maps){
+      map.wrapS=map.wrapT=THREE.RepeatWrapping;
+      map.anisotropy=4;
+      map.needsUpdate=true;
+    }
+    return maps;
+  })();
+}
+
 export async function loadRunwayScan(material) {
-  const loader=new THREE.TextureLoader();
-  const channels=['diff','nor_gl','rough'];
-  const loaded=await Promise.allSettled(channels.map(channel=>
-    loader.loadAsync(new URL('../../assets/terrain/asphalt_02_'+channel+'_2k.jpg', import.meta.url).href)));
-  if(loaded.some(entry=>entry.status==='rejected')){
-    for(const entry of loaded)entry.value?.dispose();
-    console.warn('Asphalt scan incomplete. Keeping procedural pavement.');
-    return;
-  }
-  const maps=loaded.map(entry=>entry.value);
-  maps[0].colorSpace=THREE.SRGBColorSpace;
-  for(const map of maps){
-    map.wrapS=map.wrapT=THREE.RepeatWrapping;
-    map.anisotropy=4;
-    map.needsUpdate=true;
-  }
-  material.addEventListener('dispose',()=>maps.forEach(map=>map.dispose()));
+  const maps=await pavementScan();
+  if(!maps)return;
   const compile=material.onBeforeCompile;
   const key=material.customProgramCacheKey();
   material.customProgramCacheKey=()=>key+'-photo-2';
@@ -53,6 +62,12 @@ export async function loadRunwayScan(material) {
 }
 
 const surface=`
+  #ifndef SAGOT_RUNWAY
+    float white=0.;
+    #ifdef SAGOT_CROSSROAD
+      white=rim;
+    #endif
+  #endif
   float scanWeight=vPaving.y;
   // Alternate two projections to break up the scan's long seam. Rotate
   // tangent-space normals back into the same local frame before blending.

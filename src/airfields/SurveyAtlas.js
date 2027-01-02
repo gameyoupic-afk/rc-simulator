@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {rng} from './SagotRiLayout.js';
+import {flatten,roadField} from './RoadField.js';
 
 // Original vector tracing in the resized reference grid. No satellite pixels.
 // Shared registration for albedo, planting exclusions, drainage and collisions.
@@ -43,7 +44,10 @@ export function makeAtlas(){
     draw(mask,p,code(id,w),width);
   }
   function water(d,w,width=0){area(d,'#57543b',0,width,w);}
+  const roads=[];
   function lane(d,width=9,id=land.gravel){
+    for(const run of flatten(d))roads.push({half:width/2/unit,paved:id!==land.gravel,
+      points:run.map(([x,y])=>[(x-1317)/unit,(y-1335)/unit])});
     area(d,'#988d6c',id,width+4);
     draw(paint,new Path2D(d),id===land.gravel?'#b4a17b':'#696961',width);
     if(id===land.gravel){
@@ -199,10 +203,19 @@ export function makeAtlas(){
     return tile===land.reed||tile===land.lowReed?3:Math.max(0,tile-128);
   };
   const kind=(x,z)=>labels[at(x,z)];
+  const paved=id=>id===land.road||id===land.levee;
+  // Ragged banks nibble at the verge; only a parcel that buries the road hides it.
+  const roadMap=roadField(roads,extent,(x,z,hard)=>{
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+      const id=kind(x+2.6*a,z+2.6*b);
+      if(hard?paved(id):id===land.gravel)return false;
+    }
+    return true;
+  });
   // The alpha map uses green. Isolate each water level at its own shoreline.
   const texture=new THREE.CanvasTexture(paint.canvas);
   texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   const shoreline=new THREE.CanvasTexture(mask.canvas);
   shoreline.flipY=false;shoreline.generateMipmaps=false;shoreline.minFilter=THREE.LinearFilter;
-  return {texture,shoreline,wet,kind};
+  return {texture,shoreline,wet,kind,roadMap};
 }

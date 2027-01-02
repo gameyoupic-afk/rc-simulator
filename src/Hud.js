@@ -91,7 +91,8 @@ export class Hud {
     };
     for(const event of ['pointerdown','pointerup','keydown'])window.addEventListener(event,unlock);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.mute();});
-    el('quality').onchange=()=>quality(el('quality').value);
+    // Restoring a saved choice passes no event; picking automatic measures afresh.
+    el('quality').onchange=event=>quality(el('quality').value,!!event);
     el('metrics').onchange=()=>el('perf').hidden=!el('metrics').checked;
     this.deck=new FlightDeck(this,reset,markPaused);
     this.touchControls();
@@ -175,7 +176,7 @@ export class Hud {
     el('bar').firstChild.style.width=amount;
     txt('battery',(f.config?.aircraft_physics.propulsion.battery_cells_s??4)+'S　'+Math.round(f.battery*100)+'%');
     txt('clock',time);
-    txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+(stats.gpu?' · '+stats.gpu:'')+' · '+this.tx.label);
+    txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+' · '+stats.qualityLabel+(stats.gpu?' · '+stats.gpu:'')+' · '+this.tx.label);
     const touch=!el('sticks').hidden;
     const retry=touch?'↻ 재시작':'Space 재시작';
     const landed=f.grounded&&f.time<f.landedUntil;

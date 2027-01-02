@@ -94,6 +94,14 @@ const finish=`
     vec3 pigment = mix(vec3(0.86,0.56,0.055),vec3(0.83,0.82,0.74),white);
     diffuseColor.rgb=mix(diffuseColor.rgb,pigment*(0.86+0.22*stone+0.20*toneVariation),paint*vPaving.y);
   #endif
+  #ifdef SAGOT_CROSSROAD
+    // Runs across the runway axis: yellow centre line, white edge lines.
+    float mouth=smoothstep(halfWidth+1.5,halfWidth+2.,abs(p.x));
+    float middle=paintBand(abs(p.y)-.11,.055,pixel.y),rim=paintBand(abs(p.y)-4.05,.06,pixel.y);
+    wear=.13*(1.-smoothstep(.1,.42,abs(abs(abs(p.y)-2.1)-.76)));
+    paint=max(middle,rim)*mouth*vPaving.y*smoothstep(.1,.3,grit.g*.7+weather.g*.3);
+    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-wear),mix(vec3(.80,.50,.06),vec3(.78,.76,.69),rim),.9*paint);
+  #endif
   #ifdef SAGOT_SURVEY
     // Dark deposits collect against the face of the 20 cm raised kerb.
     #ifdef SAGOT_CURB

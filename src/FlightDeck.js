@@ -63,6 +63,9 @@ export class FlightDeck {
     // Older versions stored the chase view even when it was never chosen.
     // Move those profiles to the pilot view once; later choices are kept.
     if(!prefs.pilotDefault){prefs.pilotDefault=true;prefs.camera=1;}
+    // High used to be preset, so it says nothing about the computer. Other levels
+    // were picked by hand and stay.
+    if(!prefs.autoDefault){prefs.autoDefault=true;if(prefs.quality==='High')prefs.quality='Auto';}
     const choose=n=>{
       prefs.camera=n;
       for(const b of all('[data-camera]'))b.setAttribute('aria-pressed',+b.dataset.camera===n);

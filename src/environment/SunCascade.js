@@ -4,7 +4,7 @@ import {plantDetail} from '../airfields/PlantLod.js';
 // Sun shadows for the whole field in two parts. The existing map follows the
 // aircraft every frame. This second map holds trees, scrub and buildings over
 // the surrounding kilometre and is redrawn only after the sun has moved.
-const SIZES={Low:0,Medium:2048,High:3072,Ultra:4096};
+const SIZES={Lowest:0,Low:0,Medium:2048,High:3072,VeryHigh:3072,Ultra:4096};
 const HALF=540,DISTANCE=1400,MOVED=Math.cos(THREE.MathUtils.degToRad(1));
 
 // A carrier light supplies the map and its matrix through the renderer's own

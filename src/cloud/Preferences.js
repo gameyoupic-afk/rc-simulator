@@ -1,3 +1,4 @@
+import {levelNames} from '../core/Quality.js';
 import {validPlaces,validSwitches} from '../input/InputPlaces.js';
 
 // Only game settings are eligible for a snapshot. Auth state and unrelated
@@ -33,7 +34,7 @@ const rules={
   'sagot.radio.display.v1':s=>object(s)&&s.model==='tx16s-mkii'&&['right','left','off'].includes(s.side)
     &&['small','medium','large'].includes(s.size),
   'sagot.deck':s=>object(s)&&[1,2,3,4].includes(s.camera)&&['clear','cloudy','mist'].includes(s.weather)
-    &&['8','14','17','22','live'].includes(s.time)&&['Ultra','High','Medium','Low'].includes(s.quality)
+    &&['8','14','17','22','live'].includes(s.time)&&['Auto',...levelNames].includes(s.quality)
     &&[s.adaptive,s.dof,s.metrics].every(bool)&&typeof s.brightness==='string'&&bounded(+s.brightness,60,140)
 };
 function valid(key,value){

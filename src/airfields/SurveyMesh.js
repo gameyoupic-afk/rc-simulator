@@ -114,5 +114,6 @@ export function surfaceMesh(root,grid){
   }
   root.userData.sampleTerrain=sample;
   root.userData.material=mat;
+  root.userData.roadMap=atlas.roadMap;
   return {ground,water,kind,sample};
 }

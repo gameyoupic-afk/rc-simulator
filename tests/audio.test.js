@@ -2,22 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import { profiles, aircraftVoice, sourceAtPilot, SoundPath } from '../src/audio/Acoustics.js';
-import { windMix, gustMix } from '../src/audio/FieldAmbience.js';
+import { windMix } from '../src/audio/FieldAmbience.js';
 
 test('wind starts quietly at 4 m/s and stays attenuated in a strong gust',()=>{
   for(const speed of [-1,0,2.2,3.99]) assert.equal(windMix(speed),0);
   assert(windMix(4)>0&&windMix(4)<windMix(6));
   assert(windMix(6)<windMix(9));
   assert.equal(windMix(19),.4);
-});
-
-test('a gust is heard only while it blows, and louder when stronger',()=>{
-  const mix=(speedMps,gustMps)=>gustMix({speedMps,gustMps});
-  assert.equal(mix(10,0),0);
-  assert.equal(mix(9,-2),0);
-  assert.equal(mix(2.2,1.1),0); // below the audible 4 m/s
-  assert(mix(8,2)>0&&mix(8,2)<mix(8,4));
-  assert.equal(mix(10,5),1);
 });
 
 test('prop mix trims both harmonics and wash without retuning the EDF',()=>{

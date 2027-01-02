@@ -209,13 +209,13 @@
         <div id="wind-menu"></div>
         <h3>그래픽</h3>
         <div class="grid">
-          <label>그래픽 품질<select id="quality"><option>Ultra</option><option selected>High</option><option>Medium</option><option>Low</option></select></label>
+          <label>그래픽 품질<select id="quality"><option value="Auto" selected>자동 (권장)</option><option value="Ultra">최고</option><option value="VeryHigh">매우 높음</option><option value="High">높음</option><option value="Medium">보통</option><option value="Low">낮음</option><option value="Lowest">최저</option></select></label>
     <label>자동 해상도 조정<input id="adaptive" type="checkbox" checked></label>
           <label>성능 표시<input id="metrics" type="checkbox"></label>
           <label>준비 화면 배경 흐림<input id="dof" type="checkbox" checked></label>
         </div>
         <label>화면 밝기<input id="brightness" type="range" min="60" max="140" value="100"><output for="brightness" id="exposure">100%</output></label>
-        <small id="lens-note">배경 흐림은 Low 품질과 비행 중에는 꺼집니다.</small>
+        <small id="lens-note">자동은 그래픽 장치에 맞는 단계에서 시작해 비행 중 FPS를 보고 단계를 바꿉니다. 배경 흐림은 낮음 이하 품질과 비행 중에는 꺼집니다.</small>
       </div>
       <div data-page id="controls" hidden>
         <section class="radio-view">
@@ -250,7 +250,7 @@
     <label>자연음 <input id="audio-nature" type="range" value="35"><output id="nature-level" for="audio-nature"></output></label>
         <h3>소리 조합</h3>
         <div class="presets"><button data-level="80,35">기본</button><button data-level="90,12">조종 집중</button><button data-level="0,55">자연음만</button></div>
-        <p>기체음은 거리와 회전수에 따라 달라집니다. 바람 소리는 돌풍을 포함한 현재 풍속이 4 m/s 이상일 때만 들리고, 돌풍이 부는 순간에는 불어오는 쪽에서 크게 들립니다. 새소리와 바람 소리는 자연음으로 조절하세요.</p>
+        <p>기체음은 거리와 회전수에 따라 달라집니다. 바람 소리는 돌풍을 포함한 현재 풍속이 4 m/s 이상일 때만 들립니다. 새소리와 바람 소리는 자연음으로 조절하세요.</p>
       </div>
       <div data-page id="guide" hidden><p><b>Vulcan / Voodoo / Corsair</b> — G 기어, L 플랩 3단, Y 자이로 OFF/SPORT/SAFE, R 레이트 LOW/HIGH, B 누르는 동안 휠 브레이크(Voodoo, Corsair), F1 공력 분석. 준비 화면에서도 조종키와 G, L을 누르면 조종면과 기어가 바로 움직입니다. USB 스위치는 송신기 설정에서 배정합니다.</p>
         <p>활주로에서 W를 눌러 가속한 뒤 대기 속도 약 55~65 km/h에서 ↓를 짧게 당기세요. 수평 비행에서는 S로 출력을 줄이세요.</p>

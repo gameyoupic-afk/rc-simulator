@@ -138,6 +138,6 @@ export class PropAudio {
       drive(this.body.level,heard.body);
       drive(this.whoosh.center,heard.whooshHz??850);
     }
-    this.field.update(t,wind,hour,this.nature,level,this.listenerRight);
+    this.field.update(t,wind,hour,this.nature,level);
   }
 }

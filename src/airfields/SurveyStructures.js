@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {controls,objects,datum} from './SurveyData.js';
 import {Builder,house as dwelling,factory} from './Buildings.js';
+import {pavementScan} from './RunwayScan.js';
 import {rng} from './SagotRiLayout.js';
 
 // Namyang bridge axis follows H04–H07. Coordinates of the junctions resolve
@@ -58,6 +59,16 @@ export function crossing(root){
   }
   for(const {color,surface,list} of batches.values()){
     const m=new THREE.Mesh(mergeGeometries(list),new THREE.MeshStandardMaterial({color,roughness:.72}));
+    if(color===0x535450){
+      // The deck continues the asphalt of the road on either side.
+      const {position,uv}=m.geometry.attributes;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,(.8*position.getX(i)+.6*position.getZ(i))/5.3,(.8*position.getZ(i)-.6*position.getX(i))/5.3);
+      group.userData.ready=pavementScan().then(maps=>{
+        if(!maps)return;
+        Object.assign(m.material,{map:maps[0],normalMap:maps[1],roughness:.92});
+        m.material.color.setRGB(2.0,1.85,1.62);m.material.needsUpdate=true;
+      });
+    }
     if(surface)m.userData.airfieldSurface=surface;
     m.castShadow=m.receiveShadow=true;group.add(m);
     for(const g of list)g.dispose();

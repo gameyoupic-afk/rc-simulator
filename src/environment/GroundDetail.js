@@ -4,18 +4,26 @@ import * as THREE from 'three';
 // its normals. Only its contrast is used: the survey atlas keeps the colour of
 // every parcel. Rebake the tile to match site photographs.
 export const TURF_M=2.4;
+// Average in linear light, worked out once instead of for every pixel drawn.
+function mean(image){
+  const n=128,canvas=document.createElement('canvas');canvas.width=canvas.height=n;
+  const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,n,n);
+  const {data}=g.getImageData(0,0,n,n),sum=[0,0,0];
+  for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++){const v=data[i+c]/255;sum[c]+=v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}
+  return new THREE.Vector3(...sum.map(v=>Math.max(.004,v/(n*n))));
+}
 const files={turf:'ground_turf_diff.jpg',turfNormal:'ground_turf_nor.jpg'};
 
 export function loadGroundDetail(){
   const neutral=(r,g,b)=>{
     const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1);t.needsUpdate=true;return t;
   };
-  const uniforms={turf:{value:neutral(128,128,128)},turfNormal:{value:neutral(128,128,255)}};
+  const uniforms={turf:{value:neutral(128,128,128)},turfNormal:{value:neutral(128,128,255)},turfMean:{value:new THREE.Vector3(1,1,1).multiplyScalar(.2159)}};
   const loader=new THREE.TextureLoader();
   for(const [name,file] of Object.entries(files)){
     loader.load(new URL('../../assets/terrain/'+file,import.meta.url).href,map=>{
       map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;
-      if(name==='turf')map.colorSpace=THREE.SRGBColorSpace;
+      if(name==='turf'){map.colorSpace=THREE.SRGBColorSpace;uniforms.turfMean.value.copy(mean(map.image));}
       uniforms[name].value.dispose();uniforms[name].value=map;
     },undefined,()=>console.warn('Ground texture unavailable',file));
   }
@@ -28,7 +36,8 @@ export const groundDetail={
     uniform sampler2D turf, turfNormal;
     vec3 turfBump; float turfNear;
     // Divide by the tile's own average, so any picture is neutral from afar.
-    vec3 turfRatio(vec2 uv){return texture2D(turf,uv).rgb/max(textureLod(turf,uv,12.).rgb,vec3(.004));}
+    uniform vec3 turfMean;
+    vec3 turfRatio(vec2 uv){return texture2D(turf,uv).rgb/turfMean;}
   `,
   color:`
     float turfRange=distance(cameraPosition,vField);
