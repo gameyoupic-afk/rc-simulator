@@ -319,7 +319,7 @@ function chooseAircraft(id){
   const next=catalog.find(e=>e.aircraft_id===id&&e.ready);
   if(!next||next===entry||!deck.home)return;
   const retired=aircraft;
-  farMesh.release();
+  farMesh.release();breakup.release();aircraft.userData.damageRig.release();
   scene.remove(aircraft);entry=next;picker.select(id);
   ({aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery));
   scene.add(aircraft);wireDamage();
@@ -486,10 +486,11 @@ function frame(ms){
   landscape.shadowLive=!calm||calm!==wasCalm||++shadowTurn%3===0;
   wasCalm=calm;
   landscape.update(lens,free?views.orbit.target:aloft?views.station:shown.position,wind,hud.panel.open?0:dt,cloud,visibility);
-  if(aircraft.userData.loaded&&meshFor!==aircraft){meshFor=aircraft;farMesh.collect(aircraft);warmUp.request();}
+  if(aircraft.userData.loaded&&meshFor!==aircraft){meshFor=aircraft;aircraft.userData.damageRig.prepare();breakup.prepare(aircraft);farMesh.collect(aircraft);warmUp.request();}
   // Size of a screen pixel at the aircraft, in metres.
   const pixel=lens.position.distanceTo(shown.position)*2*Math.tan(THREE.MathUtils.degToRad(lens.fov/2))/renderer.domElement.height;
-  if(!deck.home&&!setup&&pixel>.014)farMesh.begin();
+  // The light mesh is that of the whole aircraft.
+  if(!deck.home&&!setup&&pixel>.014&&!aircraft.userData.damageRig.mask)farMesh.begin();
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;

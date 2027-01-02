@@ -109,6 +109,8 @@ export class ConfiguredFlight {
     if(o.airframe_hull)this.airframePoints=o.airframe_hull.map(([part,...xyz])=>({part,arm:v(xyz).sub(this.cg)}));
     if(this.gear.prop_strike_clearance_m>0)this.airframePoints.push({part:'prop',
       arm:this.thrustArm.clone().add(v([0,-(this.motor.diameter/2+this.gear.prop_strike_clearance_m),0]))});
+    // No contact point lies further from the centre of gravity than this.
+    this.reach=.1+Math.max(...[...this.airframePoints,...this.wheels].map(p=>p.arm.length()+(p.radius??0)));
     this.damage=new DamageState();
     this.tuning={inertia:this.inertia,mass:this.massKg};this.reset();
   }
@@ -145,6 +147,16 @@ export class ConfiguredFlight {
       ((x-cached.x)*(cached.surface.normal?.x??0)+(z-cached.z)*(cached.surface.normal?.z??0))/Math.max(.3,cached.surface.normal?.y??1)};
     const surface=(this.surfaceQuery?.sampleGround?.(x,z)??this.surfaceQuery?.sample(x,z))??{hit:true,height:0,surface:'runway',normal:UP};
     cache.sought={x,z,surface};return surface;
+  }
+  // Most points of the skin are off the ground; find that out cheaply.
+  clear(point){
+    const at=this.moment.copy(point.arm).applyQuaternion(this.quaternion).add(this.position),{x,y,z}=at,known=point.sought;
+    const near=known&&(x-known.x)**2+(z-known.z)**2<.065**2,surface=near?known.surface:this.sample(x,z,point);
+    if(!surface.hit||surface.height===null)return false;
+    const from=point.sought,n=surface.normal;
+    const height=surface.height-((x-from.x)*(n?.x??0)+(z-from.z)*(n?.z??0))/Math.max(.3,n?.y??1);
+    if(y<height)return false;
+    point.touching=false;return true;
   }
   addForce(force,arm){
     this.force.add(force);if(arm)this.torque.add(this.moment.crossVectors(arm,force));
@@ -390,7 +402,7 @@ export class ConfiguredFlight {
   }
   kerbs(dt){
     const query=this.surfaceQuery;
-    if(!query?.kerbs?.length)return;
+    if(!query?.kerbs?.length||query.nearKerb&&!query.nearKerb(this.position,this.reach+this.velocity.length()*dt))return;
     const centre=new Vector3(),from=new Vector3(),arm=new Vector3(),normal=new Vector3();
     const touch=(item,centreArm,radius)=>{
       centre.copy(centreArm).applyQuaternion(this.quaternion).add(this.position);
@@ -513,7 +525,7 @@ export class ConfiguredFlight {
       this.addForce(this.load,arm);
     }
     for(const point of this.airframePoints){
-      if(this.cameOff(point.part))continue;
+      if(this.cameOff(point.part)||this.clear(point))continue;
       const {surface,gap,sink,impulse}=assess(point,point.arm);
       if(gap>=0){point.touching=false;continue;}
       this.surface=surface;
@@ -546,13 +558,16 @@ export class ConfiguredFlight {
     const query=this.surfaceQuery;
     if(!query?.sweepObstacle)return;
     const start=new Vector3(),end=new Vector3(),normal=new Vector3(),vel=new Vector3(),arm=new Vector3();
+    // One look for the whole aircraft; usually there is nothing within reach.
+    const around=query.obstacles?.(this.position,end.copy(this.position).addScaledVector(this.velocity,dt),this.reach+this.angularVelocity.length()*this.reach*dt+.05);
+    if(around&&!around.size)return;
     for(const point of [...this.airframePoints,...(this.gearExtension>.1?this.wheels:[])]){
       if(point.lost||this.cameOff(point.part))continue;
       if(point.part)arm.copy(point.arm);else this.wheelArm(point,arm);
       start.copy(arm).applyQuaternion(this.quaternion).add(this.position);
       vel.crossVectors(this.angularVelocity,arm).add(this.localVelocity).applyQuaternion(this.quaternion);
       end.copy(start).addScaledVector(vel,dt);
-      const hit=query.sweepObstacle(start,end,.018);
+      const hit=query.sweepObstacle(start,end,.018,around);
       if(!hit||vel.dot(hit.normal)>=0)continue;
       normal.copy(hit.normal).applyQuaternion(this.inverse);
       this.surface={normal:hit.normal,surface:'obstacle'};

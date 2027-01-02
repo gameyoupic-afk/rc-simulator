@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {DropGrid} from './DropGrid.js';
 
 // Static world bounds and proxies are rebuilt on refresh(). Instanced vegetation
 // and buildings use coarse envelopes. Wheels should never raycast alpha cards,
@@ -14,6 +15,7 @@ export class AirfieldSurfaceQuery {
     this.surfaces=[];
     this.cells=new Map();
     this.hits=[];
+    this.dropped={y:0,normal:null};
     this.large=[];
     this.kerbs=[];
     this.local=new THREE.Vector3();this.before=new THREE.Vector3();
@@ -21,8 +23,8 @@ export class AirfieldSurfaceQuery {
     this.refresh();
   }
 
-  index(box,object,proxy) {
-    const entry={box,object,proxy};
+  index(box,object,proxy,grid=null) {
+    const entry={box,object,proxy,grid};
     // Bound memory if a coarse background DEM spans many kilometres.
     if((box.max.x-box.min.x)*(box.max.z-box.min.z)>4000000) {
       this.large.push(entry);
@@ -53,7 +55,7 @@ export class AirfieldSurfaceQuery {
           object.geometry.computeBoundingBox();
           this.kerbs.push({object,box:object.geometry.boundingBox,inverse:object.matrixWorld.clone().invert()});
         }
-        this.index(new THREE.Box3().setFromObject(object),object,false);
+        this.index(new THREE.Box3().setFromObject(object),object,false,DropGrid.fits(object)?new DropGrid(object):null);
       }
       for(const [x,z,w,d,top] of object.userData.collisionBoxes ?? []) {
         const box=new THREE.Box3(new THREE.Vector3(x-w/2,-1,z-d/2),new THREE.Vector3(x+w/2,top,z+d/2));
@@ -67,7 +69,7 @@ export class AirfieldSurfaceQuery {
     raycaster.ray.origin.set(x,startHeight,z);
     raycaster.far=maxDepth;
     hits.length=0;
-    let nearest=null, height=startHeight-maxDepth;
+    let nearest=null, height=startHeight-maxDepth, normal=null;
     const field=this.terrain?.userData.sampleTerrain(x,z);
     if(field&&field.height<=startHeight&&field.height>height){
       height=field.height;nearest=this.terrain;
@@ -81,17 +83,19 @@ export class AirfieldSurfaceQuery {
       if(proxy) {
         if(box.max.y<=startHeight) {
           nearest=object;
-          height=box.max.y;
+          height=box.max.y;normal=null;
         }
+      } else if(entry.grid) {
+        const hit=entry.grid.drop(x,z,startHeight,this.dropped);
+        if(hit&&hit.y>=height){nearest=object;height=hit.y;normal=hit.normal;}
       } else {
         object.raycast(raycaster,hits);
       }
     }
-    let normal=null;
     for(const hit of hits) {
       if(hit.point.y>=height) {
         nearest=hit.object;
-        normal=hit.face?.normal;
+        normal=hit.face?hit.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)):null;
         height=hit.point.y;
       }
     }
@@ -101,7 +105,7 @@ export class AirfieldSurfaceQuery {
       surface:nearest===this.terrain?field.surface:nearest.userData.airfieldSurface ?? 'obstacle',
       height,
       point:new THREE.Vector3(x,height,z),
-      normal:nearest===this.terrain?field.normal:normal ? normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(nearest.matrixWorld))
+      normal:nearest===this.terrain?field.normal:normal ? normal.clone()
                     : new THREE.Vector3(0,1,0),
       object:nearest
     };
@@ -111,20 +115,28 @@ export class AirfieldSurfaceQuery {
   sampleWindTerrain(x,z){
     return this.terrain?.userData.sampleTerrain(x,z)??this.sampleGround(x,z);
   }
+  // Every solid whose box a sphere of this radius may touch between two places.
+  obstacles(start,end,radius){
+    const found=new Set(),x0=Math.min(start.x,end.x)-radius,x1=Math.max(start.x,end.x)+radius,z0=Math.min(start.z,end.z)-radius,z1=Math.max(start.z,end.z)+radius,
+      low=Math.min(start.y,end.y)-radius,high=Math.max(start.y,end.y)+radius;
+    const take=e=>{
+      const {min,max}=e.box;
+      if((e.proxy||e.object.userData.airfieldSurface==='obstacle')&&max.y>=low&&min.y<=high&&max.x>=x0&&min.x<=x1&&max.z>=z0&&min.z<=z1)found.add(e);
+    };
+    this.large.forEach(take);
+    for(let i=cell(x0);i<=cell(x1);i++)for(let j=cell(z0);j<=cell(z1);j++){
+      // Most of a flight is above every tree and roof of the cell.
+      const list=this.cells.get(key(i,j));
+      if(list&&list.top>=low)list.forEach(take);
+    }
+    return found;
+  }
   // Swept point against indexed, expanded solid envelopes. Terrain/decks use
   // suspension/airframe contact instead. This detects side strikes at 240 Hz.
-  sweepObstacle(start,end,radius=.02){
-    const found=new Set(this.large),delta=end.clone().sub(start),low=Math.min(start.y,end.y)-radius;
-    for(let i=cell(Math.min(start.x,end.x)-radius);i<=cell(Math.max(start.x,end.x)+radius);i++)
-      for(let j=cell(Math.min(start.z,end.z)-radius);j<=cell(Math.max(start.z,end.z)+radius);j++)
-      {
-        // Most of a flight is above every tree and roof of the cell.
-        const list=this.cells.get(key(i,j));
-        if(list&&list.top>=low)for(const e of list)found.add(e);
-      }
+  sweepObstacle(start,end,radius=.02,found=this.obstacles(start,end,radius)){
+    const delta=end.clone().sub(start);
     let best=null;
-    for(const {box,object,proxy} of found){
-      if(!proxy&&object.userData.airfieldSurface!=='obstacle')continue;
+    for(const {box,object} of found){
       let enter=0,exit=1,axis=null,sign=0;
       for(const k of ['x','y','z']){
         const a=box.min[k]-radius,b=box.max[k]+radius,o=start[k],d=delta[k];
@@ -147,6 +159,9 @@ export class AirfieldSurfaceQuery {
     return best;
   }
 
+  nearKerb(centre,radius){
+    return this.kerbs.some(({box,inverse})=>box.distanceToPoint(this.local.copy(centre).applyMatrix4(inverse))<=radius);
+  }
   // Sphere against the raised kerb blocks, in the kerb's own frame because the
   // runway is not aligned with the world axes. `from` is the sphere centre one
   // step earlier; it decides the face that was struck when the centre is inside.

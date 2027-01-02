@@ -1,11 +1,11 @@
-import { Box3, BufferGeometry, Group, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import { Box3, Group, Mesh, Quaternion, Vector3 } from 'three';
+import { cut, directions, discard, restPose, sortTriangles, toBody } from './MeshPieces.js';
+import { regionOf } from './DamageRig.js';
 
 const step = 1 / 120;
 const up = new Vector3(0,1,0);
 const point = new Vector3(), arm = new Vector3(), axis = new Vector3();
 const turn = new Quaternion();
-const directions=[];
-for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++) if (x||y||z) directions.push(new Vector3(x,y,z));
 
 // Approximate ANGEL seams in metres in the registered body frame.
 // Each triangle goes to exactly one piece. Include both stationary prop blades.
@@ -17,13 +17,13 @@ function section(x,y,z) {
   return 'body';
 }
 
-// Build once on first impact. Share the original attributes and materials,
+// Cut once, before the flight. Share the original attributes and materials,
 // leaving the intact aircraft, its controls and its LOD hierarchy untouched.
+// Each section is cut again along the parts that can break off by themselves,
+// so that a wreck leaves out whatever had already gone.
 function split(aircraft) {
-  const parts = new Map();
-  const near = aircraft.levels[0].object;
-  const config=aircraft.userData.config;
-  const partFor=(x,y,z)=>{
+  const near=aircraft.levels[0].object, config=aircraft.userData.config, flight=aircraft.userData.damageRig?.flight;
+  const sectionFor=(x,y,z)=>{
     if(!config)return section(x,y,z);
     const p=config.aircraft_physics,g=p.geometry,cg=p.local_offsets_threejs.cg_offset_xyz;
     if(z<-g.length_m*.32-cg[2])return 'nose';
@@ -32,51 +32,42 @@ function split(aircraft) {
     if(Math.abs(x)>g.wingspan_m*.12)return x<0?'left':'right';
     return 'body';
   };
-  near.updateWorldMatrix(true,true);
-  const inverse = new Matrix4().copy(aircraft.matrixWorld).invert();
-  for (const child of near.children) child.traverseVisible(mesh => {
-    if (!mesh.isMesh || mesh.material.transparent) return;
-    const geometry = mesh.geometry, p = geometry.attributes.position;
-    const indices = geometry.index?.array;
-    const transform = new Matrix4().multiplyMatrices(inverse,mesh.matrixWorld);
-    const vertices = p.clone().applyMatrix4(transform);
-    const buckets = new Map();
-    const count = indices?.length ?? p.count;
-    for (let i=0; i<count; i+=3) {
-      const a=indices?.[i] ?? i, b=indices?.[i+1] ?? i+1, c=indices?.[i+2] ?? i+2;
-      const id=partFor((vertices.getX(a)+vertices.getX(b)+vertices.getX(c))/3,
-        (vertices.getY(a)+vertices.getY(b)+vertices.getY(c))/3,
-        (vertices.getZ(a)+vertices.getZ(b)+vertices.getZ(c))/3);
-      if (!buckets.has(id)) buckets.set(id,[]);
-      buckets.get(id).push(a,b,c);
-    }
-    for (const [id,faces] of buckets) {
-      if (!parts.has(id)) parts.set(id,{ node:new Group(), bounds:new Box3(), samples:[] });
-      const part=parts.get(id);
-      const piece=new BufferGeometry();
-      for (const [name,attr] of Object.entries(geometry.attributes)) piece.setAttribute(name,attr);
-      piece.setIndex(faces);
-      const skin=new Mesh(piece,mesh.material);
-      skin.castShadow=skin.receiveShadow=true;
-      skin.applyMatrix4(transform);
-      part.node.add(skin);
-      // Retain the outermost vertex in each octant and on each principal
-      // axis as inexpensive contact points for the tumbling fragment.
-      const directions=[];
-      for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++) {
-        if (x||y||z) directions.push({dir:new Vector3(x,y,z),max:-Infinity,v:new Vector3()});
-      }
-      for (const index of new Set(faces)) {
-        point.fromBufferAttribute(vertices,index);
-        part.bounds.expandByPoint(point);
-        for (const d of directions) {
-          const dot=point.dot(d.dir);
-          if (dot>d.max) { d.max=dot; d.v.copy(point); }
-        }
-      }
-      for (const d of directions) part.samples.push(d.v);
+  const region=flight?regionOf(flight):()=>'', cuts=[], undo=restPose(aircraft);
+  near.traverse(mesh => {
+    if (!mesh.isMesh || mesh.userData.propCoverage || !mesh.geometry.attributes.position) return;
+    const faces=sortTriangles(mesh.geometry,toBody(aircraft,mesh),(x,y,z)=>sectionFor(x,y,z)+'|'+region(x,y,z));
+    for (const [name,list] of faces) {
+      const [id,part]=name.split('|');
+      cuts.push({ id, part, mesh, piece:cut(mesh.geometry,list) });
     }
   });
+  undo();
+  return cuts;
+}
+const skin=(piece,material)=>{
+  const mesh=new Mesh(piece,material);
+  mesh.castShadow=mesh.receiveShadow=true;
+  return mesh;
+};
+function shown(mesh,near) {
+  for (let o=mesh; o && o!==near; o=o.parent) if (!o.visible) return false;
+  return true;
+}
+// The pieces in the pose of the impact, without the parts that are gone.
+function assemble(cuts,aircraft) {
+  const parts=new Map(), near=aircraft.levels[0].object, gone=aircraft.userData.damageRig?.gone;
+  aircraft.updateWorldMatrix(true,true);
+  for (const { id,part,mesh,piece } of cuts) {
+    if (gone?.has(part) || mesh.material.transparent || !shown(mesh,near)) continue;
+    if (!parts.has(id)) parts.set(id,{ node:new Group(), bounds:new Box3(), samples:[] });
+    const target=parts.get(id), part3=skin(piece,mesh.material), matrix=toBody(aircraft,mesh);
+    part3.applyMatrix4(matrix);
+    target.node.add(part3);
+    for (const s of piece.userData.samples) {
+      const v=s.clone().applyMatrix4(matrix);
+      target.bounds.expandByPoint(v);target.samples.push(v);
+    }
+  }
   return parts;
 }
 
@@ -87,7 +78,7 @@ function fragment(parts, aircraft, impact, severity) {
   for (const part of parts) {
     part.node.position.copy(center).negate();
     node.add(part.node);
-    for (const v of part.samples) samples.push(v.clone().sub(center));
+    for (const v of outermost(part.samples)) samples.push(v.clone().sub(center));
   }
   node.quaternion.copy(aircraft.quaternion);
   node.position.copy(center).applyQuaternion(node.quaternion).add(aircraft.position);
@@ -103,24 +94,19 @@ function fragment(parts, aircraft, impact, severity) {
     inertia:Math.max(.002,bounds.getSize(point).lengthSq()/12) };
 }
 
-// Outermost vertices of already separated meshes, for a part that came off
-// while the rest of the aircraft is still moving.
+const outermost=points=>directions.map(d=>points.reduce((a,b)=>b.dot(d)>a.dot(d)?b:a));
+// A part that came off while the rest of the aircraft is still moving.
 function measure(meshes) {
-  const node=new Group(), bounds=new Box3(), samples=directions.map(dir=>({dir,max:-Infinity,v:new Vector3()}));
+  const node=new Group(), bounds=new Box3(), points=[];
   for (const mesh of meshes) {
     node.add(mesh);
     mesh.castShadow=mesh.receiveShadow=true;
-    const p=mesh.geometry.attributes.position;
-    for (const index of new Set(mesh.geometry.index.array)) {
-      point.fromBufferAttribute(p,index).applyMatrix4(mesh.matrix);
-      bounds.expandByPoint(point);
-      for (const d of samples) {
-        const dot=point.dot(d.dir);
-        if (dot>d.max) { d.max=dot; d.v.copy(point); }
-      }
+    for (const s of mesh.geometry.userData.samples) {
+      const v=s.clone().applyMatrix4(mesh.matrix);
+      bounds.expandByPoint(v);points.push(v);
     }
   }
-  return { node, bounds, samples:samples.map(d=>d.v) };
+  return { node, bounds, samples:outermost(points) };
 }
 
 function advance(piece,query) {
@@ -180,8 +166,29 @@ export class Breakup {
     this.root.name='ANGEL wreckage';
     this.focus=new Vector3();
     this.query=query;
-    scene.add(this.root);
+    // Never shown. The warm-up draws it once, which builds the shaders and
+    // uploads the pieces before the flight.
+    this.stock=new Group();
+    this.stock.visible=false;
+    scene.add(this.root,this.stock);
     this.reset();
+  }
+
+  prepare(aircraft) {
+    const source=aircraft.levels[0].object.children[0];
+    if (this.source===source) return;
+    this.release();
+    this.source=source;
+    this.cuts=split(aircraft);
+    const spares=aircraft.userData.damageRig?.spares()??[];
+    for (const mesh of spares) mesh.castShadow=mesh.receiveShadow=true;
+    this.stock.add(...this.cuts.map(c=>skin(c.piece,c.mesh.material)),...spares);
+  }
+
+  release() {
+    for (const { piece } of this.cuts??[]) discard(piece);
+    this.stock.clear();
+    this.cuts=this.source=null;
   }
 
   reset() {
@@ -226,14 +233,9 @@ export class Breakup {
   }
 
   start(aircraft,impact) {
-    // A proxy may have been used while the GLB was still downloading.
-    // Parts that already came off are missing from the mesh, so split it again.
-    const key=aircraft.userData.damageRig?.mask??0;
-    if (this.source!==aircraft.levels[0].object.children[0] || this.key!==key) {
-      this.source=aircraft.levels[0].object.children[0];
-      this.key=key;
-      this.parts=split(aircraft);
-    }
+    // Normally done long ago; a proxy may fly while the GLB still downloads.
+    this.prepare(aircraft);
+    const parts=assemble(this.cuts,aircraft);
     const severity=Math.min(1,impact.sink/12+impact.velocity.length()/70);
     const severe=impact.sink>=7 || impact.velocity.length()>=18;
     const attached=[];
@@ -243,7 +245,7 @@ export class Breakup {
       this.pieces.push(piece);
       this.root.add(piece.node);
     };
-    for (const [id,part] of this.parts) {
+    for (const [id,part] of parts) {
       const separate=id.endsWith('Gear') || id===impact.part || severe ||
         (id==='nose' && impact.part!=='gear');
       if (id==='body'||!separate) attached.push(part);

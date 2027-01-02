@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 const N=75;
+// One shape for all grains; each has its own size and fading material.
+const shape=new THREE.SphereGeometry(1,5,4);
+const grainOf=(radius,options)=>{const mesh=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,...options}));mesh.scale.setScalar(radius);return mesh;};
 function ribbon(color){
   const geometry=new THREE.BufferGeometry(),pos=new Float32Array(N*2*3),indices=[];
   for(let i=0;i<N-1;i++)indices.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
@@ -29,7 +32,7 @@ export class FlightEffects{
     }));
     this.root.add(this.heat);
     // Dust and sparks come and go. One hidden grain keeps their shader compiled.
-    const grain=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false}));
+    const grain=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false}));
     grain.visible=false;this.root.add(grain);
     this.heat.frustumCulled=false;
     this.particles=new THREE.Group();this.root.add(this.particles);
@@ -47,17 +50,16 @@ export class FlightEffects{
   }
   reset(){
     for(const r of this.ribbons){r.points=[];r.mesh.geometry.setDrawRange(0,0);}
-    for(const item of this.particles.children){item.geometry.dispose();item.material.dispose();}
+    for(const item of this.particles.children){item.material.dispose();}
     this.particles.clear();this.particleData=[];this.stallOverlay.visible=this.arrows.visible=this.heat.visible=false;this.impactAge=0;
   }
   impact(flight){
     const p=flight.position.clone(),vel=flight.impact.velocity;
     for(let i=0;i<54;i++){
-      const smoke=i>=34,mesh=new THREE.Mesh(new THREE.SphereGeometry(smoke?.045:.012,5,4),
-        new THREE.MeshBasicMaterial({color:smoke?0x484b50:0xffbc47,transparent:true,opacity:smoke?.44:1,depthWrite:false}));
+      const smoke=i>=34,radius=smoke?.045:.012,mesh=grainOf(radius,{color:smoke?0x484b50:0xffbc47,opacity:smoke?.44:1});
       mesh.position.copy(p).add(new THREE.Vector3((Math.random()-.5)*.25,0,(Math.random()-.5)*.25));
       this.particles.add(mesh);
-      this.particleData.push({mesh,smoke,velocity:vel.clone().multiplyScalar(.1).add(new THREE.Vector3((Math.random()-.5)*6,Math.random()*3,(Math.random()-.5)*6)),age:0,life:smoke?2.1+Math.random():.45+Math.random()*.6});
+      this.particleData.push({mesh,radius,smoke,velocity:vel.clone().multiplyScalar(.1).add(new THREE.Vector3((Math.random()-.5)*6,Math.random()*3,(Math.random()-.5)*6)),age:0,life:smoke?2.1+Math.random():.45+Math.random()*.6});
     }
   }
   contact(event){
@@ -65,10 +67,9 @@ export class FlightEffects{
     const snap=event.type==='break',grass=event.surface==='grass'||snap;
     const count=snap?6+event.level*5:Math.min(10,Math.ceil(event.impulse*2));
     for(let i=0;i<count;i++){
-      const mesh=new THREE.Mesh(new THREE.SphereGeometry(grass?.022:.008,4,3),
-        new THREE.MeshBasicMaterial({color:snap?0xd8d2c4:grass?0xa7977a:0xffcc82,transparent:true,opacity:.65,depthWrite:false}));
+      const radius=grass?.022:.008,mesh=grainOf(radius,{color:snap?0xd8d2c4:grass?0xa7977a:0xffcc82,opacity:.65});
       mesh.position.copy(event.point);this.particles.add(mesh);
-      this.particleData.push({mesh,smoke:grass,velocity:new THREE.Vector3((Math.random()-.5)*2,Math.random()*1.4,(Math.random()-.5)*2),age:0,life:grass?.55:.24});
+      this.particleData.push({mesh,radius,smoke:grass,velocity:new THREE.Vector3((Math.random()-.5)*2,Math.random()*1.4,(Math.random()-.5)*2),age:0,life:grass?.55:.24});
     }
   }
   update(f,dt,debug,camera,show){
@@ -131,10 +132,10 @@ export class FlightEffects{
     }
     for(const p of this.particleData){
       p.age+=dt;p.mesh.visible=p.age<p.life;
-      if(!p.mesh.visible){this.particles.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();continue;}
+      if(!p.mesh.visible){this.particles.remove(p.mesh);p.mesh.material.dispose();continue;}
       p.velocity.y+=(p.smoke?.6:-9.81)*dt;p.velocity.multiplyScalar(Math.exp(-dt*(p.smoke?2:.6)));
       p.mesh.position.addScaledVector(p.velocity,dt);
-      if(p.smoke)p.mesh.scale.setScalar(1+p.age*3);
+      if(p.smoke)p.mesh.scale.setScalar(p.radius*(1+p.age*3));
       else p.mesh.material.color.setRGB(1,.2+.6*(1-p.age/p.life),.1);
       p.mesh.material.opacity=(p.smoke?.44:1)*(1-p.age/p.life);
     }

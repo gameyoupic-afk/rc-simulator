@@ -1,10 +1,10 @@
-import {BufferGeometry,Matrix4,Mesh,Vector3} from 'three';
+import {BufferAttribute,Mesh,Vector3} from 'three';
+import {cut,discard,restPose,sortTriangles,toBody} from './MeshPieces.js';
 
 // Shows broken parts on the supplied meshes without depending on node names.
 // Regions are metres in the body frame around the points that physics uses.
-// Triangles of a broken part leave the draw index and can be taken over by a
-// loose fragment. Source geometry and textures stay untouched; reset() restores
-// the original index.
+// The draw index is sorted by part once, before the flight. A broken part is
+// blanked out in its own range, so an impact uploads that range and no more.
 export function regionOf(flight){
   const p=flight.p,g=p.geometry,semi=g.wingspan_m/2;
   const shown=flight.config.model_asset.visual_propeller;
@@ -33,63 +33,67 @@ export class DamageRig {
   constructor(aircraft,flight){
     this.aircraft=aircraft;this.flight=flight;this.skins=null;this.mask=0;this.shed=null;
   }
+  // Everything slow happens here, long before the first impact.
+  prepare(){
+    if(this.skins||!this.aircraft.userData.loaded)return;
+    this.bind();
+    for(const skin of this.skins){
+      // A turning propeller fades its blades; a broken one is solid.
+      skin.material=skin.mesh.material.clone();skin.material.transparent=false;skin.material.opacity=1;
+      skin.pieces=new Map();
+      for(const part of loose)if(skin.parts.has(part))skin.pieces.set(part,cut(skin.geometry,skin.parts.get(part)));
+    }
+  }
   bind(){
     this.skins=[];
     // Regions describe the modelled pose: folded gear and deflected surfaces
     // go back to it while the triangles are sorted.
-    const posed=[];
-    this.aircraft.levels[0].object.traverse(node=>{
-      const {rest}=node.userData;if(!rest)return;
-      posed.push([node,node.position.clone(),node.quaternion.clone()]);
-      node.position.copy(rest.position);node.quaternion.copy(rest.quaternion);
-    });
-    this.aircraft.updateWorldMatrix(true,true);
-    const inverse=this.aircraft.matrixWorld.clone().invert(),region=regionOf(this.flight),a=new Vector3(),b=new Vector3(),c=new Vector3();
+    const undo=restPose(this.aircraft),region=regionOf(this.flight);
     this.aircraft.levels[0].object.traverse(mesh=>{
-      if(!mesh.isMesh||mesh.userData.propCoverage||!mesh.geometry.attributes.position)return;
-      const {geometry}=mesh,position=geometry.attributes.position,source=geometry.index?.array;
-      const matrix=new Matrix4().multiplyMatrices(inverse,mesh.matrixWorld),count=source?.length??position.count,parts=new Map();
-      for(let i=0;i<count;i+=3){
-        const tri=source?[source[i],source[i+1],source[i+2]]:[i,i+1,i+2];
-        a.fromBufferAttribute(position,tri[0]);b.fromBufferAttribute(position,tri[1]);c.fromBufferAttribute(position,tri[2]);
-        a.add(b).add(c).divideScalar(3).applyMatrix4(matrix);
-        const id=region(a.x,a.y,a.z);
-        if(!parts.has(id))parts.set(id,[]);
-        parts.get(id).push(...tri);
-      }
-      if(parts.size>1||!parts.has(''))this.skins.push({mesh,geometry,original:geometry.index,parts});
+      const {geometry}=mesh;
+      if(!mesh.isMesh||mesh.userData.propCoverage||!geometry.attributes.position)return;
+      const parts=sortTriangles(geometry,toBody(this.aircraft,mesh),region);
+      if(parts.size<2&&parts.has(''))return;
+      const from=new Map(),hidden=new Set();let at=0;
+      if(!geometry.index){const Type=parts.values().next().value.constructor;geometry.setIndex(new BufferAttribute(new Type(geometry.attributes.position.count),1));}
+      for(const [id,faces] of parts){geometry.index.array.set(faces,at);from.set(id,at);at+=faces.length;}
+      geometry.index.needsUpdate=true;
+      this.skins.push({mesh,geometry,parts,from,hidden});
     });
-    for(const [node,position,quaternion] of posed){node.position.copy(position);node.quaternion.copy(quaternion);}
-    this.aircraft.updateWorldMatrix(true,true);
+    undo();
   }
+  // One mesh of every piece, for drawing them once in advance.
+  spares(){return (this.skins??[]).flatMap(s=>[...s.pieces.values()].map(piece=>new Mesh(piece,s.material)));}
   // Meshes of one part as they are posed right now, in the body frame.
   pieces(part){
     this.aircraft.updateWorldMatrix(true,true);
-    const inverse=this.aircraft.matrixWorld.clone().invert();
-    return this.skins.filter(s=>s.parts.has(part)).map(({mesh,geometry,parts})=>{
-      const piece=new BufferGeometry();
-      for(const [name,attribute] of Object.entries(geometry.attributes))piece.setAttribute(name,attribute);
-      piece.setIndex(parts.get(part));
-      const skin=new Mesh(piece,mesh.material.clone());
-      skin.material.transparent=false;skin.material.opacity=1;
-      skin.applyMatrix4(new Matrix4().multiplyMatrices(inverse,mesh.matrixWorld));
+    return this.skins.filter(s=>s.pieces.has(part)).map(({mesh,material,pieces})=>{
+      const skin=new Mesh(pieces.get(part),material);
+      skin.applyMatrix4(toBody(this.aircraft,mesh));
       return skin;
     });
+  }
+  release(){
+    for(const {material,pieces} of this.skins??[]){material?.dispose();for(const piece of pieces?.values()??[])discard(piece);}
+    this.skins=null;
   }
   update(flight,live){
     const damage=flight.damage;
     if(!damage||!this.aircraft.userData.loaded)return;
     const mask=damage.mask;
     if(mask!==this.mask){
-      if(!this.skins)this.bind();
+      this.prepare();
       const gone=new Set(loose.filter(part=>damage.parts.has(part)));
       for(const part of gone)if(live&&!this.gone?.has(part)){
         const meshes=this.pieces(part);
         if(meshes.length)this.shed?.(part,meshes);
       }
-      for(const {geometry,original,parts} of this.skins){
-        if(![...parts.keys()].some(part=>gone.has(part)))geometry.setIndex(original);
-        else geometry.setIndex([...parts].filter(([part])=>!gone.has(part)).flatMap(([,faces])=>faces));
+      for(const {geometry,parts,from,hidden} of this.skins)for(const [part,faces] of parts){
+        if(hidden.has(part)===gone.has(part))continue;
+        const {index}=geometry,at=from.get(part);
+        if(gone.has(part)){hidden.add(part);index.array.fill(0,at,at+faces.length);}
+        else {hidden.delete(part);index.array.set(faces,at);}
+        index.addUpdateRange(at,faces.length);index.needsUpdate=true;
       }
       this.gone=gone;this.mask=mask;
     }
