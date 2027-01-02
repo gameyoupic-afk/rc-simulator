@@ -1,12 +1,14 @@
 // Exercises a running server: node check.mjs [ws://localhost:8788/] (npm run dev first).
 import assert from 'node:assert/strict';
 import {packState,readState} from '../src/net/Protocol.js';
+// Against the public server, name the page it accepts: ORIGIN=https://... node check.mjs wss://.../
+const options=process.env.ORIGIN?{headers:{Origin:process.env.ORIGIN}}:undefined;
 const url=process.argv[2]??'ws://localhost:8788/',wait=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,what)=>{for(let i=0;i<100;i++){if(f())return;await wait(50);}throw Error('Timed out: '+what);};
 // A protocol number of its own keeps the check away from real pilots.
 const V=900+Math.floor(Math.random()*99);
 function join(extra={},query=''){
-  const ws=new WebSocket(url+'join?v='+V+'&map=survey'+query),me={ws,got:[],states:[],closed:0};
+  const ws=new WebSocket(url+'join?v='+V+'&map=survey'+query,options),me={ws,got:[],states:[],closed:0};
   ws.binaryType='arraybuffer';
   ws.onopen=()=>ws.send(JSON.stringify({t:'hello',key:crypto.randomUUID(),craft:'angel-f3a',status:'ready',...extra}));
   ws.onmessage=({data})=>typeof data==='string'?me.got.push(data==='q'?{t:'q'}:JSON.parse(data)):me.states.push(readState(data));
