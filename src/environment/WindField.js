@@ -14,6 +14,9 @@ export function perlin3(x,y,z,seed=31){
   return lerp(lerp(lerp(dot(0,0,0),dot(1,0,0),u),lerp(dot(0,1,0),dot(1,1,0),u),v),
     lerp(lerp(dot(0,0,1),dot(1,0,1),u),lerp(dot(0,1,1),dot(1,1,1),u),v),w);
 }
+// The club does not fly above this speed (pilot's rule). It bounds the selected
+// wind and every instantaneous sample, including gusts, shear and turbulence.
+export const MAX_WIND_MPS=10;
 export class WindField {
   constructor(terrain){this.terrain=terrain;this.wind={};this.time=0;this.ground=0;this.slope=0;this.rotor=0;
     this.direction=new Vector3();this.center=new Vector3();this.normal=new Vector3(0,1,0);}
@@ -21,7 +24,7 @@ export class WindField {
     this.wind=weather;this.time=time;this.center.copy(center);
     const angle=(weather.directionDeg??0)*Math.PI/180;
     this.direction.set(-Math.sin(angle),0,Math.cos(angle));
-    this.speed=Math.max(0,(weather.speedMps??0)+(weather.gustMps??0));
+    this.speed=clamp((weather.speedMps??0)+(weather.gustMps??0),0,MAX_WIND_MPS);
     this.ground=surface?.height??0;this.normal.copy(surface?.normal??{x:0,y:1,z:0});
     const terrain=this.terrain?.sampleWindTerrain?.(center.x,center.z);
     if(terrain){this.ground=terrain.height;this.normal.copy(terrain.normal??this.normal);}
@@ -43,7 +46,7 @@ export class WindField {
     const h=Math.max(0,pos.y-ground);
     // Normalized rough-surface log law: zero at ground, 10 m reference.
     const shear=clamp(Math.log1p(h/.12)/Math.log1p(10/.12),0,1.4);
-    target.copy(this.direction).multiplyScalar(this.speed*shear);
+    target.copy(this.direction).multiplyScalar(Math.min(this.speed*shear,MAX_WIND_MPS));
     // Advect the field downwind. A broad eddy and a body-scale eddy produce
     // correlated gusts and distinct velocities over left/right wing strips.
     const pattern=this.wind.pattern??'gust',intensity=pattern==='steady'?.025:pattern==='random'?.22:.13;
@@ -57,6 +60,6 @@ export class WindField {
     // is height-decayed, seeded and independent of aircraft type.
     const wake=Math.exp(-h/15);
     target.y+=this.speed*shear*wake*(clamp(this.slope,-.5,.6)*.8+this.rotor*(n(4,156)*.7-.24));
-    return target;
+    return target.clampLength(0,MAX_WIND_MPS);
   }
 }

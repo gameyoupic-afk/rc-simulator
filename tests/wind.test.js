@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {components,GustCycle} from '../src/environment/WindControl.js';
+import {WindField,MAX_WIND_MPS} from '../src/environment/WindField.js';
+import {Vector3} from 'three';
+import {readSnapshot} from '../src/cloud/Preferences.js';
 
 test('wind components are from the pilot looking down runway 047',()=>{
   assert.deepEqual(components(47,5,47),{head:5,right:0});
@@ -38,4 +41,26 @@ test('calm, steady and ordinary gust never rotate toward random pulses',()=>{
     assert.equal(calm.speedMps+calm.gustMps,0);
     assert.equal(calm.burst,false);
   }
+});
+
+test('wind never exceeds 10 m/s, with gusts, altitude and turbulence included',()=>{
+  const cycle=new GustCycle(),wind={},air=new Vector3(),position=new Vector3();
+  const field=new WindField({sampleWindTerrain:x=>({height:x<0?8:0,normal:new Vector3(.4,.9,0).normalize()})});
+  let peak=0;
+  for(const pattern of ['steady','gust','random'])for(const speed of [2,8,9.5,10])for(let i=0;i<4000;i++){
+    cycle.advance(.05);
+    cycle.apply(wind,i%8*45,speed,pattern);
+    assert.ok(wind.speedMps+wind.gustMps<=MAX_WIND_MPS+1e-9);
+    position.set(i%40-20,i%150,i%33);
+    field.update(wind,i*.05,position);
+    const felt=field.at(position,air).length();
+    peak=Math.max(peak,felt);
+    assert.ok(felt<=MAX_WIND_MPS+1e-9);
+  }
+  assert.ok(peak>9.9);
+});
+
+test('a profile saved with more than 10 m/s still loads',()=>{
+  const wind={speed:11.5,from:90,pattern:'gust'};
+  assert.ok(readSnapshot({version:1,values:{'sagot.wind':wind}}).has('sagot.wind'));
 });

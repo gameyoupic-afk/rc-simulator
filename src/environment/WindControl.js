@@ -1,4 +1,5 @@
 import {preferences} from '../cloud/Preferences.js';
+import {MAX_WIND_MPS} from './WindField.js';
 export const bearings=['북','북동','동','남동','남','남서','서','북서'];
 export function components(from,speed,heading){
   const offset=(from-heading)*Math.PI/180;
@@ -45,6 +46,7 @@ export class GustCycle {
       wind.gustMps=Math.min(7,speed*this.strength)*amount;
       wind.burst=amount>.03;
     }
+    wind.gustMps=Math.min(wind.gustMps,MAX_WIND_MPS-speed);
     return wind;
   }
 }
@@ -55,12 +57,14 @@ export class WindControl {
     this.heading=this.from=heading;
     this.cycle=new GustCycle();
     const speed=el('wind-speed');
+    speed.max=MAX_WIND_MPS;
     this.pattern='gust';
     try{
       const saved=JSON.parse(preferences.getItem('sagot.wind'));
-      if(saved&&Number.isFinite(saved.speed)&&saved.speed>=0&&saved.speed<=12&&
+      if(saved&&Number.isFinite(saved.speed)&&saved.speed>=0&&
         (saved.from===heading||bearings.some((_,i)=>i*45===saved.from))){
-        speed.value=saved.speed;
+        // Saves from before the limit could hold up to 12 m/s.
+        speed.value=Math.min(saved.speed,MAX_WIND_MPS);
         if(['steady','gust','random'].includes(saved.pattern))this.pattern=saved.pattern;
         this.from=saved.from;
       }
