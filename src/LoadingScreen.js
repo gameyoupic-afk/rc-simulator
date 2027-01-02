@@ -29,15 +29,16 @@ export const finalStage=(aircraft=0,terrain=false)=>60+30*Math.min(1,Math.max(0,
 // at every step; the last one when everything has arrived.
 export const ODEN=10;
 export const odenEaten=value=>Math.min(ODEN,Math.floor(value/9.5+1e-6));
-const ODEN_GAP=.32;
+// Seconds between two skewers; each takes a few seconds to fade (loading.css).
+const ODEN_GAP=.7;
 
 export class LoadingScreen {
   constructor(root){
     this.root=root;this.value=0;
     const find=s=>root.querySelector(s);
     this.label=find('#stage');this.number=find('#percent');this.bar=find('#ready');this.tip=find('.load-tip');
-    this.pot=[...root.querySelectorAll('.oden-pot i')].reverse();this.pulls=[...root.querySelectorAll('.oden-pull')];
-    this.left=find('#oden-left');this.eaten=0;this.nextBite=0;
+    this.pot=[...root.querySelectorAll('.oden-pot i')].reverse();
+    this.eaten=0;this.nextBite=0;
     this.turn=Math.floor(Math.random()*TIPS.length);
     this.showTip();
     this.timer=setInterval(()=>this.showTip(),TIP_SECONDS*1000);
@@ -64,10 +65,9 @@ export class LoadingScreen {
     const now=performance.now()/1000;
     while(this.eaten<count){
       const at=Math.max(now,this.nextBite),wait=(at-now).toFixed(2)+'s';this.nextBite=at+ODEN_GAP;
-      for(const e of [this.pot[this.eaten],this.pulls[this.eaten]]){e.style.setProperty('--wait',wait);e.classList.add('eaten');}
-      this.eaten++;
+      const skewer=this.pot[this.eaten++];
+      skewer.style.setProperty('--wait',wait);skewer.classList.add('eaten');
     }
-    this.left.textContent=count<ODEN?'남은 오뎅 '+(ODEN-count)+'개':'오뎅 완판! 국물만 남았습니다';
   }
   // Lets the browser show the new stage before the next long block of work.
   // The timer covers hidden tabs, where no animation frame arrives.

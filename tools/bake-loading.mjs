@@ -5,7 +5,6 @@
 // oden scene: one view and its surroundings, which the kettle reflects. It
 // writes PNG files to captures/oden. Then, with Python and `pip install bpy pillow`:
 //   python tools/bake-oden/render.py captures/oden captures/oden/out shadow,k0,k1,k2,k3,k4,k5,k6,k7,k8,k9,k10 72
-//   python tools/bake-oden/render.py captures/oden captures/oden/out s0,b0,t0,s1,b1,t1 48   (and so on to 9)
 //   python tools/bake-oden/compose.py captures/oden captures/oden/out
 // Run all of it again once the scenery changes.
 import assert from 'node:assert/strict';
