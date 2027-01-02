@@ -150,6 +150,7 @@ export function refly(recording,flight){
     recording.inputAt(i,command,wind);flight.step(FLIGHT_STEP,command,wind);
     if(!flight.crashed&&Math.hypot(flight.position.x,flight.position.z)>boundaryM)flight.crash('boundary');
     if((i+1)%STATE_EVERY===0)again.state(flight);
+    if(flight.crashed)again.markDamage(flight);
   }
   let error=0;const n=Math.min(again.states.count,recording.states.count);
   for(let i=0;i<n;i++)for(let k=0;k<3;k++)
