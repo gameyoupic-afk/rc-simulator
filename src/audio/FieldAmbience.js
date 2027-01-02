@@ -51,6 +51,18 @@ export function windMix(speed) {
   return .14 + .26 * u * u * (3 - 2 * u);
 }
 
+// Levels tuned by ear-weighted measurement against the motor: tools/gust-sound.mjs.
+const GUST_RUSH=1.1,GUST_HISS=.5;
+
+// A gust is an extra rush above the steady bed. It follows the rise over the
+// selected wind, and keeps the rule that nothing is heard below 4 m/s.
+export function gustMix(wind){
+  const speed=wind.speedMps+wind.gustMps;
+  if(!(speed>=4&&wind.gustMps>.6))return 0;
+  const u=Math.min(1,(wind.gustMps-.6)/4);
+  return u**.8*Math.min(1,.35+(speed-4)*.25);
+}
+
 export class FieldAmbience {
   constructor(ctx,destination,buffer){
     this.ctx=ctx;
@@ -63,6 +75,14 @@ export class FieldAmbience {
     this.wind.gain.value=0;
     this.wind.connect(this.bed);
     this.windTarget=0;
+    // Outside the bed: a motor ducks the calm background, not a passing gust.
+    this.gust=ctx.createGain();
+    this.gust.gain.value=0;
+    this.gustPan=ctx.createStereoPanner();
+    this.gust.connect(this.gustPan).connect(destination);
+    this.gustTarget=0;
+    this.rush=noiseBand(ctx,this.gust,buffer,300,.6,3.7);
+    this.hiss=noiseBand(ctx,this.gust,buffer,900,.9,5.1);
     this.next=ctx.currentTime+2.5;
     this.bands=[-.62,.62].map((side,i)=>{
       const pan=ctx.createStereoPanner();
@@ -72,7 +92,7 @@ export class FieldAmbience {
         leaves:noiseBand(ctx,pan,buffer,1650,.95,1.2+i*2.6)};
     });
   }
-  update(t,wind,hour,volume,engine){
+  update(t,wind,hour,volume,engine,right){
     const speed=Math.max(0,wind.speedMps+wind.gustMps);
     const breeze=Math.min(1,speed/9);
     const target=windMix(speed);
@@ -86,6 +106,7 @@ export class FieldAmbience {
       else gain.setTargetAtTime(target,t,.12);
       this.windTarget=target;
     }
+    this.blow(t,wind,speed,volume,engine,right);
     const daylight=hour>=6&&hour<19;
     const duck=1/(1+4*engine);
     this.bed.gain.setTargetAtTime(volume*duck,t,.19);
@@ -100,5 +121,32 @@ export class FieldAmbience {
       if(daylight&&volume>0&&engine<.11)call(this.ctx,this.birds,t);
       this.next=t+9+Math.random()*19;
     }
+  }
+  blow(t,wind,speed,volume,engine,right){
+    const mix=gustMix(wind),gain=this.gust.gain;
+    if(!mix){
+      if(!this.gustTarget)return;
+      // Reach digital silence; faster once the air is below the audible limit.
+      const current=gain.value;
+      gain.cancelScheduledValues(t);
+      gain.setValueAtTime(current,t);
+      gain.linearRampToValueAtTime(0,t+(speed<4?.018:.3));
+      this.gustTarget=0;
+      return;
+    }
+    // Uneven buffeting, a quick onset and a slower tail. Brighter when stronger.
+    const buffet=.86+.14*Math.sin(7.3*t)*Math.sin(3.1*t+1);
+    const target=mix*buffet*volume/(1+.6*engine);
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(target,t,target>this.gustTarget?.07:.22);
+    this.gustTarget=target;
+    this.rush.level.setTargetAtTime(GUST_RUSH,t,.03);
+    this.hiss.level.setTargetAtTime(GUST_HISS*mix,t,.08);
+    this.rush.center.setTargetAtTime(240+260*mix,t,.12);
+    this.hiss.center.setTargetAtTime(650+950*mix,t,.12);
+    // Heard from the side it blows from.
+    const from=(wind.directionDeg??0)*Math.PI/180;
+    const side=right?Math.sin(from)*right.x-Math.cos(from)*right.z:0;
+    this.gustPan.pan.setTargetAtTime(.55*side,t,.12);
   }
 }
