@@ -1,83 +1,45 @@
-// Renders the pictures of the loading screen from the game's own models and airfield.
-// Run after adding an aircraft to the manifest or changing a model:
-// CHROME_PATH=/path/to/chromium node tools/bake-loading.mjs [aircraft_id ...] [backdrop]
-// "backdrop" photographs the evening airfield from beside the runway for the
-// oden scene: one view and its surroundings, which the kettle reflects. It
-// writes PNG files to captures/oden. Then, with Python and `pip install bpy pillow`:
-//   python tools/bake-oden/render.py captures/oden captures/oden/out shadow,k0,k1,k2,k3,k4,k5,k6,k7,k8,k9,k10 72
-//   python tools/bake-oden/compose.py captures/oden captures/oden/out
-// Run all of it again once the scenery changes.
+// Collects what the loading screen's pictures are made of. The pictures
+// themselves are path-traced from it by tools/bake-oden (Python).
+//
+// After adding an aircraft to the manifest or changing a model:
+//   python3.13 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy==5.3.1 pillow
+//   CHROME_PATH=/path/to/chromium node tools/bake-loading.mjs <aircraft_id>
+//   for s in evening morning day; do /tmp/blender/bin/python tools/bake-oden/render.py captures/oden $s <aircraft_id> 64; done
+//   /tmp/blender/bin/python tools/bake-oden/compose.py captures/oden <aircraft_id>
+// node writes the parked aircraft to captures/oden. Add a new aircraft_id to the
+// list in the script under #load in index.html as well.
+// After changing the scenery, or a scene in tools/bake-oden/scenes.json, run it
+// with "scenes" (or the name of one) for views of the airfield, render the jobs
+// shadow,k0,k1,k2,k3,k4,k5,k6,k7,k8,k9,k10 and every aircraft for each scene, then
+// run compose.py without an aircraft.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {resolve} from 'node:path';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-const only=process.argv.slice(2),origin='http://127.0.0.1:8173/',folder='assets/loading/';
+const only=process.argv.slice(2),origin='http://127.0.0.1:8173/',folder='captures/oden/';
 const {aircrafts}=JSON.parse(await readFile('data/aircrafts/manifest.json','utf8'));
-for(const id of only)assert(id==='backdrop'||aircrafts.some(e=>e.aircraft_id===id),'Unknown aircraft '+id);
-const html=`<!doctype html><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+const scenes=JSON.parse(await readFile('tools/bake-oden/scenes.json','utf8'));
+for(const id of only)assert(id==='scenes'||scenes[id]||aircrafts.some(e=>e.aircraft_id===id),'Unknown aircraft '+id);
+// Parked: wheels down, propeller still, controls centred, origin at the CG.
+const html=`<!doctype html><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/","exporters/":"./node_modules/three/examples/jsm/exporters/"}}</script>
 <script type="module">
-import * as THREE from 'three';
+import {GLTFExporter} from 'exporters/GLTFExporter.js';
 import {createAngel} from './src/aircraft/Angel.js';
 import {createConfiguredModel} from './src/aircraft/ConfiguredModel.js';
-const W=1400,H=840,renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(2);renderer.setSize(W,H);
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-// Evening sky around the aircraft, in camera axes: the low sun stands behind
-// it on the left, as in the backdrop. Blue sky above, dark fields below.
-const sky=new THREE.Scene();
-sky.add(new THREE.Mesh(new THREE.SphereGeometry(20,48,32),new THREE.ShaderMaterial({side:THREE.BackSide,
-  vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:\`varying vec3 d;void main(){vec3 n=normalize(d);
-    float glow=max(0.,dot(n,normalize(vec3(-.62,.16,-.77))));
-    vec3 c=n.y>0.?mix(vec3(.95,.85,.75),vec3(.34,.62,1.1),smoothstep(0.,.55,n.y)):mix(vec3(.34,.35,.28),vec3(.11,.14,.09),smoothstep(0.,-.4,n.y));
-    c+=vec3(1.,.68,.38)*(pow(glow,6.)*1.6+pow(glow,90.)*14.);
-    gl_FragColor=vec4(c,1.);}\`})));
-const environment=new THREE.PMREMGenerator(renderer).fromScene(sky,.01).texture;
 window.bake=async entry=>{
   entry.config=await (await fetch(entry.config_path)).json();entry.modelUrl=new URL(entry.model_path,location.href).href;
   const aircraft=entry.visual_rig==='angel'?createAngel():createConfiguredModel(entry);
   while(!aircraft.userData.loaded){if(aircraft.userData.failed)throw Error('Model failed '+entry.model_path);await new Promise(r=>setTimeout(r,50));}
-  // In a turn: gear up, propeller at speed, stick held against the bank.
-  aircraft.userData.update(0,8200,null,{p:entry.config.aircraft_physics,gearExtension:0,power:{phase:.6},
-    servos:{roll:-.1,pitch:.12,yaw:.06,flap:0}});
-  // Camera stays on its axes. Turn the aircraft in front of it instead.
-  const pose=new THREE.Group();pose.add(aircraft);
-  const turn=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'YXZ'));
-  pose.quaternion.copy(turn(.16,2.4,.62));
-  const scene=new THREE.Scene();scene.environment=environment;scene.environmentIntensity=.85;scene.add(pose);
-  const sun=new THREE.DirectionalLight(0xffc998,3.4);sun.position.set(-3.1,1.9,-1.2);sun.castShadow=true;
-  sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.004;scene.add(sun);
-  const fill=new THREE.DirectionalLight(0xbfdcff,1.1);fill.position.set(1,3,3);scene.add(fill);
-  pose.updateMatrixWorld(true);
-  const camera=new THREE.PerspectiveCamera(24,W/H,.05,100),box=new THREE.Box3(),points=[];
-  aircraft.traverse(o=>{
-    if(!o.isMesh||!o.visible)return;
-    const p=o.geometry.attributes.position,index=o.geometry.index;
-    for(let i=0,n=index?index.count:p.count;i<n;i+=7){const v=new THREE.Vector3().fromBufferAttribute(p,index?index.getX(i):i).applyMatrix4(o.matrixWorld);points.push(v);box.expandByPoint(v);}
-  });
-  const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()).length();
-  Object.assign(sun.shadow.camera,{left:-size/2,right:size/2,top:size/2,bottom:-size/2,far:12});sun.shadow.camera.updateProjectionMatrix();
-  let distance=size*3;
-  for(let pass=0;pass<8;pass++){
-    camera.position.set(0,0,distance).add(center);camera.updateMatrixWorld();
-    const f=new THREE.Box2();for(const v of points){const q=v.clone().project(camera);f.expandByPoint(new THREE.Vector2(q.x,q.y));}
-    const mid=f.getCenter(new THREE.Vector2()),s=f.getSize(new THREE.Vector2()),half=Math.tan(Math.PI/15)*distance;
-    center.x+=mid.x*half*W/H;center.y+=mid.y*half;
-    distance*=Math.max(s.x,s.y)/1.92;
-  }
-  camera.position.set(0,0,distance).add(center);
-  renderer.render(scene,camera);
-  const small=document.createElement('canvas');small.width=W;small.height=H;
-  const ink=small.getContext('2d');ink.imageSmoothingQuality='high';ink.drawImage(renderer.domElement,0,0,W,H);
-  return small.toDataURL('image/webp',.84);
+  const p=entry.config.aircraft_physics;
+  aircraft.userData.update(0,0,null,{p,gearExtension:1,power:{phase:.5},servos:{roll:0,pitch:0,yaw:0,flap:0}});
+  aircraft.traverse(o=>{o.userData={};});
+  const glb=await new GLTFExporter().parseAsync(aircraft.children[0],{binary:true,onlyVisible:true});
+  const bytes=new Uint8Array(glb);let text='';
+  for(let i=0;i<bytes.length;i+=32768)text+=String.fromCharCode(...bytes.subarray(i,i+32768));
+  const o=p.local_offsets_threejs;
+  return {glb:btoa(text),wheels:Object.values(o.gear_contact_xyz).map(w=>w.map((x,i)=>x-o.cg_offset_xyz[i]))};
 };
 </script>`;
-async function save(name,url){
-  const bytes=Buffer.from(url.split(',')[1],'base64');
-  await mkdir(folder,{recursive:true});await writeFile(folder+name+'.webp',bytes);
-  console.log(folder+name+'.webp',Math.round(bytes.length/1024)+' KB');
-}
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,
   args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}:{channel:'chrome'})});
 async function open(body,options){
@@ -97,9 +59,15 @@ try{
   if(wanted.length){
     const page=await open(html);
     await page.goto(origin);await page.waitForFunction(()=>window.bake);
-    for(const entry of wanted)await save(entry.aircraft_id,await page.evaluate(e=>window.bake(e),entry));
+    await mkdir(folder,{recursive:true});
+    for(const entry of wanted){
+      const {glb,wheels}=await page.evaluate(e=>window.bake(e),entry);
+      await writeFile(folder+entry.aircraft_id+'.glb',Buffer.from(glb,'base64'));
+      await writeFile(folder+entry.aircraft_id+'.json',JSON.stringify(wheels));
+      console.log(folder+entry.aircraft_id+'.glb');
+    }
   }
-  if(only.includes('backdrop')){
+  if(only.some(id=>id==='scenes'||scenes[id])){
     const page=await open(null,{viewport:{width:1920,height:1080}});
     // Frames are drawn on request only, which keeps software rendering quick.
     await page.addInitScript(()=>{
@@ -117,25 +85,28 @@ try{
       if(document.querySelector('#adaptive').checked)document.querySelector('#adaptive').click();
       pick('quality','High');drawFrame();
       document.querySelector('#launch').click();document.querySelector('#pause').click();
-      document.querySelector('#time').value='17';document.querySelector('#weather').value='clear';
       drawFrame();sagotAirfield.views.set(4);
     });
-    await mkdir('captures/oden/out',{recursive:true});
-    // Same position, lens and tilt as the camera in bake-oden/render.py.
-    const at=[54,-3.2],look=247;
-    for(const [name,turn,pitch,fov] of [['bg',0,-14,46],['f0',0,0,90],['f1',90,0,90],['f2',180,0,90],['f3',270,0,90],['fu',0,90,90]]){
-      const url=await page.evaluate(async([u,v,heading,pitch,fov])=>{
-        const {world}=await import('./src/airfields/SagotRiLayout.js'),{views,camera,aircraft}=sagotAirfield,[x,z]=world(u,v),R=Math.PI/180;
-        aircraft.traverse(o=>o.layers.disableAll());
-        const update=views.update;
-        views.update=()=>{
-          update.call(views,1);camera.fov=fov;camera.position.set(x,.26+.55,z);camera.rotation.set(pitch*R,-heading*R,0,'YXZ');
-          camera.updateProjectionMatrix();camera.updateMatrixWorld();
-        };
-        drawFrame();drawFrame();views.update=update;
-        return document.querySelector('#viewport canvas').toDataURL('image/png');
-      },[...at,look+turn,pitch,fov]);
-      await writeFile('captures/oden/'+name+'.png',Buffer.from(url.split(',')[1],'base64'));
+    // Same lens and tilt as the camera in bake-oden/render.py, 55 cm up.
+    for(const [scene,{at,heading,time}] of Object.entries(scenes)){
+      if(!only.includes('scenes')&&!only.includes(scene))continue;
+      await mkdir(folder+scene,{recursive:true});
+      for(const [name,turn,pitch,fov] of [['bg',0,-14,46],['f0',0,0,90],['f1',90,0,90],['f2',180,0,90],['f3',270,0,90],['fu',0,90,90]]){
+        const url=await page.evaluate(async([u,v,heading,pitch,fov,time])=>{
+          document.querySelector('#time').value=time;
+          const {world}=await import('./src/airfields/SagotRiLayout.js'),{views,camera,aircraft}=sagotAirfield,[x,z]=world(u,v),R=Math.PI/180;
+          aircraft.traverse(o=>o.layers.disableAll());
+          const update=views.update;
+          views.update=()=>{
+            update.call(views,1);camera.fov=fov;camera.position.set(x,.26+.55,z);camera.rotation.set(pitch*R,-heading*R,0,'YXZ');
+            camera.updateProjectionMatrix();camera.updateMatrixWorld();
+          };
+          drawFrame();drawFrame();views.update=update;
+          return document.querySelector('#viewport canvas').toDataURL('image/png');
+        },[...at,heading+turn,pitch,fov,time]);
+        await writeFile(folder+scene+'/'+name+'.png',Buffer.from(url.split(',')[1],'base64'));
+      }
+      console.log(folder+scene);
     }
   }
 }finally{await browser.close();}

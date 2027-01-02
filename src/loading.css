@@ -6,33 +6,31 @@
 #load img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
 /* One 16:9 picture that covers the window. Everything in it is placed in
    percent of the picture, so the kettle, its oden and the aircraft stay put. */
-.load-scene{position:absolute;width:var(--w);aspect-ratio:16/9;bottom:0;left:calc((100vw - var(--w))*.72);transform-origin:64% 70%;animation:load-drift 24s ease-out both}
+.load-scene{position:absolute;width:var(--w);aspect-ratio:16/9;bottom:0;left:calc((100vw - var(--w))*var(--side));transform-origin:64% 70%;animation:load-drift 24s ease-out both}
 .load-sky{position:absolute;inset:0}
 .load-sky img{inset:0;width:100%;height:100%}
-.load-plane{position:absolute;left:67%;top:3%;width:29%;aspect-ratio:5/3;animation:load-arrive 1.6s cubic-bezier(.16,.8,.3,1) both}
-.load-plane div{position:absolute;inset:0;animation:load-float 10s ease-in-out infinite alternate}
-.load-plane img{inset:0;width:100%;height:100%;object-fit:contain}
-/* Oden. oden-pot.webp holds ten layers, each adding one skewer to the kettle.
+/* An aircraft parked on one side, with its shadow (loading-oden.css: where). */
+.load-plane{position:absolute}
+.load-plane img{inset:0;width:100%;height:100%}
+.load-scene,.load-plane{opacity:0;transition:opacity .7s ease-out}
+.load-scene.shown,.load-plane.shown{opacity:1}
+/* Oden. Each scene has a picture with ten layers, each adding one skewer to the kettle.
    Fading a layer makes that skewer slowly disappear where it stands. */
 .oden,.oden span{position:absolute;inset:0;display:block}
-.oden-pot i{position:absolute;background:url(../assets/loading/oden-pot.webp) calc(var(--n)*100%/9) 0/1000% 100%}
+.oden-pot i{position:absolute;background:calc(var(--n)*100%/9) 0/1000% 100%}
 .oden-pot .eaten{animation:oden-gone 2.6s var(--wait) cubic-bezier(.45,0,.4,1) both}
 /* Steam. Wisps of one picture rise from the kettle at different paces. */
-.oden-steam i{position:absolute;left:55%;top:25%;width:16%;height:41%;transform-origin:50% 100%;background:url(../assets/loading/steam.webp) 0 0/300% 100%;opacity:0;animation:oden-steam 9s linear infinite}
-.oden-steam i:nth-child(2){left:58%;background-position-x:50%;animation-duration:11s;animation-delay:-3.4s}
-.oden-steam i:nth-child(3){left:52.5%;background-position-x:100%;animation-duration:10s;animation-delay:-6.1s}
-.oden-steam i:nth-child(4){left:56.5%;background-position-x:100%;animation-duration:12s;animation-delay:-8.3s}
-.oden-steam i:nth-child(5){left:54%;background-position-x:50%;animation-duration:10.5s;animation-delay:-1.2s}
-.load-shade{position:absolute;inset:0;background:linear-gradient(90deg,#041425eb,#061b34bd 17%,#0a264448 31%,transparent 43%),linear-gradient(0deg,#04152af7,#05192ec4 13%,transparent 27%,transparent 90%,#05192e40)}
+.oden-steam i{position:absolute;left:calc(var(--pot) - 7.8%);top:25%;width:16%;height:41%;transform-origin:50% 100%;background:url(../assets/loading/steam.webp) 0 0/300% 100%;opacity:0;animation:oden-steam 9s linear infinite}
+.oden-steam i:nth-child(2){left:calc(var(--pot) - 4.8%);background-position-x:50%;animation-duration:11s;animation-delay:-3.4s}
+.oden-steam i:nth-child(3){left:calc(var(--pot) - 10.3%);background-position-x:100%;animation-duration:10s;animation-delay:-6.1s}
+.oden-steam i:nth-child(4){left:calc(var(--pot) - 6.3%);background-position-x:100%;animation-duration:12s;animation-delay:-8.3s}
+.oden-steam i:nth-child(5){left:calc(var(--pot) - 8.8%);background-position-x:50%;animation-duration:10.5s;animation-delay:-1.2s}
+.load-shade{position:absolute;inset:0;background:linear-gradient(90deg,#041425b8,#061b3478 17%,#0a264424 31%,transparent 42%),linear-gradient(0deg,#04152af7,#05192ec4 13%,transparent 27%,transparent 90%,#05192e40)}
 .load-brand{position:absolute;left:6.9vw;top:18vh;width:clamp(210px,24vw,430px);animation:load-rise .9s .1s ease-out both}
 .load-brand svg{display:block;width:100%}
 .load-brand p{display:flex;gap:.9em;margin:1.5em 0 0;color:#e3eef9}
 .load-brand span{white-space:nowrap}
 .load-brand span+span{border-left:1px solid #fffa;padding-left:.9em}
-.load-tip{position:absolute;left:6.9vw;bottom:24vh;width:min(33em,40vw);min-height:6.6em;padding-left:1.2em;border-left:2px solid var(--sky);animation:load-rise .7s ease-out both}
-.load-tip small{display:block;color:var(--sky);font-weight:700;letter-spacing:.16em;font-size:.8em;margin:0 0 .5em}
-.load-tip b{font-size:1.32em}
-.load-tip p{margin:.45em 0 0;font-size:1.08em;text-wrap:pretty;line-height:1.65;color:#e0ecf8}
 .load-foot{position:absolute;left:6.9vw;right:6.9vw;bottom:7vh}
 .load-status{font-size:1.06em;display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
 .load-status strong{color:var(--sky);font-size:2.3em;line-height:1;font-weight:700}
@@ -47,34 +45,34 @@
 .runway-head{position:absolute;inset:0;z-index:2;transform:translateX(calc(var(--done)*100%));transition:transform .6s cubic-bezier(.3,.7,.3,1)}
 .runway-head svg{position:absolute;left:-17px;top:-9px;width:34px;height:34px;transform:rotate(90deg);fill:#fff;filter:drop-shadow(0 0 6px #0a2a4a)}
 .failed .load-status{font-size:1.15em}
-.failed .load-status strong,.failed .runway,.failed @keyframes load-drift{from{transform:scale(1.07)}to{transform:scale(1)}}
-@keyframes load-arrive{from{transform:translate(38%,16%) scale(.62);opacity:0}to{transform:none;opacity:1}}
-@keyframes load-float{from{transform:translate(-.6%,1.2%) rotate(-.9deg)}to{transform:translate(.8%,-1.4%) rotate(1.1deg)}}
+.failed .load-status strong,.failed .runway,.failed .oden-steam{display:none}
+@keyframes load-drift{from{transform:scale(1.07)}to{transform:scale(1)}}
 @keyframes load-rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
 @keyframes load-sheen{from{transform:translateX(-110%)}to{transform:translateX(440%)}}
 @keyframes oden-gone{from{opacity:1}to{opacity:0}}
 @keyframes oden-steam{0%{transform:translateY(16%) scale(.72,.6);opacity:0}22%{opacity:.5}55%{opacity:.38}100%{transform:translate(-9%,-24%) scale(1.25,1.12) rotate(-4deg);opacity:0}}
 @media(orientation:portrait){
- #load{--w:min(200vw,max(100vw,96vh))}
- .load-scene{left:max(100vw - var(--w),50vw - var(--w)*.655);bottom:auto;top:21vh}
- .load-plane{left:56%;top:5%;width:27%}
+ #load{--w:min(180vw,max(100vw,96vh))}
+ .load-scene{bottom:auto;top:25vh}
  .load-status{flex-wrap:wrap}
   .load-status strong{margin-left:auto}
- .load-brand{top:9vh;width:min(62vw,300px)}
- .load-tip{width:auto;right:6.9vw;bottom:20vh;min-height:8.4em}
- .load-shade{background:linear-gradient(0deg,#0b1c30 calc(79.2vh - var(--w)*.5625),#0b1c3000 calc(79.2vh - var(--w)*.42)),linear-gradient(180deg,#0b1c30 21vh,#0b1c3000 29vh)}
+ .load-brand{top:12vh;width:min(62vw,300px)}
+  .load-shade{background:linear-gradient(0deg,#0b1c30 calc(75.2vh - var(--w)*.5625),#0b1c3000 calc(75.2vh - var(--w)*.42)),linear-gradient(180deg,#0b1c30 25vh,#0b1c3000 33vh)}
 }
-/* The top of the picture is cut off in wide windows. */
+/* Wide windows cut height off: most from the sky, some from the ground. */
 @media(min-aspect-ratio:19/10){
- .load-plane{left:70%;top:19%;width:24%}
+ .load-scene{bottom:calc((100vh - 56.25vw)*.3)}
+}
+/* Less of the picture's width shows: keep the title above the aircraft. */
+@media(max-aspect-ratio:3/2) and (orientation:landscape){
+ .load-brand{top:11vh}
 }
 @media(max-height:500px) and (orientation:landscape){
  #load{font-size:12px}
  .load-brand{top:9vh;width:190px}
  .load-brand p{margin-top:.8em;gap:.6em;font-size:.9em}
  .load-brand span+span{padding-left:.6em}
- .load-tip{bottom:27vh;width:44vw}
-}
+ }
 @media(prefers-reduced-motion:reduce){
  #load *{animation:none!important}
  .oden-pot .eaten{opacity:0}

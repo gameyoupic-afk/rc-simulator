@@ -5,13 +5,16 @@ base, black arched grip, short curved spout with a flap, folding wind guard,
 fish cake folded around bamboo sticks. Sizes are read off the photo and
 approximate. Nothing of the photo itself is used in the picture.
 
-python render.py <folder with bg/f0..f3/fu.png> <output folder> <jobs> [samples] [scale%]
-jobs: shadow, k0..kN (kettle holding that many skewers), comma separated
+python render.py <folder written by bake-loading.mjs> <scene> <jobs> [samples] [scale%]
+jobs, comma separated: shadow, k0..k10 (kettle holding that many skewers), or an
+aircraft_id (that aircraft parked in the scene, with its shadow)
 """
-import sys, math, os, random
+import sys, math, os, json, random
 import numpy as np, bpy, bmesh
 from mathutils import Vector, Matrix, Quaternion
-SRC, OUT, JOBS = sys.argv[1:4]
+ROOT, SCENE, JOBS = sys.argv[1:4]
+SRC = f'{ROOT}/{SCENE}'; OUT = f'{SRC}/out'; os.makedirs(OUT, exist_ok=True)
+P = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scenes.json')))[SCENE]
 SPP = int(sys.argv[4]) if len(sys.argv) > 4 else 96
 SCALE = int(sys.argv[5]) if len(sys.argv) > 5 else 100
 COUNT = 10
@@ -126,7 +129,7 @@ def superellipse(a, b, e=.5):
     return lambda s, t: (a * sg(math.cos(t)), b * sg(math.sin(t)))
 
 # ---------- kettle ----------
-KETTLE = Vector((.190, .88, 0))
+KETTLE = Vector((*P['kettle'], 0))
 pot = bpy.data.objects.new('kettle', None); col.objects.link(pot); pot.location = KETTLE
 body = lathe('dome', [(.1500, .1370), (.1525, .1385), (.1525, .1425), (.1500, .1440), (.1490, .1470), (.1470, .1570), (.1420, .1680),
     (.1330, .1795), (.1215, .1890), (.1110, .1950), (.1030, .1980), (.0985, .1995), (.0965, .2020), (.0962, .2085), (.0975, .2105),
@@ -262,20 +265,21 @@ env[dz < -.01] *= .8
 lum = env.max(2, keepdims=True); env *= 1 + 2.2 * np.clip(lum - .62, 0, 1)   # give clouds and the evening glow back some range
 # The low sun lights everything warmly. A deep blue sky in the steel would
 # make the kettle look pasted onto the evening picture.
-grey = env.mean(2, keepdims=True); env = (grey + (env - grey) * .38) * np.array([1.06, .98, .88]) * .82
+grey = env.mean(2, keepdims=True); env = (grey + (env - grey) * P['grey']) * np.array(P['tint']) * .82
 # Evening warmth near the sun, the same grade as the backdrop gets.
-glow = np.clip(dy * .97 - dx * .165 + dz * .1, 0, 1)[..., None] ** 7; env += glow * np.array([1., .5, .2]) * 1.5 * (dz[..., None] > 0)
+az, el = (math.radians(a) for a in P['sun'])
+glow = np.clip(dy * math.cos(az) + dx * math.sin(az) + dz * .1, 0, 1)[..., None] ** 7; env += glow * np.array(P['warm']) * 2.4 * P['glow'][2] * (dz[..., None] > 0)
 img = bpy.data.images.new('env', EW, EH, float_buffer=True, alpha=False); img.colorspace_settings.name = 'Linear Rec.709'
 img.pixels.foreach_set(np.dstack([env, np.ones((EH, EW), np.float32)]).astype(np.float32).ravel()); img.pack()
 w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; t = w.node_tree
 e = node(t, 'ShaderNodeTexEnvironment'); e.image = img; mp = node(t, 'ShaderNodeMapping'); tc = node(t, 'ShaderNodeTexCoord')
 # Blender's equirect centre looks along -X... turn it so that the middle is +Y.
 mp.inputs['Rotation'].default_value = (0, 0, math.radians(90)); mp.vector_type = 'POINT'
-t.links.new(tc.outputs['Generated'], mp.inputs[0]); t.links.new(mp.outputs[0], e.inputs[0]); t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = 1.25
+t.links.new(tc.outputs['Generated'], mp.inputs[0]); t.links.new(mp.outputs[0], e.inputs[0]); t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = P['world']
 def sun(az, el, power, color, size):
     l = bpy.data.lights.new('sun', 'SUN'); l.energy = power; l.color = color; l.angle = math.radians(size); o = bpy.data.objects.new('sun', l); col.objects.link(o)
     a, q = math.radians(az), math.radians(el); d = Vector((math.sin(a) * math.cos(q), math.cos(a) * math.cos(q), math.sin(q))); o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); return o
-sun(-16, 15, 4.2, (1, .72, .44), 1.2)
+sun(*P['sun'], P['power'], P['color'], 1.2)
 ground = mesh('ground', [(-6, -4, 0), (6, -4, 0), (6, 9, 0), (-6, 9, 0)], [(0, 1, 2, 3)], asphalt, False)
 cam = bpy.data.cameras.new('cam'); cam.sensor_fit = 'VERTICAL'; cam.angle_y = math.radians(46); cam.clip_start = .05
 c = bpy.data.objects.new('cam', cam); col.objects.link(c); c.location = (0, 0, .55); c.rotation_euler = (math.radians(90 - 14), 0, 0); S.camera = c
@@ -287,20 +291,39 @@ S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode 
 S.render.use_border = True; S.render.use_crop_to_border = False
 
 KET = [o for o in col.all_objects if o.type == 'MESH' and o is not ground and not any(o in (s['pad'], s['stick']) for s in skewers)]
+# Parts of the picture, as fractions: the kettle, and its mouth with the sticks.
+cx = .5 + P['kettle'][0] / (P['kettle'][1] * .97 + .13) / (2 * math.tan(math.radians(23)) * 16 / 9)
+MOUTH = (cx - .125, cx + .135, .22, .68)
+def border(x0, x1, y0, y1):
+    r = S.render; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = max(0, x0), min(1, x1), y0, y1
+def park(name):
+    """The aircraft on its wheels, turned by the scene's angle."""
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{ROOT}/{name}.glb')
+    parts = [o for o in bpy.data.objects if o not in before]
+    w = [Vector((x, -z, y)) for x, y, z in json.load(open(f'{ROOT}/{name}.json'))]
+    up = (w[1] - w[0]).cross(w[2] - w[0]).normalized(); up = up if up.z > 0 else -up
+    level = up.rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4()
+    m = Matrix.Rotation(math.radians(P['turn']), 4, 'Z') @ level
+    for o in parts:
+        if o.parent is None: o.matrix_world = m @ o.matrix_world
+    bpy.context.view_layer.update()
+    meshes = [o for o in parts if o.type == 'MESH']
+    z = min((o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices)
+    for o in parts:
+        if o.parent is None: o.location += Vector((*P['aircraft'], -z - .001))
+    return parts
 def render(job):
-    k = 0 if job == 'shadow' else int(job[1:])
-    for o in KET: o.visible_camera = True
-    for i, s in enumerate(skewers): s['pad'].hide_render = s['stick'].hide_render = i < COUNT - k
-    ground.visible_camera = False; ground.is_shadow_catcher = False
-    if job == 'shadow':
-        ground.visible_camera = True; ground.is_shadow_catcher = True
-        for o in KET: o.visible_camera = False
-        for s in skewers: s['pad'].hide_render = s['stick'].hide_render = False; s['pad'].visible_camera = s['stick'].visible_camera = False
-    else:
-        for s in skewers: s['pad'].visible_camera = s['stick'].visible_camera = True
-    b_ = (.3, 1, 0, .5) if job == 'shadow' else (.44, .90, 0, .68)
-    if job[0] == 'k' and job not in ('k0',): b_ = (.50, .80, .20, .68)
+    plane = [] if job == 'shadow' or job[1:].isdigit() else park(job)
+    k = int(job[1:]) if job[1:].isdigit() else 0
+    for o in KET: o.hide_render = bool(plane); o.visible_camera = job != 'shadow'
+    for i, s in enumerate(skewers):
+        for o in (s['pad'], s['stick']): o.hide_render = bool(plane) or (job != 'shadow' and i < COUNT - k); o.visible_camera = job != 'shadow'
+    ground.visible_camera = ground.is_shadow_catcher = job == 'shadow' or bool(plane)
     S.cycles.samples = SPP // 2 if job == 'shadow' else SPP
-    S.render.border_min_x, S.render.border_max_x, S.render.border_min_y, S.render.border_max_y = b_
+    if plane: border(*P['window'])
+    elif job == 'shadow': border(cx - .4, cx + .4, 0, .5)
+    elif k: border(*MOUTH)
+    else: border(cx - .2, cx + .24, 0, .68)
     S.render.filepath = f'{OUT}/{job}.png'; bpy.ops.render.render(write_still=True); print('DONE', job, flush=True)
+    for o in plane: bpy.data.objects.remove(o, do_unlink=True)
 for job in JOBS.split(','): render(job)
