@@ -1,5 +1,5 @@
 import {preferences} from '../cloud/Preferences.js';
-import {MAX_WIND_MPS} from './WindField.js';
+import {MAX_WIND_MPS,MAX_GUST_MPS} from './WindField.js';
 export const bearings=['북','북동','동','남동','남','남서','서','북서'];
 export function components(from,speed,heading){
   const offset=(from-heading)*Math.PI/180;
@@ -46,7 +46,7 @@ export class GustCycle {
       wind.gustMps=Math.min(7,speed*this.strength)*amount;
       wind.burst=amount>.03;
     }
-    wind.gustMps=Math.min(wind.gustMps,MAX_WIND_MPS-speed);
+    wind.gustMps=Math.min(wind.gustMps,MAX_GUST_MPS-speed);
     return wind;
   }
 }
