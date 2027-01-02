@@ -54,3 +54,7 @@ SurveyField가 기본 주소에서 동적으로 로드된다. SurveyAtlas가 직
 ## 공통 기체 데이터와 공간 공기
 
 manifest.json → Registry → ConfiguredFlight / ConfiguredPowertrain / FlightControls / GroundContact. 모든 기체가 동일한 접지 solver와 240 Hz clock을 사용하며 각 블록의 누락 허용 항목만 지정 fallback으로 정규화한다. Wing strip 국소 속도는 선속도 + ω×r − WindField(p,t)이다. AirfieldSurfaceQuery의 sampleGround는 장애물 상면을 분리하고 sweepObstacle은 격자형 3D 충돌체를 탐색한다. 바람자루 swivel은 physics timer에서만 적분하고 렌더링 패스에서는 cloth geometry를 갱신한다.
+
+## 함께 비행
+
+`src/net/Multiplayer.js`가 명단, 상대 기체(`Fleet`), 네임택(`Bubbles`), 공통 바람을 묶고 `FieldLink`가 서버와 연결한다. 서버(`server/src/index.js`)는 물리를 계산하지 않고 자리와 자세만 중계한다. 누가 들어올 수 있는지는 서버의 `pilot()` 한 곳에서 정한다. 시험: `server/`에서 `npm run dev` 뒤 `node check.mjs`, 게임은 `?multi=local`.
