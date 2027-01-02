@@ -49,7 +49,6 @@ try {
   assert(await page.evaluate(()=>[...document.querySelectorAll('[data-pick]')].every(s=>s.offsetWidth>50)));
   await page.click('#launch');
   await page.waitForFunction(()=>!window.sagotAirfield.stats.previewBlur&&window.sagotAirfield.flight.time>0);
-  // Without brakes the wind rolls the aircraft back a few millimetres a second.
   const checkLineup=async()=>assert(await page.evaluate(async()=>{
     const {flight,views,runwayGroup}=window.sagotAirfield;
     const {local}=await import('./src/airfields/SagotRiLayout.js');

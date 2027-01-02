@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./src/loading.css?picture-v1">
   <link rel="stylesheet" href="./src/transmitter.css">
   <link rel="stylesheet" href="./src/net/company.css">
+  <link rel="stylesheet" href="./src/spectator/watch.css">
   <link rel="stylesheet" href="./src/cloud/account.css?login-v1">
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
@@ -39,6 +40,7 @@
     <!-- The descender of the y crosses the second swatch. -->
     <path fill="#effaff" d="M757 317h18.5l-9 23h-17z"/>
   </g>
+  <symbol id="mug" viewBox="0 0 24 24"><path d="M4 9h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 11h2a2.5 2.5 0 0 1 0 5h-2M7.5 6c-1-1.5 1-2 0-3.5M12 6c-1-1.5 1-2 0-3.5"/></symbol>
   <symbol id="chev" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   <symbol id="tune" viewBox="0 0 24 24"><path d="M2 6h5m4 0h11M2 12h11m4 0h5M2 18h4m4 0h12"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
   <symbol id="pilot" viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M5 21v-1a7 5 0 0 1 14 0v1M2 9V3h6m8 0h6v6"/></symbol>
@@ -87,6 +89,7 @@
   <section id="company-card" hidden aria-label="지금 비행장에 있는 사람">
     <div class="company-head"><b><span id="company-title" role="status"></span><span id="company-count"></span></b><label><input type="checkbox" data-company="solo"> 혼자 연습</label></div>
     <ul id="company-list"></ul>
+    <small id="company-crowd"></small>
     <small id="company-note">함께 있을 때 바람, 시각, 하늘은 모두 같습니다.</small>
     <button type="button" id="company-invite" hidden>초대 링크 복사</button>
   </section>
@@ -133,6 +136,7 @@
       </div>
     </div>
     <button class="primary" id="launch">비행 시작 <svg class="glyph" aria-hidden="true"><use href="#chev"/></svg></button>
+    <button id="watch" title="기체 없이 비행장에 서서 구경하기 (O)"><svg class="glyph" aria-hidden="true"><use href="#mug"/></svg> 관전하기</button>
     <div class="under"><button data-menu="environment" id="map-link">지도 선택</button>
     <button data-menu="records">비행 배지　<span id="badge-count">0 / 4</span></button></div>
   </div>
@@ -160,6 +164,18 @@
   </header>
   <div id="condition"><div class="wind-dial"><svg id="windIcon" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2 26 17 18 14 18 29 14 29 14 14 6 17Z"/></svg></div><div><b id="wind"></b> m/s <span id="windMode"></span><small id="windDir"></small></div><span id="clock"></span><span id="company-chip" hidden></span></div>
   <div id="company-news" hidden role="status"></div>
+  <div id="watch-bar" hidden role="group" aria-label="관전">
+    <p id="watch-note" role="status" hidden></p>
+    <p id="watch-help"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 또는 조종기 스틱, 드래그로 둘러보기　<kbd>W</kbd><kbd>S</kbd> 또는 스로틀, 휠로 확대</p>
+    <div class="glass">
+      <button id="watch-follow" aria-pressed="false" title="다음 비행기 따라보기. 시선을 움직이면 풀립니다.">비행기 따라보기 <kbd>Space</kbd></button>
+      <i></i>
+      <button data-hold="coffee" title="바꾸기 (C)">커피</button><button data-hold="oden" title="바꾸기 (C)">오뎅</button><button data-hold="none" title="바꾸기 (C)">빈손</button>
+      <button id="watch-taste">한 모금 <kbd>E</kbd></button>
+      <i></i>
+      <button id="watch-home">메인메뉴</button>
+    </div>
+  </div>
   <div id="perf" hidden></div>
   <div id="binocular" hidden aria-label="쌍안경 확대창"><span>BINOCULAR</span></div>
   <div id="edf-telemetry" hidden class="glass">
@@ -303,6 +319,7 @@
       <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
       <dt>I</dt><dd>함께 비행할 때 네임택 표시 / 없음</dd>
     </dl>
+    <p><b>관전하기</b> — 메인메뉴에서 O를 누르면 기체 없이 활주로 옆에 서서 다른 사람의 비행을 구경합니다. 방향키나 조종기의 에일러론·러더·엘리베이터로 시선을 돌리고 W·S나 스로틀로 확대합니다. Space는 비행기를 하나씩 따라보고, C는 커피와 오뎅을 바꾸고, E는 마시거나 먹습니다. 관전자는 비행 6명 자리를 차지하지 않습니다.</p>
     <p>터치 기본값은 Mode 1입니다. 왼쪽은 피치와 러더, 오른쪽은 스로틀과 롤입니다. Mode 2에서는 세로축이 바뀝니다. USB 조종기는 송신기 탭에서 설정하세요.</p>
     <p>바람은 둥근 그림을 누르거나 돌려 방향을 정합니다. 그림의 띠는 활주로입니다. 풍향 이름과 숫자는 바람이 불어오는 쪽입니다. 화살표는 북쪽을 위로 놓고 바람이 가는 쪽을 가리킵니다. 똥바람은 무작위 방향에서 짧게 불어옵니다.</p>
     <p>반경 800 m 훈련 구역입니다. 지형과 기체 공력에는 추정값이 포함됩니다.</p>
@@ -351,5 +368,5 @@
   <button id="cloud-logout" hidden>로그아웃</button>
   <p id="cloud-hint" hidden>이 PC에서는 자동으로 로그인됩니다. 여럿이 쓰는 PC라면 끝낼 때 로그아웃하세요.</p>
 </dialog>
-<script type="module" src="./src/main.js?login-v1"></script>
+<script type="module" src="./src/main.js?watch-v1"></script>
 </body></html>

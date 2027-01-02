@@ -2,7 +2,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {PROTOCOL,SEATS,STATE_BYTES,readState} from '../../src/net/Protocol.js';
 import {pilotAlias,pilotName} from '../../src/cloud/PilotId.js';
 
-const MAPS=['survey','classic'],FIELDS=20,CHECK=60000,SILENT=75000;
+const MAPS=['survey','classic'],FIELDS=20,WATCHERS=12,CHECK=60000,SILENT=75000;
 const allowed=(env,origin)=>env.ORIGINS==='*'||env.ORIGINS.split(',').includes(origin);
 
 export default {
@@ -35,22 +35,25 @@ export class Field extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p','q'));
     ctx.blockConcurrencyWhile(async()=>{this.day=await ctx.storage.get('day');});
   }
+  // Spectators have slot -1 and places of their own: they never take a pilot's seat.
+  count(watch){let n=0;for(const s of this.seats.values())if(!!s.watch===watch)n++;return n;}
   async fetch(request){
-    if(this.seats.size>=SEATS)return new Response('full',{status:409});
-    const q=new URL(request.url).searchParams,taken=new Set([...this.seats.values()].map(s=>s.slot)),want=Math.trunc(+q.get('want'));
+    const q=new URL(request.url).searchParams,watch=q.get('watch')==='1',full=()=>this.count(watch)>=(watch?WATCHERS:SEATS);
+    if(full())return new Response('full',{status:409});
+    const taken=new Set([...this.seats.values()].map(s=>s.slot)),want=Math.trunc(+q.get('want'));
     let slot=q.has('want')&&want>=0&&want<SEATS&&!taken.has(want)?want:0;
     while(taken.has(slot))slot++;
     if(!this.seats.size||!this.day){
       // A new day on an empty field: its clock and gusts start afresh.
       this.day={epoch:Date.now(),seed:crypto.getRandomValues(new Uint32Array(1))[0]};
       await Promise.all([this.ctx.storage.put('day',this.day),this.ctx.storage.setAlarm(Date.now()+CHECK)]);
-      if(this.seats.size>=SEATS)return new Response('full',{status:409});
+      if(full())return new Response('full',{status:409});
       const now=new Set([...this.seats.values()].map(s=>s.slot));
       while(now.has(slot))slot=(slot+1)%SEATS;
     }
     const [client,server]=Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    this.keep(server,{slot,field:+q.get('n'),since:Date.now(),in:false,name:'',craft:'',status:'ready'});
+    this.keep(server,{slot:watch?-1:slot,watch,field:+q.get('n'),since:Date.now(),in:false,name:'',craft:'',status:watch?'watching':'ready'});
     return new Response(null,{status:101,webSocket:client});
   }
   keep(ws,seat){this.seats.set(ws,seat);ws.serializeAttachment(seat);}
@@ -59,11 +62,12 @@ export class Field extends DurableObject {
     const text=JSON.stringify(message);
     for(const [ws,seat] of this.seats)if(ws!==except&&seat.in)try{ws.send(text);}catch{}
   }
+  crowd(){return [...this.seats.values()].filter(s=>s.in&&s.watch).map(s=>s.name);}
   async webSocketMessage(ws,data){
     const seat=this.seats.get(ws);if(!seat)return;
     if(!this.allow(ws)){ws.close(4008,'too many messages');this.leave(ws);return;}
     if(typeof data!=='string'){
-      if(!seat.in||data.byteLength!==STATE_BYTES)return;
+      if(!seat.in||seat.watch||data.byteLength!==STATE_BYTES)return;
       new DataView(data).setUint8(1,seat.slot);
       if(!readState(data))return;
       for(const [other,to] of this.seats)if(other!==ws&&to.in&&to.status!=='ready')try{other.send(data);}catch{}
@@ -77,14 +81,14 @@ export class Field extends DurableObject {
       if(!this.seats.has(ws))return;
       // One pilot, one seat. The newer window wins.
       if(user||m.key)for(const [other,s] of [...this.seats])if(other!==ws&&(user&&s.user===user.id||m.key&&s.key===m.key)){other.close(4001,'moved');this.leave(other);}
-      Object.assign(seat,this.clean(m),{in:true,user:user?.id,key:typeof m.key==='string'?m.key.slice(0,40):undefined,name:user?.name??this.guest()});
+      Object.assign(seat,seat.watch?{}:this.clean(m),{in:true,user:user?.id,key:typeof m.key==='string'?m.key.slice(0,40):undefined,name:user?.name??this.guest()});
       this.keep(ws,seat);
       ws.send(JSON.stringify({t:'welcome',slot:seat.slot,field:seat.field,now:Date.now()-this.day.epoch,
         env:{seed:this.day.seed,hour:14,weather:'clear',wind:{from:47,speed:2.2,pattern:'gust'}},
-        roster:[...this.seats.values()].filter(s=>s.in).map(this.card)}));
-      this.tell({t:'join',p:this.card(seat)},ws);
+        roster:[...this.seats.values()].filter(s=>s.in&&!s.watch).map(this.card),crowd:this.crowd()}));
+      this.tell(seat.watch?{t:'crowd',names:this.crowd(),came:seat.name}:{t:'join',p:this.card(seat)},ws);
     }
-    else if(m?.t==='set'&&seat.in){
+    else if(m?.t==='set'&&seat.in&&!seat.watch){
       this.keep(ws,Object.assign(seat,this.clean(m)));
       this.tell({t:'set',p:this.card(seat)},ws);
     }
@@ -116,7 +120,7 @@ export class Field extends DurableObject {
   leave(ws){
     const seat=this.seats.get(ws);if(!seat)return;
     this.seats.delete(ws);this.rate.delete(ws);
-    if(seat.in)this.tell({t:'left',slot:seat.slot});
+    if(seat.in)this.tell(seat.watch?{t:'crowd',names:this.crowd()}:{t:'left',slot:seat.slot});
   }
   webSocketClose(ws){this.leave(ws);try{ws.close(1000);}catch{}}
   webSocketError(ws){this.leave(ws);}

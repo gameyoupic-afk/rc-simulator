@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_STEP } from './PhysicsClock.js';
 import { ConfiguredPowertrain } from '../physics/ConfiguredPowertrain.js';
 import { FlightControls } from '../physics/FlightControls.js';
-import {normalizeGround,wheelState,solveWheel,inverseEffectiveMass,steeringVectors,rollingCoefficient,surfaceKind,tireSideForce,pavementGrain} from '../physics/GroundContact.js';
+import {normalizeGround,wheelState,solveWheel,inverseEffectiveMass,steeringVectors,rollingCoefficient,surfaceKind,tireSideForce,holdFade,holdWheel,pavementGrain} from '../physics/GroundContact.js';
 import {DamageState,grounds,patch,patchRoughness,climb} from '../physics/Damage.js';
 import {WindField} from '../environment/WindField.js';
 
@@ -536,9 +536,17 @@ export class ConfiguredFlight {
       const rolling=rollingCoefficient(gear,surface.surface)*(1+grain)+braking+(wheel.toe?.06:0);
       const grip=!tire?.72:wheel.steers?tire.tail_side_friction:tire.main_side_friction;
       const sideGrip=braking?Math.sqrt(Math.max(.04,1-(braking/Math.max(grip,gear.brake_friction))**2))*grip:grip;
+      const sliding=tire?tireSideForce(along,across,wheel.steers?tire.tail_slip_deg:tire.main_slip_deg):Math.tanh(4*across);
+      const fade=holdFade(Math.hypot(along,across));let roll,slide;
+      // Ground covered since the last step, in body axes like forward and side.
+      travel.set(worldPoint.x-wheel.footX,0,worldPoint.z-wheel.footZ).applyQuaternion(this.inverse);
+      if(!Number.isFinite(wheel.footX))travel.set(0,0,0);
+      wheel.footX=worldPoint.x;wheel.footZ=worldPoint.z;
+      [roll,wheel.holdAlong]=holdWheel(Math.tanh(6*along),wheel.holdAlong,travel.dot(forward),fade);
+      [slide,wheel.holdAcross]=holdWheel(sliding,wheel.holdAcross,travel.dot(side),fade);
       this.load.copy(localNormal).multiplyScalar(reaction)
-        .addScaledVector(forward,-rolling*reaction*Math.tanh(6*along))
-        .addScaledVector(side,-sideGrip*reaction*(tire?tireSideForce(along,across,wheel.steers?tire.tail_slip_deg:tire.main_slip_deg):Math.tanh(4*across)));
+        .addScaledVector(forward,-rolling*reaction*roll)
+        .addScaledVector(side,-sideGrip*reaction*slide);
       this.addForce(this.load,arm);
     }
     for(const point of this.airframePoints){

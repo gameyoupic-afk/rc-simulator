@@ -7,7 +7,7 @@ import {field as server} from './config.js';
 import {SAGOT_AIRFIELD} from '../airfields/SagotRiAirfield.js';
 import {world} from '../airfields/SagotRiLayout.js';
 
-const el=id=>document.getElementById(id),IDLE=300000;
+const el=id=>document.getElementById(id),IDLE=300000,IDLE_WATCHING=1800000;
 // Places to start from, metres behind and to the left of the usual one.
 const stands=[[0,0],[0,-3],[-5,0],[-5,-3],[0,-6],[-5,-6]];
 export function standOf(slot){
@@ -15,7 +15,7 @@ export function standOf(slot){
   return world(u+back,v+left);
 }
 const key='bluesky.company.v1';
-const titles={connecting:'비행장에 들어가는 중',lost:'비행장 서버에 다시 연결하는 중',idle:'5분 동안 조작이 없어 자리를 비웠습니다',
+const titles={connecting:'비행장에 들어가는 중',lost:'비행장 서버에 다시 연결하는 중',idle:'오래 조작이 없어 자리를 비웠습니다',
   elsewhere:'다른 창에서 입장했습니다',solo:'혼자 연습 중'};
 const doing={ready:'준비 중',flying:'비행 중',paused:'잠시 멈춤'};
 
@@ -31,7 +31,7 @@ export class Multiplayer {
     this.options={solo:false,untagged:false};
     try{Object.assign(this.options,JSON.parse(localStorage.getItem(key)));}catch{}
     for(const id of ['company-card','company-settings'])el(id).hidden=!this.enabled;
-    this.hidden=new Set();this.spots=new Map();this.aloft=new Map();this.sent=0;this.touched=performance.now();this.slot=0;this.started=false;
+    this.hidden=new Set();this.spots=new Map();this.aloft=new Map();this.sent=0;this.touched=performance.now();this.slot=0;this.started=false;this.watching=false;
     if(!this.enabled)return;
     this.fleet=new Fleet({scene,renderer,camera,catalog,surface});
     this.bubbles=new Bubbles(el('names'));
@@ -60,15 +60,24 @@ export class Multiplayer {
     try{localStorage.setItem(key,JSON.stringify(this.options));}catch{}
   }
   start(){if(this.enabled&&!this.started){this.started=true;this.join();}}
-  join(){if(this.started&&!this.options.solo){this.touch(false);this.link.open();}}
+  // Watching means coming in again without a seat, so that six can still fly.
+  watch(on){
+    if(!this.enabled||on===this.watching)return;
+    // The same pilots will be there again in a moment: keep their aircraft loaded.
+    this.moving=true;
+    this.watching=on;this.link.close(this.options.solo&&!on?'solo':'off');this.link.watch=on;this.join();
+  }
+  get crowd(){return this.link?.state==='on'?this.link.crowd.length:0;}
+  join(){if(this.started&&(this.watching||!this.options.solo)){this.touch(false);this.link.open();}}
   touch(back=true){this.touched=performance.now();if(back&&this.link?.state==='idle')this.join();}
   get here(){return this.link?.state==='on'?this.link.roster.size:0;}
-  get together(){return this.here>1;}
+  get together(){return this.here>(this.watching?0:1);}
   // Sky and wind of the field. Alone, your own settings apply.
   get env(){return this.together?this.link.env:null;}
   get stand(){return standOf(this.link?.state==='on'?this.link.slot:0);}
 
   changed(state,event){
+    if(this.moving){if(['off','connecting'].includes(state)){this.show();return;}this.moving=false;}
     const others=[...this.link.roster.values()].filter(p=>p.slot!==this.link.slot),slots=new Set(others.map(p=>p.slot));
     for(const slot of [...this.fleet.peers.keys()])if(!slots.has(slot))this.fleet.remove(slot);
     for(const p of others){
@@ -83,7 +92,8 @@ export class Multiplayer {
     if(event?.t==='join')this.say(event.p.name+' 님이 들어왔습니다');
     if(event?.t==='left'&&event.p)this.aloft.delete(event.p.slot);
     if(event?.t==='left'&&event.p)this.say(event.p.name+' 님이 나갔습니다');
-    if(state==='on'&&!event&&this.slot!==this.link.slot){this.slot=this.link.slot;this.onSeat();}
+    if(event?.t==='crowd'&&event.came)this.say(event.came+' 님이 구경하러 왔습니다');
+    if(state==='on'&&!event&&!this.watching&&this.slot!==this.link.slot){this.slot=this.link.slot;this.onSeat();}
     this.show();
   }
   names(){
@@ -101,12 +111,15 @@ export class Multiplayer {
   }
   // Only words and lists: runs when somebody comes, goes or changes, never per frame.
   show(){
-    const {link}=this,state=this.options.solo?'solo':link.state,on=state==='on';
+    const {link}=this,state=this.options.solo&&!this.watching?'solo':link.state,on=state==='on';
     el('company-title').textContent=on?'지금 비행장 ':titles[state]??'비행장 연결 준비 중';
     el('company-count').textContent=on?this.here+'/'+SEATS+'명':'';
     el('company-invite').hidden=!on;
     el('company-chip').hidden=!on&&state!=='lost';
-    el('company-chip').textContent=this.together?'함께 비행 '+this.here+'명':on?'혼자 비행':'연결 끊김 · 혼자 비행';
+    const crowd=this.crowd?' · 관전 '+this.crowd+'명':'';
+    el('company-chip').textContent=this.watching?(on?'비행장 '+this.here+'명'+crowd:'다시 연결하는 중'):
+      (this.together?'함께 비행 '+this.here+'명':on?'혼자 비행':'연결 끊김 · 혼자 비행')+crowd;
+    el('company-crowd').textContent=on&&this.crowd?'관전 중: '+link.crowd.join(', '):'';
     el('company-list').replaceChildren(...(on?[...link.roster.values()]:[]).sort((a,b)=>(b.slot===link.slot)-(a.slot===link.slot)||a.slot-b.slot).map(p=>{
       const row=document.createElement('li'),dot=document.createElement('i'),name=document.createElement('b'),note=document.createElement('span'),mine=p.slot===link.slot;
       dot.style.background=COLORS[p.slot];name.textContent=p.name;
@@ -129,10 +142,10 @@ export class Multiplayer {
   }
   // From the 240 Hz timer: pass on the own aircraft. Nobody flying, nothing sent.
   report(now,flight,{home,stopped}){
-    if(!this.enabled||this.link.state!=='on')return;
+    if(!this.enabled||this.watching||this.link.state!=='on')return;
     this.link.set({status:home?'ready':stopped?'paused':'flying'});
-    if(home||!this.together)return;
-    let listeners=false;
+    if(home||!this.together&&!this.crowd)return;
+    let listeners=this.crowd>0;
     for(const p of this.link.roster.values())if(p.slot!==this.link.slot&&p.status!=='ready')listeners=true;
     if(!listeners)return;
     // A still aircraft needs no more than a sign of life; what changes goes at once.
@@ -147,7 +160,7 @@ export class Multiplayer {
     if(!this.enabled)return;
     const now=performance.now();
     if(!idle)this.touched=now;
-    else if(this.link.state==='on'&&now-this.touched>IDLE)this.link.close('idle');
+    else if(this.link.state==='on'&&now-this.touched>(this.watching?IDLE_WATCHING:IDLE))this.link.close('idle');
     this.fleet.update(this.link.clock.now,dt,show&&this.together);
     this.spots.clear();
     this.own=mine;

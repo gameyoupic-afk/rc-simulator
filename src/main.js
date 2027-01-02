@@ -42,6 +42,7 @@ import {Showroom} from './Showroom.js';
 import {ShowStage} from './ShowStage.js?scale';
 import {WindControl} from './environment/WindControl.js';
 import {WindField} from './environment/WindField.js';
+import {Spectator} from './spectator/Spectator.js';
 import {Multiplayer} from './net/Multiplayer.js';
 import {cloud} from './cloud/config.js?pilot-id-v1';
 
@@ -318,6 +319,7 @@ const deck=hud.deck;
 const replay=hud.replay=new ReplayView({scene,recorder,getFlight:()=>flight,getEntry:()=>entry,getTerrain:()=>el('terrain').value,
   prepare(){
     deck.close();
+    if(spectator.on)el('main-menu').click();
     if(deck.home)el('launch').click();
   },
   onEnter(shown){
@@ -375,6 +377,14 @@ multi=new Multiplayer({scene,renderer,camera,catalog,surface:surfaceQuery,map:el
   onSeat(){if(deck.home){reset();present3d();lastPreview='';}}});
 multi.choose(entry.aircraft_id);
 window.sagotAirfield.multi=multi;
+const spectator=new Spectator({renderer,camera,canvas:renderer.domElement,tx,multi,station:views.station,panelOpen:()=>hud.panel.open,home:()=>el('main-menu').click()});
+window.sagotAirfield.spectator=spectator;
+// The engine heard while watching belongs to somebody else's aircraft.
+const silent=Object.create(flight,{rpm:{value:0}});
+let heard=null;
+spectator.onEnter=()=>{deck.watch();views.set(1);heard=null;audio.reset();resizePending=true;};
+spectator.onLeave=()=>{views.set(views.mode);audio.setAircraft(audioType,flight);};
+deck.onHome=()=>spectator.leave();
 // Settings of another pilot, taken over without loading the airfield again.
 function useSettings(){
   windControl.load();
@@ -405,7 +415,7 @@ let benchTime=0,benching=false,multiTime;
 const clock=new Date();
 function frame(ms){
   multi.update(Math.min(.1,Math.max(0,(ms-(multiTime??ms))/1000)),{show:!deck.home&&!replay.active,
-    mine:views.mode===3||flight.crashed?null:live.position,
+    mine:spectator.on||views.mode===3||flight.crashed?null:live.position,
     idle:hud.stopped||flight.crashed||flight.grounded&&flight.velocity.lengthSq()<.01});
   multiTime=ms;
   // Bring physics up to this frame so its timestamp lies inside the history.
@@ -436,10 +446,11 @@ function frame(ms){
   if(!benching||deck.home)switches.trial=null;
   benchTime=ms;
   // ANGEL can still fly with its stand-in shape when the model cannot be loaded.
+  const watching=spectator.on;
   const ready=aircraft.userData.loaded||entry.visual_rig==='angel'&&aircraft.userData.failed;
   el('launch').disabled=!ready;
   el('aircraft-load-status').textContent=aircraft.userData.failed&&!ready?'모델 로딩 실패 · 다른 기체를 선택해 주세요.':ready?'':'기체 모델 로딩 중…';
-  el('edf-telemetry').hidden=deck.home||!flight.config;
+  el('edf-telemetry').hidden=deck.home||watching||!flight.config;
   const adaptive=el('adaptive').checked;
   if(!adaptive&&density!==maxDensity){density=maxDensity;resizePending=true;}
   if(deck.home&&el('load').hidden&&!resizePending){
@@ -472,7 +483,7 @@ function frame(ms){
   if(replay.jumped){replay.jumped=false;effects.reset();audio.reset();if(views.mode===1)views.set(1);}
   replay.refresh();
 
-  const eligible=active&&!deck.home&&(adaptive||automatic)&&progress>3&&!document.hidden&&realDt<.5;
+  const eligible=(active&&progress>3||watching&&!hud.panel.open&&spectator.time>3)&&!deck.home&&(adaptive||automatic)&&!document.hidden&&realDt<.5;
   if(eligible!==sampling){
     sampling=eligible;
     resolution.reset();struggle=0;
@@ -513,7 +524,7 @@ function frame(ms){
   aircraft.position.copy(shown.position);
   aircraft.quaternion.copy(shown.quaternion);
   // Render the actual solved rigid-body pose (no additional visual pitch/sag).
-  aircraft.visible=deck.home||views.mode!==3;
+  aircraft.visible=!watching&&(deck.home||views.mode!==3);
   aircraft.userData.gearExtension=shown.gearExtension;
   aircraft.userData.update?.(replaying?replayDt:active?dt:0,shown.rpm,shown.servos,shown);
   if(flight.impact&&!replaying){
@@ -522,13 +533,17 @@ function frame(ms){
     aircraft.visible=false;
   }
   if(!hud.stopped)breakup.updateLoose(dt);
-  if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
-  audio.listen(camera,deck.home?1:views.mode,dt);
+  if(watching){
+    // Nobody steps the physics here, so the gusts need a clock of their own.
+    windControl.apply(physicsWind,dt);updateMastWind(wind,windControl.cycle.time,dt);
+    spectator.update(dt,{sun,sky:hemisphere,scene,wind:mastFlow});
+  }else if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
+  audio.listen(camera,watching?5:deck.home?1:views.mode,dt);
   if(!replaying)for(const event of flight.drainFeedback())if(event.type!=='damage'){
     if(event.type==='cloth')sock.userData.windsockBody.hitCloth(event.velocity);
     if(event.type==='pole')sock.userData.windsockBody.hitPole(event.velocity,event.impulse);
     audio.contact(event);effects.contact(event);}
-  effects.update(shown,replaying?Math.max(0,replayDt):hud.stopped?0:dt,switches.debug&&!replaying,camera,!deck.home);
+  if(!watching)effects.update(shown,replaying?Math.max(0,replayDt):hud.stopped?0:dt,switches.debug&&!replaying,camera,!deck.home);
   if(deck.home||replaying)updateMastWind(wind,sceneTime,Math.max(0,replayDt));
   sock.userData.update(sceneTime,mastWind,0);
   updateSagotVegetationWind(sceneTime,wind);
@@ -542,7 +557,7 @@ function frame(ms){
   // Once the aircraft is well clear of the ground, the pilot's own foreground
   // is the only place where moving grass needs fresh shadows. Refresh it every
   // third frame. The aircraft's shadow has its own map and never waits.
-  const aloft=!deck.home&&views.mode===1&&shown.position.y-views.station.y>10;
+  const aloft=watching||!deck.home&&views.mode===1&&shown.position.y-views.station.y>10;
   landscape.shadowRadius=deck.home?9:free?orbitSpan:views.mode===1?24:10+12*nearGround;
   // Nothing but the grass moves on the preparation screen either.
   const calm=aloft||deck.home&&el('load').hidden;
@@ -553,9 +568,13 @@ function frame(ms){
   // Size of a screen pixel at the aircraft, in metres.
   const pixel=lens.position.distanceTo(shown.position)*2*Math.tan(THREE.MathUtils.degToRad(lens.fov/2))/renderer.domElement.height;
   // The light mesh is that of the whole aircraft.
-  if(!deck.home&&!setup&&pixel>.014&&!aircraft.userData.damageRig.mask)farMesh.begin();
-  aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
-  audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
+  if(!deck.home&&!watching&&!setup&&pixel>.014&&!aircraft.userData.damageRig.mask)farMesh.begin();
+  aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active||watching);
+  if(watching&&heard!==spectator.heard){
+    heard=spectator.heard;
+    audio.setAircraft(heard?.audioType??audioType,heard?.flight??flight);
+  }
+  audio.update(watching?heard?.flight??silent:shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
   const timed=flight.config?rates.values.timer??0:0;
   if(timed)voice.load();
   flightTimer.update(timed,flight.motor,{running:active&&!deck.home,hidden:deck.home||replaying},el('radio'));
@@ -568,7 +587,8 @@ function frame(ms){
     multi.label(innerWidth,innerHeight);
     renderer.render(scene,camera);
     farMesh.end();
-    binocular.render(views,shown,!hud.panel.open);
+    if(watching){spectator.render();el('binocular').hidden=true;}
+    else binocular.render(views,shown,!hud.panel.open);
   }
   farMesh.end();
   if(deck.home&&el('load').hidden)warmUp.run(drawAllShadows);

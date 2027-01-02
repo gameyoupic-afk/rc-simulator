@@ -141,10 +141,10 @@ export class FlightDeck {
       this.log.display();
       this.snapshot=true;
       el('wind-menu').append(el('wind-panel'));
-      el('title').textContent=this.home?'비행 준비':'비행 일시정지';
-      el('back-home').hidden=el('new-flight').hidden=this.home;
-      el('continue').textContent=this.home?'메인메뉴로':'비행 계속　→';
-      markPaused(!this.home);
+      el('title').textContent=this.home?'비행 준비':this.watching?'관전 중':'비행 일시정지';
+      el('back-home').hidden=this.home;el('new-flight').hidden=this.home||this.watching;
+      el('continue').textContent=this.home?'메인메뉴로':this.watching?'계속 구경　→':'비행 계속　→';
+      markPaused(!this.home&&!this.watching);
       tab(name);
       panel.showModal();
       el('close').focus({preventScroll:true});
@@ -164,10 +164,21 @@ export class FlightDeck {
     };
     el('main-menu').onclick=el('back-home').onclick=()=>{
       hud.replay?.close();
+      this.onHome?.();
+      this.watching=false;el('hud').classList.remove('watching');el('watch-bar').hidden=true;
       startOver();
       this.home=true;
       el('hud').hidden=true;
       el('briefing').hidden=false;
+    };
+    // Past the briefing without an aircraft.
+    this.watch=()=>{
+      hud.tx.reset();
+      this.home=false;this.watching=true;
+      el('briefing').hidden=true;
+      el('hud').hidden=el('watch-bar').hidden=false;
+      el('hud').classList.add('watching');
+      document.activeElement?.blur();
     };
     el('launch').onclick=()=>{
       hud.tx.reset();
@@ -189,23 +200,25 @@ export class FlightDeck {
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!el('load').hidden)return;
       if(panel.open){
         if(e.code==='KeyP'&&!this.home)close();
-        if(e.code==='Space'&&!this.home&&e.target===el('close')){e.preventDefault();startOver();}
+        if(e.code==='Space'&&!this.home&&!this.watching&&e.target===el('close')){e.preventDefault();startOver();}
         return;
       }
       if(this.home){
         if(e.target.closest?.('input,select,button'))return;
         if(e.code==='Enter')el('launch').click();
+        if(e.code==='KeyO')el('watch').click();
         if(e.code==='KeyH')open('guide');
         if(e.code==='Escape')open('environment');
         return;
       }
+      if(this.watching&&!['Escape','KeyP','KeyF','KeyH','KeyM'].includes(e.code))return;
       if(e.code==='KeyT'){hud.radio.toggle();return;}
       const action={Escape:'pause',KeyP:'pause',Space:'reset',KeyF:'metrics',KeyH:'help',KeyM:'sound'}[e.code];
       if(action){e.preventDefault();el(action).click();}
       if(/^Digit[1-4]$/.test(e.code))document.querySelector('[data-view="'+e.code.at(-1)+'"]').click();
     });
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&!this.home&&!panel.open&&!hud.replay?.active)open('environment');
+      if(document.hidden&&!this.home&&!this.watching&&!panel.open&&!hud.replay?.active)open('environment');
     });
   }
 
