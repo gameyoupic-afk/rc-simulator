@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Group,Vector3} from 'three';
-import {bindGimbals} from '../src/radio/Tx16sModel.js';
+import {bindGimbals} from '../src/radio/RadioModel.js';
 import {sticks} from '../src/radio/RadioMonitor.js';
 
 // Rebuild the supplied GLB transform hierarchy without decoding browser textures.

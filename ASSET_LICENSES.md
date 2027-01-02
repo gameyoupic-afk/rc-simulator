@@ -29,6 +29,8 @@
 - 비행 준비 화면의 날개 문양과 아이콘은 직접 그린 SVG다. 배경과 일시정지 카드 이미지는 실행 중인 사곶리 3D 장면에서 렌더링한다. 참조 게임의 스크린샷과 음원을 배포하지 않는다.
 - assets/radio/tx16s_web.glb는 사용자가 이 게임의 송신기 교체 및 공개 배포를 위해 제공한 3D 모델이다. 원본과 동일한 파일을 사용하며 LCD 표시만 실행 중에 바꾼다. 별도의 외부 재사용 허가는 확인되지 않았다.
 
+- assets/radio/t18sz_web.glb는 사용자가 이 게임에 쓰도록 제공한 T18SZ 3D 모델(약 200만 삼각형)을 `tools/build-t18sz`로 고치고 줄인 파생본이다. 원본은 저장소에 포함하지 않는다. 스위치 배치는 [후타바 설명서](https://futabausa.com/wp-content/uploads/2018/09/18SZ.pdf)를 참고했고 설명서의 그림과 사진은 포함하지 않는다. 제품명과 로고는 모델 식별용이며 별도의 외부 재사용 허가는 확인되지 않았다.
+
 ## Additional aircraft (2027-01-01)
 - `assets/models/voodoo_optimized.glb`: user-provided optimized model, preserved byte-for-byte, used by a physics test only. `assets/models/vulcan_70mm_optimized.glb`: derived from the user-provided file of the same name (byte-for-byte copy in commit 8096ec4) by `tools/refine-aircraft/aircraft.py vulcan` (dents smoothed, lettering and trim redrawn). Original modeling provenance and redistribution license were not independently verified; repository owner should confirm rights before redistribution.
 - `data/aircrafts/*.json`: user-supplied simulation data preserved byte-for-byte. Values are not independently certified manufacturer data.

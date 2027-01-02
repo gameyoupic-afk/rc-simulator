@@ -13,8 +13,6 @@ const gather=200,liveTime=6000,helpTime=7000;
 export class InputLocator {
   constructor(radio,tx,root,switchMap){
     this.radio=radio;this.tx=tx;
-    this.controls=new Map(radio.model.controls.map(c=>[c.id,c]));
-    this.switchList=radio.model.controls.filter(c=>!c.stick);
     this.map={};this.guess={};this.note='';
     // Functions whose new switch still has to be moved once, latest last.
     this.waiting=new Map();
@@ -22,19 +20,10 @@ export class InputLocator {
     this.marker.className='tx-marker';this.marker.hidden=true;
     this.spots=document.createElement('div');
     this.spots.className='tx-spots';this.spots.hidden=true;
-    for(const {id,kind,at,dot} of this.switchList){
-      const spot=document.createElement('button');
-      spot.type='button';spot.dataset.spot=id;spot.textContent=kind?.[0]??'';
-      spot.title=this.title(id);
-      spot.setAttribute('aria-label',spot.title);
-      const [x,y]=dot??at;
-      Object.assign(spot.style,{left:x+'%',top:y+'%'});
-      spot.onclick=()=>this.choose(this.row,id);
-      this.spots.append(spot);
-    }
     // Upright name beside a marker that may be tilted.
     this.nameTag=document.createElement('div');this.nameTag.className='tx-tag';this.nameTag.hidden=true;
-    radio.host.append(this.marker,this.spots,this.nameTag);
+    this.showModel();
+    radio.onModelChange=()=>{this.showModel();this.waiting.clear();this.clear();this.names();this.tx.renderSettings();this.render();};
     root.innerHTML='<p role="status"></p>';
     this.root=root;
     this.status=root.querySelector('p');
@@ -85,6 +74,35 @@ export class InputLocator {
     tx.onSample=pad=>this.sample(pad);
     this.render();
   }
+  // The controls of the chosen radio and their numbers on its picture.
+  showModel(){
+    const {controls}=this.radio.model;
+    this.controls=new Map(controls.map(c=>[c.id,c]));
+    this.switchList=controls.filter(c=>!c.stick);
+    this.spots.replaceChildren();
+    for(const {id,kind,at,dot} of this.switchList){
+      const spot=document.createElement('button');
+      spot.type='button';spot.dataset.spot=id;spot.textContent=kind?.[0]??'';
+      spot.title=this.title(id);
+      spot.setAttribute('aria-label',spot.title);
+      const [x,y]=dot??at;
+      Object.assign(spot.style,{left:x+'%',top:y+'%'});
+      spot.onclick=()=>this.choose(this.row,id);
+      this.spots.append(spot);
+    }
+    this.marker.hidden=this.nameTag.hidden=true;
+    delete this.marker.dataset.place;delete this.marker.dataset.tag;
+    this.radio.host.append(this.marker,this.spots,this.nameTag);
+  }
+  // Names given to the inputs of this device. Those that only another radio
+  // model has are kept aside, not lost.
+  names(){
+    this.map={};this.otherNames={};
+    try{
+      const saved=JSON.parse(preferences.getItem(storagePrefix+this.device));
+      if(validPlaces(saved))for(const [input,id] of Object.entries(saved))(this.controls.has(id)?this.map:this.otherNames)[input]=id;
+    }catch{ /* Switches can be connected again. */ }
+  }
   // `setup` gives the expo, rate and flap settings of the selected aircraft.
   use(switches,setup){this.switches=switches;this.setup=setup;this.render();}
   title(id){const {name,kind}=this.controls.get(id);return name+(kind?' · '+kind:'');}
@@ -100,10 +118,7 @@ export class InputLocator {
     this.map={};this.guess={};
     if(pad){
       this.guess=guessSticks(this.tx.settings);
-      try{
-        const saved=JSON.parse(preferences.getItem(storagePrefix+id));
-        if(validPlaces(saved))this.map=Object.fromEntries(Object.entries(saved).filter(([,id])=>this.controls.has(id)));
-      }catch{ /* Switches can be connected again. */ }
+      this.names();
       this.tx.renderSettings();
     }
   }
@@ -218,7 +233,7 @@ export class InputLocator {
     }
     for(const old of this.inputsOf(id))delete this.map[old];
     for(const input of inputs)this.map[input]=id;
-    try{preferences.setItem(storagePrefix+this.device,JSON.stringify(this.map));}catch{ /* Session only. */ }
+    try{preferences.setItem(storagePrefix+this.device,JSON.stringify({...this.otherNames,...this.map}));}catch{ /* Session only. */ }
     this.assign(key,id,inputs);
     this.tx.renderSettings();
   }
