@@ -23,8 +23,8 @@ export class AirfieldSurfaceQuery {
     this.refresh();
   }
 
-  index(box,object,proxy,grid=null) {
-    const entry={box,object,proxy,grid};
+  index(box,object,proxy,grid=null,turned=null) {
+    const entry={box,object,proxy,grid,turned};
     // Bound memory if a coarse background DEM spans many kilometres.
     if((box.max.x-box.min.x)*(box.max.z-box.min.z)>4000000) {
       this.large.push(entry);
@@ -47,6 +47,13 @@ export class AirfieldSurfaceQuery {
     this.terrain=null;this.windsock=null;
     this.scene.updateMatrixWorld(true);
     this.scene.traverse(object=>{
+      // Boxes that stand at an angle to the world axes, in metres in the frame
+      // of the object, which may only be turned about the vertical.
+      for(const solid of object.userData.solids??[]){
+        const local=new THREE.Box3(new THREE.Vector3(...solid.min),new THREE.Vector3(...solid.max));
+        this.index(local.clone().applyMatrix4(object.matrixWorld),object,true,null,
+          {box:local,matrix:object.matrixWorld.clone(),inverse:object.matrixWorld.clone().invert()});
+      }
       if(object.userData.sampleTerrain)this.terrain=object;
       if(object.userData.windsockBody){
         const foot=object.userData.windsockBody.place(new THREE.Vector3());
@@ -85,6 +92,10 @@ export class AirfieldSurfaceQuery {
       if(box.max.y<height || box.min.y>startHeight || x<box.min.x || x>box.max.x ||
          z<box.min.z || z>box.max.z) continue;
       if(proxy) {
+        if(entry.turned){
+          const p=this.local.set(x,box.max.y,z).applyMatrix4(entry.turned.inverse),{min,max}=entry.turned.box;
+          if(p.x<min.x||p.x>max.x||p.z<min.z||p.z>max.z)continue;
+        }
         if(box.max.y<=startHeight) {
           nearest=object;
           height=box.max.y;normal=null;
@@ -138,12 +149,14 @@ export class AirfieldSurfaceQuery {
   // Swept point against indexed, expanded solid envelopes. Terrain/decks use
   // suspension/airframe contact instead. This detects side strikes at 240 Hz.
   sweepObstacle(start,end,radius=.02,found=this.obstacles(start,end,radius)){
-    const delta=end.clone().sub(start);
+    const sweep=end.clone().sub(start),from=new THREE.Vector3(),delta=new THREE.Vector3();
     let best=null;
-    for(const {box,object} of found){
+    for(const {box:bounds,object,turned} of found){
+      const box=turned?.box??bounds;from.copy(start);delta.copy(sweep);
+      if(turned){from.applyMatrix4(turned.inverse);delta.copy(end).applyMatrix4(turned.inverse).sub(from);}
       let enter=0,exit=1,axis=null,sign=0;
       for(const k of ['x','y','z']){
-        const a=box.min[k]-radius,b=box.max[k]+radius,o=start[k],d=delta[k];
+        const a=box.min[k]-radius,b=box.max[k]+radius,o=from[k],d=delta[k];
         if(Math.abs(d)<1e-12){if(o<a||o>b){enter=2;break;}continue;}
         const lo=Math.min((a-o)/d,(b-o)/d),hi=Math.max((a-o)/d,(b-o)/d);
         if(lo>enter){enter=lo;axis=k;sign=d>0?-1:1;}
@@ -153,12 +166,13 @@ export class AirfieldSurfaceQuery {
       if(!axis){
         let distance=Infinity;
         for(const k of ['x','y','z'])for(const [face,s] of [[box.min[k]-radius,-1],[box.max[k]+radius,1]]){
-          const d=Math.abs(start[k]-face);if(d<distance){distance=d;axis=k;sign=s;}
+          const d=Math.abs(from[k]-face);if(d<distance){distance=d;axis=k;sign=s;}
         }
       }
       const normal=new THREE.Vector3();normal[axis]=sign;
       if(delta.dot(normal)>=0)continue;
-      best={t:enter,normal,point:start.clone().addScaledVector(delta,enter),object};
+      if(turned)normal.transformDirection(turned.matrix);
+      best={t:enter,normal,point:start.clone().addScaledVector(sweep,enter),object};
     }
     return best;
   }
