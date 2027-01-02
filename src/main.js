@@ -29,7 +29,7 @@ import {ReplayView} from './replay/ReplayView.js';
 
 import {LoadingScreen,finalStage} from './LoadingScreen.js?oden-v2';
 import {Showroom} from './Showroom.js';
-import {ShowStage} from './ShowStage.js?plain';
+import {ShowStage} from './ShowStage.js?scale';
 import {WindControl} from './environment/WindControl.js';
 import {WindField} from './environment/WindField.js';
 import {cloud} from './cloud/config.js?pilot-id-v1';
@@ -304,7 +304,7 @@ const stageRing=new ShowStage(scene);
 function present3d(){
   const g=entry.config.aircraft_physics.geometry;
   showroom.span=Math.max(g.wingspan_m,g.length_m);
-  stageRing.place(startX,surfaceQuery.sample(startX,startZ).height,startZ,Math.max(g.wingspan_m,g.length_m)*.56);
+  stageRing.place(startX,surfaceQuery.sample(startX,startZ).height,startZ);
   showroom.enter();
 }
 present3d();
@@ -339,9 +339,10 @@ function frame(ms){
     bench.update(deck.home?switches.read(sticks):switches.apply(sticks),benchDt);
   }
   benchTime=ms;
-  const ready=entry.visual_rig==="angel"||aircraft.userData.loaded;
+  // ANGEL can still fly with its stand-in shape when the model cannot be loaded.
+  const ready=aircraft.userData.loaded||entry.visual_rig==='angel'&&aircraft.userData.failed;
   el('launch').disabled=!ready;
-  el('aircraft-load-status').textContent=aircraft.userData.failed&&!entry.legacy?'모델 로딩 실패 · 다른 기체를 선택해 주세요.':ready?'':'기체 모델 로딩 중…';
+  el('aircraft-load-status').textContent=aircraft.userData.failed&&!ready?'모델 로딩 실패 · 다른 기체를 선택해 주세요.':ready?'':'기체 모델 로딩 중…';
   el('edf-telemetry').hidden=deck.home||!flight.config;
   if(flight.config&&hud.panel.open)routesRefresh();
   const adaptive=el('adaptive').checked;

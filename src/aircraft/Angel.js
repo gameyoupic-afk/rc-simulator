@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ControlSurfaces } from './ControlSurfaces.js';
 
-// Loading and network-error fallback only. Never swap out a loaded scan.
+// Network-error fallback only. Never shown while the scan is still loading.
 function silhouette() {
   const group=new THREE.Group();
   const paint=new THREE.MeshStandardMaterial({color:0xf1efe8});
@@ -112,7 +112,6 @@ export function createAngel(){
   const near=new THREE.Group();
   lod.addLevel(near,0);
   // Breakup reads level zero. One aircraft stays affordable even at full pilot zoom.
-  near.add(silhouette());
   const blur=propDisc();
   blur.userData.propCoverage=true;
   blur.position.copy(hub);
@@ -138,9 +137,8 @@ export function createAngel(){
     rotor=blades(mesh);
     controls=new ControlSurfaces(scene);
     mesh.add(blur);
-    near.remove(near.children[0]);
     near.add(scene);
     lod.userData.loaded=true;
-  },e=>{if(e.total)lod.userData.progress=e.loaded/e.total;},error=>{lod.userData.failed=true;console.warn('ANGEL F3A 경량 모델 사용',error);});
+  },e=>{if(e.total)lod.userData.progress=e.loaded/e.total;},error=>{near.add(silhouette());lod.userData.failed=true;console.warn('ANGEL F3A 경량 모델 사용',error);});
   return lod;
 }

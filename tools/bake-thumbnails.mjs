@@ -38,6 +38,8 @@ window.bake=async entry=>{
   });
   const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()).length();
   Object.assign(sun.shadow.camera,{left:-size/2,right:size/2,top:size/2,bottom:-size/2,far:12});sun.shadow.camera.updateProjectionMatrix();
+  // Keep the real size relation up to 1.4 m, without shrinking small ones too far.
+  const g=entry.config.aircraft_physics.geometry,fill=Math.min(1,Math.max(.6,Math.max(g.wingspan_m,g.length_m)/1.4));
   let distance=size*3;
   for(let pass=0;pass<6;pass++){
     camera.position.set(-.62,.42,-1).normalize().multiplyScalar(distance).add(center);camera.lookAt(center);camera.updateMatrixWorld();
@@ -45,7 +47,7 @@ window.bake=async entry=>{
     const mid=f.getCenter(new THREE.Vector2()),s=f.getSize(new THREE.Vector2()),half=Math.tan(Math.PI/18)*distance;
     center.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0),mid.x*half*W/H)
       .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1),mid.y*half);
-    distance*=Math.max(s.x,s.y)/1.86;
+    distance*=Math.max(s.x,s.y)/(1.86*fill);
   }
   camera.position.set(-.62,.42,-1).normalize().multiplyScalar(distance).add(center);camera.lookAt(center);
   renderer.render(scene,camera);
