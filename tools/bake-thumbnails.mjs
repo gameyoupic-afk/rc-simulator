@@ -22,10 +22,21 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const studio=new THREE.Scene(),face=c=>new THREE.MeshBasicMaterial({color:new THREE.Color().setScalar(c),side:THREE.BackSide});
 studio.add(new THREE.Mesh(new THREE.BoxGeometry(10,10,10),[.75,.75,2.2,.3,.8,.9].map(face)));
 const environment=new THREE.PMREMGenerator(renderer).fromScene(studio,.05).texture;
+// Polished metal only looks like metal with something to mirror: sky, horizon, ground.
+const outdoors=new THREE.Scene(),dome=new THREE.SphereGeometry(10,48,64),tint=new Float32Array(dome.attributes.position.count*3);
+for(let i=0;i<tint.length/3;i++){
+  const y=dome.attributes.position.getY(i)/10,c=new THREE.Color();
+  if(y<0)c.setScalar(.34-.26*Math.min(1,-y*1.4));else c.setRGB(.95,1,1.05).lerp(new THREE.Color(.07,.2,.5),Math.min(1,y*1.5)**.7);
+  c.toArray(tint,i*3);
+}
+dome.setAttribute('color',new THREE.BufferAttribute(tint,3));
+outdoors.add(new THREE.Mesh(dome,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+const mirrored=new THREE.PMREMGenerator(renderer).fromScene(outdoors).texture;
 window.bake=async entry=>{
   const json=async path=>(await fetch(path)).json();entry.config=await resolveConfig(await json(entry.config_path),file=>json('data/aircrafts/'+file));entry.modelUrl=new URL(entry.model_path,location.href).href;
   const aircraft=entry.visual_rig==='angel'?createAngel():createConfiguredModel(entry);
   while(!aircraft.userData.loaded){if(aircraft.userData.failed)throw Error('Model failed '+entry.model_path);await new Promise(r=>setTimeout(r,50));}
+  aircraft.traverse(o=>{if(o.material?.name==='Chrome')o.material.envMap=mirrored;});
   const scene=new THREE.Scene();scene.environment=environment;scene.environmentIntensity=.55;scene.add(aircraft);
   const sun=new THREE.DirectionalLight(0xfff4e4,2.6);sun.position.set(-1.5,4,-2.2);sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.004;scene.add(sun);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ControlSurfaces} from './ControlSurfaces.js';
 import {AircraftLights} from './AircraftLights.js';
+import {bladeRoots,chromeMaterial,turnedSpinner} from './ChromeSpinner.js';
 
 // Separate only the documented blade envelope from a merged asset. Preserve
 // all original attributes/UVs; no source file mutation. Return null rather
@@ -45,7 +46,7 @@ export function createConfiguredModel(entry){
     .map(x=>new THREE.Vector3(...x).sub(cg));
   // Intentionally no fabricated substitute geometry after an asset failure.
   const empty=new THREE.Group();near.add(empty);
-  let lights,controls,model,propeller,bladeSkin,blur,phase=0;
+  let lights,controls,model,propeller,bladeSkin,roots,blur,phase=0;
   if(p.propulsion.type==='PROPELLER'){
     const diameter=m.visual_propeller?.visual_radius_m??p.propulsion.prop_diameter_m/2;
     blur=new THREE.Mesh(new THREE.CircleGeometry(diameter,48),new THREE.MeshBasicMaterial({
@@ -71,6 +72,7 @@ export function createConfiguredModel(entry){
       blades.visible=fade<1;
       if(material){
         material.opacity=1-fade;
+        if(roots)roots.material.opacity=1-fade;
       }
     }
   };
@@ -102,10 +104,22 @@ export function createConfiguredModel(entry){
       rotor.position.copy(hub);
       for(const part of [bladeSkin,spinner])if(part){part.position.copy(hub).negate();rotor.add(part);}
       const dark=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.8,side:THREE.DoubleSide});
+      const profile=m.visual_propeller.chrome_profile_m;
+      if(spinner&&profile){
+        const scan=spinner.geometry;
+        roots=new THREE.Mesh(bladeRoots(scan,bladeSkin.geometry,profile,hub.toArray(),p.propulsion.prop_blades),new THREE.MeshStandardMaterial({color:0x141415,roughness:.47,side:THREE.DoubleSide,transparent:true,forceSinglePass:true}));
+        roots.castShadow=roots.receiveShadow=true;bladeSkin.add(roots);
+        spinner.geometry=turnedSpinner(profile,hub.toArray());spinner.material=chromeMaterial();
+        // The open end at the tip is the recess of the screw.
+        const [tip,bore]=profile[0];
+        if(bore){const screw=new THREE.Mesh(new THREE.CircleGeometry(bore,20),dark);screw.position.set(0,0,tip-hub.z+.0002);rotor.add(screw);}
+      }
       if(spinner&&!m.visual_propeller.solid_hub){
         // Close the blade-root openings and the annulus behind the hollow spinner.
-        const core=new THREE.Mesh(new THREE.ConeGeometry(.0325,.056,32),dark);
-        core.rotation.x=-Math.PI/2;core.position.z=-.0105;rotor.add(core);
+        if(!profile){
+          const core=new THREE.Mesh(new THREE.ConeGeometry(.0325,.056,32),dark);
+          core.rotation.x=-Math.PI/2;core.position.z=-.0105;rotor.add(core);
+        }
         const plate=new THREE.Mesh(new THREE.CircleGeometry(.0385,40),dark);
         plate.position.copy(hub).setZ(-.4295);root.add(plate);
       }
