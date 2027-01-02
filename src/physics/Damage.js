@@ -6,7 +6,7 @@
 //  4 destroyed   handed to Breakup
 export const LEVELS=['','프로펠러 파손','랜딩기어 파손','기체 파손','대파'];
 const partNames={prop:'프로펠러',bent:'랜딩기어 휨',gear:'랜딩기어',left:'왼쪽 날개',right:'오른쪽 날개',nose:'기수',tail:'꼬리',body:'동체 하부',canopy:'캐노피'};
-const causes={kerb:'보도블럭 충돌',ground:'지면 충돌',rough:'활주로 밖 거친 지면',obstacle:'장애물 충돌',hard:'과격한 착륙'};
+const causes={kerb:'보도블럭 충돌',ground:'지면 충돌',rough:'활주로 밖 거친 지면',obstacle:'장애물 충돌',windsock:'윈드삭 기둥 충돌',hard:'과격한 착륙'};
 export const airframeParts=['left','right','nose','tail','body','canopy'];
 // Order is part of the flight recording format: append only.
 const bits=['prop','wheel0','wheel1','wheel2',...airframeParts];

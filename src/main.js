@@ -495,7 +495,10 @@ function frame(ms){
   if(!hud.stopped)breakup.updateLoose(dt);
   if(!deck.home)views.update(hud.stopped&&breakup.active?0:dt,breakup);
   audio.listen(camera,deck.home?1:views.mode,dt);
-  if(!replaying)for(const event of flight.drainFeedback())if(event.type!=='damage'){audio.contact(event);effects.contact(event);}
+  if(!replaying)for(const event of flight.drainFeedback())if(event.type!=='damage'){
+    if(event.type==='cloth')sock.userData.windsockBody.hitCloth(event.velocity);
+    if(event.type==='pole')sock.userData.windsockBody.hitPole(event.velocity,event.impulse);
+    audio.contact(event);effects.contact(event);}
   effects.update(shown,replaying?Math.max(0,replayDt):hud.stopped?0:dt,switches.debug&&!replaying,camera,!deck.home);
   if(deck.home||replaying)updateMastWind(wind,sceneTime,Math.max(0,replayDt));
   sock.userData.update(sceneTime,mastWind,0);

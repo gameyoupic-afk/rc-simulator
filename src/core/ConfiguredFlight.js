@@ -139,7 +139,7 @@ export class ConfiguredFlight {
     this.position.y+=this.gearHeight;
     this.startHeight=this.position.y;this.agl=this.gearHeight;
     this.controls.reset();this.controlAngles=this.controls.actual;this.motor.reset();this.servos={roll:0,pitch:0,yaw:0,throttle:0,flap:0};
-    this.power=this.motor.update(0);this.battery=1;this.rpm=this.airspeed=this.alpha=this.time=0;this.thrustN=0;this.gForce=1;
+    this.power=this.motor.update(0);this.battery=1;this.rpm=this.airspeed=this.alpha=this.time=0;this.poleAt=this.clothAt=-9;this.thrustN=0;this.gForce=1;
     this.gearExtension=1;this.gearCommand=true;this.grounded=true;this.crashed=false;this.crashReason='';this.impact=null;
     this.wasFlying=false;this.touchdownTime=this.landedUntil=0;this.surface=null;this.events=[];this.feedback=[];this.damage.reset();
     for(const s of this.strips){s.stalled=s.lost=false;s.aoa=s.cl=0;s.lift.set(0,0,0);}
@@ -222,6 +222,7 @@ export class ConfiguredFlight {
     this.aerodynamics(q,washQ);
     this.grounded=false;
     if(this.agl<2.0){this.kerbs(dt);if(!this.crashed)this.contact(dt);}else for(const w of this.wheels)wheelState(w);
+    if(!this.crashed)this.windsockContact(dt);
     if(!this.crashed)this.obstacleContact(dt);
     if(this.crashed)return this;
     if(this.agl>this.gearHeight+.25){this.wasFlying=true;this.landedUntil=0;}
@@ -393,7 +394,7 @@ export class ConfiguredFlight {
     if(energy>g.airframe_damage_j_per_kg*.25)this.damage.energy+=own;
     if(energy>=g.airframe_total_j_per_kg||this.damage.energy>=g.airframe_total_j_per_kg){
       this.damage.note(cause,hit.closing);this.damage.destroyed=true;
-      this.crash(cause==='obstacle'?'obstacle':'airframe',part,hit.closing,hit.impulse);return;
+      this.crash(cause==='obstacle'||cause==='windsock'?'obstacle':'airframe',part,hit.closing,hit.impulse);return;
     }
     if(energy<g.airframe_damage_j_per_kg)return;
     if(!this.damage.add(part,cause,hit.closing))return;
@@ -569,6 +570,57 @@ export class ConfiguredFlight {
         if(this.crashed)return;
       }
     }
+  }
+  // A rigid pole, and a light cloth that gives way but has to be dragged along.
+  windsockContact(dt){
+    const query=this.surfaceQuery;
+    if(!query?.nearWindsock?.(this.position,this.reach))return;
+    const cloth=query.clothShape(),start=new Vector3(),end=new Vector3(),vel=new Vector3(),arm=new Vector3(),normal=new Vector3(),
+      axis=new Vector3(),near=new Vector3(),middle=new Vector3();
+    let inside=0;
+    for(const point of [...this.airframePoints,...(this.gearExtension>.1?this.wheels:[])]){
+      if(point.lost||this.cameOff(point.part))continue;
+      if(point.part)arm.copy(point.arm);else this.wheelArm(point,arm);
+      start.copy(arm).applyQuaternion(this.quaternion).add(this.position);
+      if(cloth.some((a,i)=>{
+        const b=cloth[i+1];if(!b)return false;
+        axis.copy(b.at).sub(a.at);
+        const t=clamp(near.copy(start).sub(a.at).dot(axis)/axis.lengthSq(),0,1);
+        return near.addScaledVector(axis,-t).length()<lerp(a.radius,b.radius,t)+.02;
+      })){inside++;middle.add(arm);}
+      vel.crossVectors(this.angularVelocity,arm).add(this.localVelocity).applyQuaternion(this.quaternion);
+      end.copy(start).addScaledVector(vel,dt);
+      const hit=query.poleContact(start,end);
+      if(!hit)continue;
+      const closing=-vel.dot(hit.normal);
+      if(closing<=0&&hit.depth<.01)continue;
+      normal.copy(hit.normal).applyQuaternion(this.inverse);
+      const tell=impulse=>{
+        if(closing<.5||this.time-this.poleAt<.2)return;
+        this.poleAt=this.time;
+        this.emit({type:'pole',time:this.time,part:point.part??point.name,impulse,sink:closing,surface:'asphalt',point:hit.point.clone(),speed:this.airspeed,velocity:vel.clone()});
+      };
+      if(point.part==='prop'){
+        if(this.rpm>100||closing>1.5){tell(1);this.breakProp(arm,'windsock',Math.max(0,closing));}
+        continue;
+      }
+      this.surface={normal:hit.normal,surface:'obstacle'};
+      const options={restitution:.1,friction:.4,push:Math.min(.5,hit.depth*8)};
+      if(!point.part){tell(this.hitWheel(point,arm,normal,'windsock',options).impulse);continue;}
+      const result=this.collide(arm,normal,options);tell(result.impulse);
+      this.hurt(point.part,arm,'windsock',result);
+      if(this.crashed)return;
+    }
+    if(!inside)return;
+    // The cloth (about 0.35 kg, an estimate) is carried along over 0.8 m.
+    arm.copy(middle).divideScalar(inside);
+    vel.crossVectors(this.angularVelocity,arm).add(this.localVelocity);
+    const speed=vel.length();if(speed<.2)return;
+    if(this.time-this.clothAt>.4)this.emit({type:'cloth',time:this.time,part:'body',impulse:speed*.15,sink:speed*.1,surface:'grass',
+      point:this.worldPoint(arm),speed:this.airspeed,velocity:vel.clone().applyQuaternion(this.quaternion)});
+    this.clothAt=this.time;
+    const along=vel.divideScalar(-speed),most=speed/inverseEffectiveMass(this.massKg,this.inertia,arm,along);
+    this.applyImpulse(along,arm,Math.min(.5*most,.35*speed*speed/.8*dt));
   }
   obstacleContact(dt){
     const query=this.surfaceQuery;

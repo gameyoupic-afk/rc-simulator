@@ -44,10 +44,14 @@ export class AirfieldSurfaceQuery {
     this.large.length=0;
     this.surfaces.length=0;
     this.kerbs.length=0;
-    this.terrain=null;
+    this.terrain=null;this.windsock=null;
     this.scene.updateMatrixWorld(true);
     this.scene.traverse(object=>{
       if(object.userData.sampleTerrain)this.terrain=object;
+      if(object.userData.windsockBody){
+        const foot=object.userData.windsockBody.place(new THREE.Vector3());
+        this.windsock={...object.userData.windsockBody,foot};
+      }
       if(!object.isMesh) return;
       if(object.userData.airfieldSurface) {
         this.surfaces.push(object);
@@ -121,7 +125,7 @@ export class AirfieldSurfaceQuery {
       low=Math.min(start.y,end.y)-radius,high=Math.max(start.y,end.y)+radius;
     const take=e=>{
       const {min,max}=e.box;
-      if((e.proxy||e.object.userData.airfieldSurface==='obstacle')&&max.y>=low&&min.y<=high&&max.x>=x0&&min.x<=x1&&max.z>=z0&&min.z<=z1)found.add(e);
+      if((e.proxy||e.object.userData.airfieldSurface==='obstacle'&&!e.object.userData.windsockPole)&&max.y>=low&&min.y<=high&&max.x>=x0&&min.x<=x1&&max.z>=z0&&min.z<=z1)found.add(e);
     };
     this.large.forEach(take);
     for(let i=cell(x0);i<=cell(x1);i++)for(let j=cell(z0);j<=cell(z1);j++){
@@ -159,6 +163,29 @@ export class AirfieldSurfaceQuery {
     return best;
   }
 
+  nearWindsock(centre,radius){
+    const w=this.windsock;
+    return !!w&&Math.hypot(centre.x-w.foot.x,centre.z-w.foot.z)<radius+2.1&&centre.y<w.foot.y+w.pole.height+radius;
+  }
+  // A point on its way from start to end against the round, tapered pole. Skin
+  // points are up to 13 cm apart, so the pole is taken a little thicker.
+  poleContact(start,end,radius=.05){
+    const w=this.windsock;if(!w)return null;
+    const {foot,pole}=w,up=end.y-foot.y;
+    if(up<-.1||up>pole.height)return null;
+    const reach=radius+pole.bottom+(pole.top-pole.bottom)*Math.max(0,up/pole.height);
+    const ax=start.x-foot.x,az=start.z-foot.z,dx=end.x-start.x,dz=end.z-start.z,length=dx*dx+dz*dz;
+    const t=length>1e-12?Math.max(0,Math.min(1,-(ax*dx+az*dz)/length)):0;
+    if(Math.hypot(ax+dx*t,az+dz*t)>=reach)return null;
+    // The side it came from, also when this step went right through the middle.
+    const from=Math.hypot(ax,az),normal=new THREE.Vector3(from>1e-6?ax/from:1,0,from>1e-6?az/from:0);
+    return {normal,depth:Math.max(0,reach-Math.max(from,0)),point:new THREE.Vector3(foot.x+normal.x*reach,end.y,foot.z+normal.z*reach)};
+  }
+  // The cloth as it hangs right now, as a tapered tube.
+  clothShape(){
+    const w=this.windsock;
+    return w&&[0,1/3,2/3,1].map(t=>({at:w.middle(t,new THREE.Vector3()),radius:w.radius(t)}));
+  }
   nearKerb(centre,radius){
     return this.kerbs.some(({box,inverse})=>box.distanceToPoint(this.local.copy(centre).applyMatrix4(inverse))<=radius);
   }

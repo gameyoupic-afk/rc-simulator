@@ -122,6 +122,12 @@ function advance(piece,query) {
     const into=velocity.dot(kerb.normal);
     if (into<0) velocity.addScaledVector(kerb.normal,-1.2*into);
   }
+  const pole=query.poleContact?.(point.copy(p).addScaledVector(velocity,-step),p,.1);
+  if (pole) {
+    p.addScaledVector(pole.normal,Math.min(.05,pole.depth));
+    const into=velocity.dot(pole.normal);
+    if (into<0) velocity.addScaledVector(pole.normal,-1.2*into);
+  }
   const rate=spin.length();
   if (rate>1e-6) node.quaternion.premultiply(turn.setFromAxisAngle(axis.copy(spin).normalize(),rate*step)).normalize();
   if ((last.x-p.x)**2+(last.z-p.z)**2>.04**2) {
