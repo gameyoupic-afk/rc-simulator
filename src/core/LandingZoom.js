@@ -1,27 +1,48 @@
-// How far the camera has moved in for a landing, 0 to 1. It only reads the
-// flight state, so live flight and replay behave alike and physics is untouched.
+// How far the camera has moved in for takeoff or landing, 0 to 1. It only reads
+// the flight state, so live flight and replay behave alike and physics is untouched.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 
 export const LANDING_ZOOM={
   pilot:1.25,chase:1.15,    // magnification at full close-up
+  run:32,                   // deg: widest pilot view during the takeoff run
   high:12,low:3,            // m above ground: starts, complete
-  arm:3.5,                  // m: only an aircraft that has flown can land
-  rest:1.5,                 // m/s: the roll-out is over
+  liftoff:1,away:6,         // m: a takeoff starts letting go, has let go
+  arm:3.5,sink:-.5,         // m, m/s: a takeoff that comes down again is landing
+  rest:1.5,                 // m/s: the roll-out is over, the next takeoff begins
   rate:2.2                  // 1/s, critically damped: about 2 s in or out
 };
 
+// Exact critically damped step: no jump in speed, same at any frame rate.
+class Glide {
+  constructor(){this.reset();}
+  reset(){this.value=this.rate=0;}
+  update(goal,dt){
+    const k=LANDING_ZOOM.rate,x=this.value-goal,c=this.rate+k*x,e=Math.exp(-k*dt);
+    this.value=clamp(goal+(x+c*dt)*e,0,1);
+    this.rate=(c-k*(x+c*dt))*e;
+  }
+}
+
+// amount: the close-up. run: how firmly the pilot view is kept from widening
+// while the aircraft rolls away on its takeoff run.
 export class LandingZoom {
-  constructor(){this.time=NaN;this.reset();}
-  reset(){this.amount=this.rate=this.climb=0;this.armed=false;}
+  constructor(){this.time=NaN;this.close=new Glide();this.hold=new Glide();this.reset();}
+  get amount(){return this.close.value;}
+  get run(){return this.hold.value;}
+  reset(){this.close.reset();this.hold.reset();this.climb=0;this.armed=this.landed=false;}
   target(f){
-    const z=LANDING_ZOOM,height=f.agl-(f.gearHeight??0),vy=f.velocity.y;
-    if(f.crashed)this.armed=false;
-    else if(f.grounded){if(f.velocity.length()<z.rest)this.armed=false;}
-    else if(height>z.arm)this.armed=true;
-    if(!this.armed)return 0;
-    // Hold the framing from touchdown through the roll-out.
-    if(f.grounded)return 1;
+    const z=LANDING_ZOOM,height=f.agl-(f.gearHeight??0);
+    if(f.crashed){this.armed=false;return 0;}
+    // On the ground the steering needs fine correction: line-up, takeoff run,
+    // roll-out and taxi share one framing, so it never pumps between them.
+    if(f.grounded){
+      if(this.armed)this.landed=true;
+      if(f.velocity.length()<z.rest)this.landed=false;
+      this.armed=false;return 1;
+    }
+    if(height>z.high||height>z.arm&&this.climb<z.sink)this.armed=true;
+    if(!this.armed)return 1-ease(height,z.liftoff,z.away);
     const q=f.quaternion,upright=1-2*(q.x*q.x+q.z*q.z);
     let near=(1-ease(height,z.low,z.high))*(1-ease(this.climb,.6,2))*ease(upright,.3,.7)*(f.gearExtension??1);
     // Fixed gear gives no signal, so the approach speed has to: fast low
@@ -39,10 +60,8 @@ export class LandingZoom {
     // A gust or a small balloon in the flare is not a go-around.
     this.climb+=(f.velocity.y-this.climb)*(1-Math.exp(-dt/.6));
     const goal=this.target(f);
-    // Exact critically damped step: no jump in speed, same at any frame rate.
-    const k=LANDING_ZOOM.rate,x=this.amount-goal,c=this.rate+k*x,e=Math.exp(-k*dt);
-    this.amount=clamp(goal+(x+c*dt)*e,0,1);
-    this.rate=(c-k*(x+c*dt))*e;
+    this.close.update(goal,dt);
+    this.hold.update(this.armed||this.landed?0:goal,dt);
     return this.amount;
   }
 }

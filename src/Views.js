@@ -9,9 +9,11 @@ const clamp=THREE.MathUtils.clamp;
 // At 27.5% of screen height from the bottom, horizon NDC y=-.45.
 // Prefer this framing wherever the airplane can also remain visible.
 export const magnify=(fov,zoom)=>zoom===1?fov:2*THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov/2))/zoom));
-export function losFrame(distance,elevation,zoom=1){
+export function losFrame(distance,elevation,zoom=1,run=0){
   // Zoom before aiming, so that the horizon keeps its place on the screen.
-  const fov=magnify(THREE.MathUtils.lerp(50,18,THREE.MathUtils.smoothstep(distance,8,160)),zoom);
+  let fov=magnify(THREE.MathUtils.lerp(50,18,THREE.MathUtils.smoothstep(distance,8,160)),zoom);
+  // A takeoff run leads away from the pilot: do not widen while steering it.
+  fov=THREE.MathUtils.lerp(fov,Math.min(fov,LANDING_ZOOM.run),run);
   const half=THREE.MathUtils.degToRad(fov*.5);
   const horizonAim=Math.atan(.45*Math.tan(half));
   const pitch=clamp(horizonAim,elevation-half*.78,elevation+half*.78);
@@ -95,7 +97,7 @@ export class Views {
       c.position.copy(this.station);
       const distance=c.position.distanceTo(p);
       const elevation=Math.atan2(p.y-this.station.y,Math.hypot(p.x-this.station.x,p.z-this.station.z));
-      const frame=losFrame(distance,elevation,1+(LANDING_ZOOM.pilot-1)*landing);
+      const frame=losFrame(distance,elevation,1+(LANDING_ZOOM.pilot-1)*landing,this.landing.run);
       fov=frame.fov;
       const yaw=Math.atan2(p.x-this.station.x,p.z-this.station.z);
       const a=dt<1?this.gazeYaw.update(yaw,dt):this.gazeYaw.snap(yaw);
