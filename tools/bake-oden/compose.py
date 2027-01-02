@@ -15,11 +15,15 @@ xx, yy = np.meshgrid(np.arange(W), np.arange(H)); d = np.hypot(xx - 748, (yy - 1
 glow = np.exp(-(d / .30) ** 1.1)[..., None] * np.array([1., .60, .26]) * .62
 a = 1 - (1 - a * 1.04) * (1 - glow); a = np.clip(a, 0, 1); a = a + .10 * (a - a.mean(2, keepdims=True))
 bg = Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255)).convert('RGBA'); bg.alpha_composite(load('shadow'))
-base = load('k0')
+def calm(im):
+    """A little less colour and contrast, to sit quietly in the evening light."""
+    q = np.asarray(im, np.float32).copy(); c = q[..., :3] / 255; l = c.mean(2, keepdims=True)
+    c = (l + (c - l) * .84) * .93 + .012; q[..., :3] = np.clip(c, 0, 1) * 255; return Image.fromarray(np.uint8(q))
+base = calm(load('k0'))
 def frame(k):
     f = bg.copy()
     if k == 0: f.alpha_composite(base); return f
-    r = np.asarray(base).copy(); q = np.asarray(load(f'k{k}'))
+    r = np.asarray(base).copy(); q = np.asarray(calm(load(f'k{k}')))
     x0, x1, y0, y1 = int(.50 * W) + 2, int(.80 * W) - 2, int((1 - .68) * H) + 2, int((1 - .20) * H) - 2
     r[y0:y1, x0:x1] = q[y0:y1, x0:x1]; f.alpha_composite(Image.fromarray(r)); return f
 frames = [frame(k) for k in range(N + 1)]
@@ -39,16 +43,32 @@ size = (pot[2] - pot[0], pot[3] - pot[1]); cells = []
 for k in range(1, N + 1):
     f = frames[k].copy(); f.putalpha(cuts[k - 1]); cells.append(f.crop(pot))
 atlas('oden-pot', cells, N, size, 80)
-full = [load(f's{i}').getbbox() for i in range(N)]
-pw, ph = max(b[2] - b[0] for b in full) + 4, max(b[3] - b[1] for b in full) + 4
-cells = []; where = []
-for b in full: where.append(((b[0] + b[2] - pw) // 2, b[3] + 2 - ph))
-for kind in 'sbt': cells += [load(f'{kind}{i}').crop((x, y, x + pw, y + ph)) for i, (x, y) in enumerate(where)]
-atlas('oden-pull', cells, N, (pw, ph), 80)
+# Steam: three soft wisps of warped noise, side by side, white with alpha.
+rng = np.random.default_rng(5); SW, SH = 300, 520
+def fbm(x, y, seed):
+    out = np.zeros_like(x); g = np.random.default_rng(seed)
+    for o in range(5):
+        n = g.random((64, 64)); f = 2 ** o; u, v = x * f % 64, y * f % 64
+        i, j = u.astype(int), v.astype(int); a, c = u - i, v - j; a, c = a * a * (3 - 2 * a), c * c * (3 - 2 * c)
+        p = lambda q, r: n[(j + r) % 64, (i + q) % 64]
+        out += ((p(0, 0) * (1 - a) + p(1, 0) * a) * (1 - c) + (p(0, 1) * (1 - a) + p(1, 1) * a) * c - .5) / f
+    return out
+u, v = np.meshgrid(np.linspace(-1, 1, SW), np.linspace(1, 0, SH)); sheet = []   # v is the height
+for k in range(3):
+    warp = fbm(u * 1.1 + 9, v * 2.2 + 7 * k, 40 + k)
+    bend = .26 * np.sin(v * 4.2 + k * 2.1) * v + .5 * warp * v
+    width = .17 + .42 * v
+    body = np.exp(-((u - bend) / width) ** 2 * 1.5)
+    strand = np.clip(.5 + 1.5 * fbm((u - bend) / width * 1.5 + 20 + warp, v * 2.1 + warp * 1.6 + 5 * k, 60 + k), 0, 1) ** 1.7
+    ends = np.clip(v / .2, 0, 1) * np.clip((1 - v) / .45, 0, 1); ends = ends * ends * (3 - 2 * ends)
+    side = np.clip((1 - np.abs(u)) / .2, 0, 1)
+    sheet.append(body * strand * ends * side)
+al = np.concatenate(sheet, 1); al = al / al.max()
+im = Image.fromarray(np.uint8(al * 255)).filter(ImageFilter.GaussianBlur(2.2))
+steam = Image.new('RGBA', im.size, (255, 246, 234, 0)); steam.putalpha(im)
+steam.save('assets/loading/steam.webp', quality=60, method=6, alpha_quality=70, exact=True)
 pc = lambda v, of: f'{v / of * 100:.3f}%'
 with open('src/loading-oden.css', 'w') as f:
     f.write('/* Written by tools/bake-oden/compose.py: where the oden pictures sit in the scene. */\n')
     f.write(f'.oden-pot i{{left:{pc(pot[0], W)};top:{pc(pot[1], H)};width:{pc(size[0], W)};height:{pc(size[1], H)}}}\n')
-    f.write(f'.oden-pull{{width:{pc(pw, W)};height:{pc(ph, H)}}}\n')
-    for i, (x, y) in enumerate(where): f.write(f'.oden-pull:nth-of-type({i + 1}){{left:{pc(x, W)};top:{pc(y, H)}}}\n')
-print('pot', pot, 'pull', pw, ph)
+print('pot', pot)

@@ -6,8 +6,7 @@ fish cake folded around bamboo sticks. Sizes are read off the photo and
 approximate. Nothing of the photo itself is used in the picture.
 
 python render.py <folder with bg/f0..f3/fu.png> <output folder> <jobs> [samples] [scale%]
-jobs: shadow, k0..kN (kettle holding that many skewers), s0.. (skewer alone),
-b0.. (bitten), t0.. (bare stick), comma separated
+jobs: shadow, k0..kN (kettle holding that many skewers), comma separated
 """
 import sys, math, os, random
 import numpy as np, bpy, bmesh
@@ -56,8 +55,8 @@ def bump(t, b, source, strength, distance):
 g = lambda v: (v, v, v)
 
 polished, t, b = material('polished steel', (.74, .73, .71), .07, 1)
-t.links.new(ramp(t, noise(t, 9, 8, .7), [(.35, g(.045)), (.7, g(.19))]), b.inputs['Roughness'])
-t.links.new(ramp(t, noise(t, 22, 6), [(.3, (.56, .53, .49)), (.55, (.77, .76, .74))]), b.inputs['Base Color'])
+t.links.new(ramp(t, noise(t, 9, 8, .7), [(.35, g(.2)), (.7, g(.34))]), b.inputs['Roughness'])
+t.links.new(ramp(t, noise(t, 22, 6), [(.3, (.50, .47, .43)), (.55, (.62, .60, .57))]), b.inputs['Base Color'])
 bump(t, b, noise(t, 7, 2), .25, .0016); bump(t, b, noise(t, 260, 2, .5, (1, 1, .08)), .05, .0002)
 sooty, t, b = material('sooty steel', (.1, .095, .09), .4, .85)
 t.links.new(ramp(t, noise(t, 14, 8, .7), [(.3, (.02, .018, .017)), (.75, (.17, .15, .13))]), b.inputs['Base Color'])
@@ -76,9 +75,6 @@ b.inputs['Subsurface Radius'].default_value = (1, .55, .25)
 skin = ramp(t, noise(t, 38, 9, .68), [(.32, (.33, .16, .04)), (.44, (.55, .345, .12)), (.66, (.72, .52, .25))])
 t.links.new(skin, b.inputs['Base Color'])
 bump(t, b, noise(t, 150, 8, .75), .8, .0018); bump(t, b, noise(t, 620, 3), .25, .0004)
-# Bitten face: pale, moist inside.
-inside, t, b = material('fish cake inside', (.86, .74, .54), .5, 0, Subsurface_Weight=.4, Subsurface_Scale=.006)
-bump(t, b, noise(t, 420, 5, .8), .7, .0012)
 broth, t, b = material('broth', (.36, .2, .055), .05, 0, Coat_Weight=.6, Coat_Roughness=.03)
 bump(t, b, noise(t, 26, 3), .25, .002)
 leek, t, b = material('spring onion', (.18, .36, .05), .4, 0, Subsurface_Weight=.2, Subsurface_Scale=.003)
@@ -229,16 +225,7 @@ def skewer(i, rnd):
     md = pad.modifiers.new('lumps', 'DISPLACE'); md.texture = tex; md.strength = .0022; md.texture_coords = 'GLOBAL'
     L = rnd.uniform(.235, .262)
     stick = lathe('stick', [(0, -.018), (.0016, -.018), (.0019, -.016), (.0019, L - .001), (.0016, L), (0, L)], bamboo, root, 14, 0)
-    # A bite out of the lower corner: a prism with scalloped tooth marks.
-    edge, out = [(-.017, -.030), (-.015, -.004), (-.005, .007), (.005, .013), (.011, .024), (.022, .032), (.036, .034)], []
-    for (x0, z0), (x1, z1) in zip(edge, edge[1:]):
-        for q in np.linspace(0, 1, 9)[:-1]:
-            lift = .0028 * math.sin(math.pi * q); dx, dz = x1 - x0, z1 - z0; l = math.hypot(dx, dz)
-            out.append((x0 + dx * q - dz / l * lift, z0 + dz * q + dx / l * lift))
-    out += [edge[-1], (.06, .034), (.06, -.04), (-.017, -.04)]; n = len(out)
-    bite = mesh('bite', [(x, y, z) for y in (-.05, .05) for x, z in out], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)], inside, False, root)
-    bite.hide_render = True; bites = [bite]
-    return dict(root=root, pad=pad, stick=stick, bites=bites)
+    return dict(root=root, pad=pad, stick=stick)
 rnd = random.Random(11)
 spots = []
 for k in range(7):
@@ -273,6 +260,9 @@ for f, (fw, rt, up) in zip(faces, [((0, 1, 0), (1, 0, 0), (0, 0, 1)), ((1, 0, 0)
     env[ok] = f[v, u][ok]; best = np.maximum(best, d[0])
 env[dz < -.01] *= .8
 lum = env.max(2, keepdims=True); env *= 1 + 2.2 * np.clip(lum - .62, 0, 1)   # give clouds and the evening glow back some range
+# The low sun lights everything warmly. A deep blue sky in the steel would
+# make the kettle look pasted onto the evening picture.
+grey = env.mean(2, keepdims=True); env = (grey + (env - grey) * .38) * np.array([1.06, .98, .88]) * .82
 # Evening warmth near the sun, the same grade as the backdrop gets.
 glow = np.clip(dy * .97 - dx * .165 + dz * .1, 0, 1)[..., None] ** 7; env += glow * np.array([1., .5, .2]) * 1.5 * (dz[..., None] > 0)
 img = bpy.data.images.new('env', EW, EH, float_buffer=True, alpha=False); img.colorspace_settings.name = 'Linear Rec.709'
@@ -296,23 +286,11 @@ S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium Hig
 S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'; S.render.image_settings.color_depth = '8'
 S.render.use_border = True; S.render.use_crop_to_border = False
 
-KET = [o for o in col.all_objects if o.type == 'MESH' and o is not ground and not any(o in (s['pad'], s['stick'], *s['bites']) for s in skewers)]
-def boolean(s, on):
-    for m in [m for m in s['pad'].modifiers if m.type in ('BOOLEAN', 'REMESH')]: s['pad'].modifiers.remove(m)
-    if on:
-        # One closed skin first: the folded layers touch each other.
-        m = s['pad'].modifiers.new('skin', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = .0008; m.use_smooth_shade = True
-        for o in s['bites']:
-            m = s['pad'].modifiers.new('bite', 'BOOLEAN'); m.object = o; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.material_mode = 'TRANSFER'
+KET = [o for o in col.all_objects if o.type == 'MESH' and o is not ground and not any(o in (s['pad'], s['stick']) for s in skewers)]
 def render(job):
-    kind, k = job[0], int(job[1:] or 0) if job != 'shadow' else 0
-    alone = job[0] in 'bst' and job != 'shadow'
-    for o in KET: o.hide_render = False; o.visible_camera = not alone; o.is_holdout = False
-    for i, s in enumerate(skewers):
-        inside_ = (kind == 'k' and i >= COUNT - k) or (alone and i == k)
-        s['pad'].hide_render = not inside_ or kind == 't'; s['stick'].hide_render = not inside_
-        boolean(s, kind == 'b' and i == k)
-    for o in KET: o.hide_render = alone
+    k = 0 if job == 'shadow' else int(job[1:])
+    for o in KET: o.visible_camera = True
+    for i, s in enumerate(skewers): s['pad'].hide_render = s['stick'].hide_render = i < COUNT - k
     ground.visible_camera = False; ground.is_shadow_catcher = False
     if job == 'shadow':
         ground.visible_camera = True; ground.is_shadow_catcher = True

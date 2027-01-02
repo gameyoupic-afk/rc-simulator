@@ -27,7 +27,7 @@ import { PropAudio } from './PropAudio.js';
 import {FlightRecorder} from './replay/FlightRecording.js';
 import {ReplayView} from './replay/ReplayView.js';
 
-import {LoadingScreen,finalStage} from './LoadingScreen.js?oden-v1';
+import {LoadingScreen,finalStage} from './LoadingScreen.js?oden-v2';
 import {Showroom} from './Showroom.js';
 import {ShowStage} from './ShowStage.js?plain';
 import {WindControl} from './environment/WindControl.js';

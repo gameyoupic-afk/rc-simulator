@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="./src/style.css">
   <link rel="stylesheet" href="./src/deck.css?picker-v3">
   <link rel="preload" as="image" href="./assets/loading/oden-pot.webp">
-  <link rel="preload" as="image" href="./assets/loading/oden-pull.webp">
-  <link rel="stylesheet" href="./src/loading.css?oden-v1">
-  <link rel="stylesheet" href="./src/loading-oden.css">
+  <link rel="preload" as="image" href="./assets/loading/steam.webp">
+  <link rel="stylesheet" href="./src/loading.css?oden-v2">
+  <link rel="stylesheet" href="./src/loading-oden.css?oden-v2">
   <link rel="stylesheet" href="./src/transmitter.css">
   <link rel="stylesheet" href="./src/cloud/account.css?pilot-id-v1">
   <script type="importmap">
@@ -57,21 +57,10 @@
 <div id="load">
   <div class="load-scene">
     <div class="load-sky"><img src="./assets/loading/backdrop.webp" alt="" fetchpriority="high"></div>
-    <div class="load-air" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="load-plane"><div><img id="load-aircraft" alt="" fetchpriority="high"></div></div>
     <div class="oden" aria-hidden="true">
       <span class="oden-pot"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i></span>
-      <span class="oden-steam"><i></i><i></i><i></i></span>
-      <div class="oden-pull" style="--n:0;--dx:-150%;--dy:-42%"><div><i></i><i></i><i></i><b>냠</b></div></div>
-      <div class="oden-pull" style="--n:1;--dx:165%;--dy:-30%"><div><i></i><i></i><i></i><b>호로록</b></div></div>
-      <div class="oden-pull" style="--n:2;--dx:-265%;--dy:-26%"><div><i></i><i></i><i></i><b>쩝쩝</b></div></div>
-      <div class="oden-pull" style="--n:3;--dx:30%;--dy:-44%"><div><i></i><i></i><i></i><b>앗 뜨거</b></div></div>
-      <div class="oden-pull" style="--n:4;--dx:-60%;--dy:-60%"><div><i></i><i></i><i></i><b>냠냠</b></div></div>
-      <div class="oden-pull" style="--n:5;--dx:215%;--dy:-44%"><div><i></i><i></i><i></i><b>후~</b></div></div>
-      <div class="oden-pull" style="--n:6;--dx:-190%;--dy:-50%"><div><i></i><i></i><i></i><b>꿀꺽</b></div></div>
-      <div class="oden-pull" style="--n:7;--dx:120%;--dy:-34%"><div><i></i><i></i><i></i><b>캬~</b></div></div>
-      <div class="oden-pull" style="--n:8;--dx:-110%;--dy:-34%"><div><i></i><i></i><i></i><b>하나 더</b></div></div>
-      <div class="oden-pull" style="--n:9;--dx:5%;--dy:-50%"><div><i></i><i></i><i></i><b>마지막!</b></div></div>
+      <span class="oden-steam"><i></i><i></i><i></i><i></i><i></i></span>
     </div>
   </div>
   <div class="load-shade"></div>
@@ -81,7 +70,7 @@
   </div>
   <div class="load-tip"><small>비행 팁</small><b></b><p></p></div>
   <div class="load-foot">
-    <div class="load-status"><span id="stage" role="status">비행장 준비 중</span><em id="oden-left">남은 오뎅 10개</em><strong><span id="percent">0</span><small>%</small></strong></div>
+    <div class="load-status"><span id="stage" role="status">비행장 준비 중</span><strong><span id="percent">0</span><small>%</small></strong></div>
     <div id="ready" class="runway" role="progressbar" aria-label="준비 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <div class="runway-strip"><div class="runway-done"></div></div>
       <div class="runway-head"><svg aria-hidden="true"><use href="#follow"/></svg></div>
@@ -339,5 +328,5 @@
   <button id="cloud-logout" hidden>로그아웃</button>
   <button id="cloud-retry" hidden>다시 연결</button>
 </dialog>
-<script type="module" src="./src/main.js?oden-v1"></script>
+<script type="module" src="./src/main.js?oden-v2"></script>
 </body></html>
