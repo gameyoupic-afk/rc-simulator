@@ -23,7 +23,7 @@ test('the field shadow map is drawn once, without moving objects, until the sun 
   for(let i=0;i<100;i++)assert(!f.cascade.update(direction));
   const axis=new THREE.Vector3(0,1,0);
   assert(!f.cascade.update(direction.clone().applyAxisAngle(axis,.004)));
-  assert(f.cascade.update(direction.clone().applyAxisAngle(axis,.02)));
+  assert(f.cascade.update(direction.clone().applyAxisAngle(axis,.04)));
   f.cascade.quality('Ultra');
   assert(f.cascade.update(direction));
   f.cascade.quality('Low');

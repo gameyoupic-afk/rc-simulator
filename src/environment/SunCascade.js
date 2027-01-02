@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import {plantDetail} from '../airfields/PlantLod.js';
 
 // Sun shadows for the whole field in two parts. The existing map follows the
 // aircraft every frame. This second map holds trees, scrub and buildings over
 // the surrounding kilometre and is redrawn only after the sun has moved.
 const SIZES={Low:0,Medium:2048,High:3072,Ultra:4096};
-const HALF=540,DISTANCE=1400,MOVED=Math.cos(THREE.MathUtils.degToRad(.45));
+const HALF=540,DISTANCE=1400,MOVED=Math.cos(THREE.MathUtils.degToRad(1));
 
 // A carrier light supplies the map and its matrix through the renderer's own
 // shadow plumbing. It emits nothing, and the shader below never shades with it.
@@ -24,6 +25,18 @@ const pars=`
       mix(fieldTap(a+vec2(0.,e.y),p.z),fieldTap(a+e,p.z),f.x),f.y);
     return mix(lit,1.,smoothstep(.44,.5,edge));
   }
+  // Tent filter over 3 x 3 texels; the stock soft filter reads the map 25 times.
+  float nearShadow(vec3 p){
+    DirectionalLightShadow s=directionalLightShadows[0];
+    vec2 size=s.shadowMapSize,t=p.xy*size,c=floor(t)+.5,f=t-floor(t),e=1./size;
+    float z=p.z+s.shadowBias;
+    vec3 x=.5*vec3((1.-f.x)*(1.-f.x),1.+2.*f.x-2.*f.x*f.x,f.x*f.x);
+    vec3 y=.5*vec3((1.-f.y)*(1.-f.y),1.+2.*f.y-2.*f.y*f.y,f.y*f.y);
+    float lit=0.;
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++)
+      lit+=x[i]*y[j]*step(z,unpackRGBAToDepth(texture2D(directionalShadowMap[0],(c+vec2(float(i-1),float(j-1)))*e)));
+    return lit;
+  }
   float sunCascade(){
     // Exactly one map is sampled except in the narrow seam between the two.
     vec3 p=vDirectionalShadowCoord[0].xyz;
@@ -32,8 +45,7 @@ const pars=`
     float lit=1.;
     if(near<1.)lit=fieldShadow();
     if(near>0.){
-      DirectionalLightShadow s=directionalLightShadows[0];
-      lit=mix(lit,getShadow(directionalShadowMap[0],s.shadowMapSize,s.shadowIntensity,s.shadowBias,s.shadowRadius,vDirectionalShadowCoord[0]),near);
+      lit=mix(lit,nearShadow(p),near);
     }
     return lit;
   }
@@ -79,6 +91,16 @@ export class SunCascade {
     if(light.shadow.mapSize.x!==size||!size){light.shadow.map?.dispose();light.shadow.map=null;}
     if(size)light.shadow.mapSize.set(size,size);
     this.baked.set(0,0,0);
+  }
+  // Draw the map that follows the aircraft, with light meshes standing in for
+  // detailed plants. The main pass then only reads it.
+  near(sky){
+    const {renderer,scene}=this,target=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate,shown=sky.visible;
+    plantDetail.shadow=true;sky.visible=false;
+    renderer.shadowMap.autoUpdate=true;
+    renderer.setRenderTarget(this.scratch);
+    try{renderer.render(scene,this.camera);}
+    finally{plantDetail.shadow=false;sky.visible=shown;renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=auto;}
   }
   // Returns true when the map was redrawn.
   update(direction){

@@ -15,6 +15,10 @@ export function surfaces(load=typeof document!=='undefined'){
     set[name]=new THREE.MeshStandardMaterial({name:'Building '+name,vertexColors:true,roughness:.85});
   set.trim=new THREE.MeshStandardMaterial({name:'Building trim',vertexColors:true,roughness:.6});
   set.glass=new THREE.MeshStandardMaterial({name:'Building glass',vertexColors:true,roughness:.07,metalness:.35,envMapIntensity:2.2});
+  // Frames and panes lie a few centimetres in front of the wall. Keep that order
+  // where the depth buffer can no longer tell them apart.
+  for(const [name,units] of [['trim',-3],['glass',-6]])
+    Object.assign(set[name],{polygonOffset:true,polygonOffsetFactor:units/6,polygonOffsetUnits:units});
   if(load)fetch(new URL('materials.json',folder)).then(r=>r.json()).then(list=>{
     const loader=new THREE.TextureLoader();
     for(const [name,spec] of Object.entries(list)){

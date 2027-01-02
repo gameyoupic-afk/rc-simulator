@@ -4,6 +4,7 @@ import {world,local,rng} from './SagotRiLayout.js';
 import {land,standDensity} from './SurveyAtlas.js';
 import {SAGOT_AIRFIELD} from './SagotRiAirfield.js';
 import {reedGeometry,reedSurface,replaceCard} from './SurveyReeds.js';
+import {PlantLod} from './PlantLod.js';
 import {shadePlant} from './PlantLighting.js';
 
 // Use the surveyed roots and bank clusters, then fill the patchy dry margins.
@@ -20,7 +21,7 @@ export function vergeRow([x,,z]){
 
 // Twisted, tapering leaves in several azimuths, not camera-facing sprites.
 // The far level retains the same crown volume with wider, fewer leaves.
-function blades(level){
+export function blades(level){
   const count=[49,23,9][level],n=[3,2,1][level];
   const p=[],c=[],indices=[],rand=rng(891);
   for(let i=0;i<count;i++){
@@ -51,6 +52,8 @@ export function addReedRange(root,terrain,reeds){
   const lowLeaves=blades(0);
   const models=[...['foliage','plume'].map((type,i)=>
     mergeGeometries([reedGeometry(type,735-i*201),lowLeaves])),blades(1),blades(2)];
+  // Seed heads carry the silhouette of a stand, so they stay at middle distance.
+  const plumes=mergeGeometries([reedGeometry('plume',534,true),models[2]]);
   function plant(x,z,h,w,shade,flower,zone,young=false){
     const size=zone==='banks'?96:48;
     const key=[size,Math.floor(x/size),Math.floor(z/size)].join('/');
@@ -112,9 +115,9 @@ export function addReedRange(root,terrain,reeds){
   stats.cells=cells.size;
   for(const groups of cells.values())for(const [id,rows] of groups.entries()){
     if(!rows.length)continue;
-    const lod=new THREE.LOD();
+    const lod=new PlantLod(id===2?9:20);
     lod.name='Reed colony';
-    const geometry=id===2?[models[2],models[3]]:[models[id],models[2],models[3]];
+    const geometry=id===2?[models[2],models[3]]:[models[id],id?plumes:models[2],models[3]];
     const meshes=geometry.map(g=>new THREE.InstancedMesh(g,mat,rows.length));
     const base=meshes[0];
     rows.forEach(([x,y,z,h,w,tint,yaw,brightness],i)=>{
@@ -127,7 +130,7 @@ export function addReedRange(root,terrain,reeds){
       mesh.position.copy(lod.position).negate();
       mesh.name='Wetland stems';shadePlant(mesh);
       mesh.computeBoundingSphere();mesh.boundingSphere.radius+=1.5;
-      lod.addLevel(mesh,[0,50,180][level],level?.13:0);
+      lod.addLevel(mesh,[0,20,130][level],level?.13:0);
     }
     root.add(lod);
   }

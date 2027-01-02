@@ -16,7 +16,7 @@ export async function loadRunwayScan(material) {
   maps[0].colorSpace=THREE.SRGBColorSpace;
   for(const map of maps){
     map.wrapS=map.wrapT=THREE.RepeatWrapping;
-    map.anisotropy=8;
+    map.anisotropy=4;
     map.needsUpdate=true;
   }
   material.addEventListener('dispose',()=>maps.forEach(map=>map.dispose()));
@@ -42,8 +42,8 @@ export async function loadRunwayScan(material) {
         #include <metalnessmap_fragment>
       `)
       .replace('#include <normal_fragment_maps>',`
+        // The scan replaces the procedural bumps, so those need no lookups.
         vec3 scanN=normal;
-        #include <normal_fragment_maps>
         vec3 mappedN=scanN*aggregateN.z+.62*(scanT*aggregateN.x+cross(scanN,scanT)*aggregateN.y);
         normal=normalize(mix(normal,normalize(mappedN),scanWeight));
       `);
@@ -62,7 +62,7 @@ const surface=`
   vec3 na=texture2D(scanNormal,uv).xyz*2.-1.;
   vec3 nb=texture2D(scanNormal,other).xyz*2.-1.;
   vec3 aggregateN=mix(vec3(-na.y,na.x,na.z),vec3(mat2(.8,-.6,.6,.8)*nb.xy,nb.z),blend);
-  float scannedRough=mix(texture2D(scanRough,uv).r,texture2D(scanRough,other).r,blend);
+  float scannedRough=texture2D(scanRough,uv).r;
   vec3 aggregate=mix(texture2D(scanColor,uv).rgb,texture2D(scanColor,other).rgb,blend);
   // Sun-bleached binder, softer wheel tracks and faded pigment.
   float gravel=dot(aggregate,vec3(.24,.67,.09));

@@ -32,7 +32,8 @@ export class AirfieldSurfaceQuery {
       for(let j=cell(box.min.z);j<=cell(box.max.z);j++) {
         const id=key(i,j);
         if(!this.cells.has(id)) this.cells.set(id,[]);
-        this.cells.get(id).push(entry);
+        const list=this.cells.get(id);
+        list.push(entry);list.top=Math.max(list.top??-Infinity,box.max.y);
       }
   }
 
@@ -113,10 +114,14 @@ export class AirfieldSurfaceQuery {
   // Swept point against indexed, expanded solid envelopes. Terrain/decks use
   // suspension/airframe contact instead. This detects side strikes at 240 Hz.
   sweepObstacle(start,end,radius=.02){
-    const found=new Set(this.large),delta=end.clone().sub(start);
+    const found=new Set(this.large),delta=end.clone().sub(start),low=Math.min(start.y,end.y)-radius;
     for(let i=cell(Math.min(start.x,end.x)-radius);i<=cell(Math.max(start.x,end.x)+radius);i++)
       for(let j=cell(Math.min(start.z,end.z)-radius);j<=cell(Math.max(start.z,end.z)+radius);j++)
-        for(const e of this.cells.get(key(i,j))??[])found.add(e);
+      {
+        // Most of a flight is above every tree and roof of the cell.
+        const list=this.cells.get(key(i,j));
+        if(list&&list.top>=low)for(const e of list)found.add(e);
+      }
     let best=null;
     for(const {box,object,proxy} of found){
       if(!proxy&&object.userData.airfieldSurface!=='obstacle')continue;

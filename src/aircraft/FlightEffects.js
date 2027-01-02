@@ -28,6 +28,9 @@ export class FlightEffects{
         gl_FragColor=vec4(vec3(.66,.76,.82),a*.10*sin(p.y*3.14159)*power);}`
     }));
     this.root.add(this.heat);
+    // Dust and sparks come and go. One hidden grain keeps their shader compiled.
+    const grain=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false}));
+    grain.visible=false;this.root.add(grain);
     this.heat.frustumCulled=false;
     this.particles=new THREE.Group();this.root.add(this.particles);
     this.reset();
@@ -176,10 +179,10 @@ export class BinocularView {
   collect(eye){
     this.plants=[];
     this.scene.traverse(o=>{
-      if(!o.isInstancedMesh)return;
+      if(!o.isInstancedMesh||o.userData.plantPart||o.parent.isLOD&&o.parent.levels[0].object!==o)return;
       const box=new THREE.Box3().setFromObject(o),near=box.distanceToPoint(eye)<NEAR;
       const grass=near&&grasses.includes(o.material.name);
-      this.plants.push({mesh:o,box,grass,plan:near&&!grass?footprint(o):null});
+      this.plants.push({mesh:o.parent.isLOD?o.parent:o,box,grass,plan:near&&!grass?footprint(o):null});
     });
   }
   render(views,flight,show){
@@ -206,11 +209,11 @@ export class BinocularView {
     const spread=Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2))*this.camera.aspect*1.2;
     const skipped=[];
     for(const {mesh,box,grass,plan} of this.plants??[])if(grass||belowSight(box,eye,lowest)||plan&&!inSight(plan,eye,dx,dz,spread)){
-      skipped.push([mesh,mesh.layers.mask]);mesh.layers.mask=0;
+      if(mesh.visible){skipped.push(mesh);mesh.visible=false;}
     }
     r.getViewport(this.viewport);r.getScissor(this.scissor);
     r.setScissorTest(true);r.setScissor(x,y,w,h);r.setViewport(x,y,w,h);
     try{r.clear();r.render(this.scene,this.camera);}
-    finally{for(const [mesh,mask] of skipped)mesh.layers.mask=mask;r.shadowMap.autoUpdate=autoShadow;r.setViewport(this.viewport);r.setScissor(this.scissor);r.setScissorTest(oldTest);}
+    finally{for(const mesh of skipped)mesh.visible=true;r.shadowMap.autoUpdate=autoShadow;r.setViewport(this.viewport);r.setScissor(this.scissor);r.setScissorTest(oldTest);}
   }
 }

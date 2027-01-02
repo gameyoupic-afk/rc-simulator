@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {AdaptiveResolution} from './core/AdaptiveResolution.js';
+import {WarmUp} from './core/WarmUp.js';
+import {AdaptiveResolution,integratedGpu} from './core/AdaptiveResolution.js';
 import { createRunway, SAGOT_AIRFIELD } from './airfields/SagotRiAirfield.js';
 import { world } from './airfields/SagotRiLayout.js';
 import { createSagotRiEnvironment, updateSagotVegetationWind, SAGOT_MAP_CALIBRATION } from './airfields/SagotRiEnvironment.js';
@@ -10,6 +11,8 @@ import { DynamicEnvironment } from './environment/DynamicEnvironment.js';
 import { Landscape, addRelief } from './environment/Landscape.js';
 import { FLIGHT_STEP } from './core/PhysicsClock.js';
 import { PoseTrack } from './core/PoseTrack.js';
+import {FarMesh} from './aircraft/FarMesh.js';
+import {plantDetail} from './airfields/PlantLod.js';
 import { Breakup } from './aircraft/Breakup.js';
 import { AircraftShadow } from './aircraft/AircraftShadow.js';
 import {loadAircraftCatalog,instantiateAircraft} from './aircraft/Registry.js';
@@ -55,6 +58,8 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'h
   // hidden leaves and grass, so views set their own near plane instead.
   logarithmicDepthBuffer:false});
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+// Landscape draws the sun maps itself, before the picture.
+renderer.shadowMap.autoUpdate=false;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=.92;
 el('viewport').appendChild(renderer.domElement);
@@ -86,11 +91,12 @@ el('terrain').onchange=()=>{
   location.assign(next);
 };
 const root=survey?.root??createSagotRiEnvironment(scene);
+const warmUp=new WarmUp(renderer,scene,camera);
 const runwayGroup=createRunway(scene,!!survey);
 if(survey){
   const slab=runwayGroup.getObjectByName('Runway asphalt and painted lines');
   import('./airfields/RunwayScan.js').then(({loadRunwayScan})=>loadRunwayScan(slab.material))
-    .catch(error=>console.warn('Runway textures unavailable',error));
+    .catch(error=>console.warn('Runway textures unavailable',error)).finally(()=>warmUp.request());
 }
 const sock=runwayGroup.userData.windsock;
 const surfaceQuery=new AirfieldSurfaceQuery(scene);
@@ -109,7 +115,9 @@ const landscape=new Landscape(scene,root,renderer,sun);
 let reliefReady=false;
 stage(60,'원거리 지형과 기체 불러오는 중');
 await loading.paint();
-addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius base terrain').material,survey?.grid).catch(e=>console.warn('원거리 지형 로딩 실패',e)).finally(()=>{reliefReady=true;});
+addRelief(scene,survey?root.userData.material:root.getObjectByName('800m radius base terrain').material,survey?.grid).catch(e=>console.warn('원거리 지형 로딩 실패',e)).finally(()=>{reliefReady=true;warmUp.request();});
+// Thousands of fixed objects need no new matrix every frame.
+root.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false;});
 
 const breakup=new Breakup(scene,surfaceQuery);
 const catalog=await loadAircraftCatalog();
@@ -123,6 +131,7 @@ scene.add(aircraft);
 const wireDamage=()=>{aircraft.userData.damageRig.shed=(part,meshes)=>breakup.shed(aircraft,flight,part,meshes);};
 wireDamage();
 const effects=new FlightEffects(scene);
+const farMesh=new FarMesh();
 const binocular=new BinocularView(renderer,scene,el('binocular'));
 const aircraftShadow=new AircraftShadow(root,runwayGroup);
 const tx=new Transmitter(el('tx'));
@@ -215,10 +224,23 @@ function reset(){
 }
 reset();
 const resolution=new AdaptiveResolution();
-let sampling=false;
-let density,maxDensity,qualityName,resizePending=true;
+let sampling=false,struggle=0,meshFor=null;
+let density,maxDensity,ratioLimit,pixelLimit,qualityName,resizePending=true;
+// A share of the full size, so that a changed window keeps the adapted quality.
+const gpuInfo=renderer.getContext().getExtension('WEBGL_debug_renderer_info');
+const gpuName=gpuInfo?String(renderer.getContext().getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL)):'';
+// Graphics built into the processor share its memory: start them smaller
+// instead of letting the first minutes stutter until the size has adapted.
+const sharedGpu=integratedGpu(gpuName);
+stats.gpu=/(Radeon|GeForce|Intel|Apple|Iris|SwiftShader)[^,]*?(?= Direct3D|,|\(0x|$)/.exec(gpuName)?.[0].trim()??'';
+function fitWindow(){
+  const share=density/maxDensity||1;
+  maxDensity=Math.min(devicePixelRatio,ratioLimit,Math.sqrt(pixelLimit/Math.max(1,innerWidth*innerHeight)));
+  density=maxDensity*share;
+}
 function applySize(){
   resizePending=false;
+  fitWindow();
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setDrawingBufferSize(innerWidth,innerHeight,density);
@@ -236,9 +258,12 @@ function placeShowroom(){
 }
 function quality(name){
   qualityName=name;
-  const [ratio,mapSize,vegetation]={Ultra:[2,4096,1],High:[1.5,2048,1],Medium:[1,1024,.65],Low:[.8,0,.38]}[name];
-  density=maxDensity=Math.min(devicePixelRatio,ratio);
-  resolution.reset();
+  // Megapixels: a ratio alone would cost four times as much on a fine display.
+  const [ratio,mapSize,vegetation,megapixels]={Ultra:[2,4096,1,8.3],High:[1.5,2048,1,2.3],Medium:[1,1024,.65,1.6],Low:[.8,0,.38,1]}[name];
+  const modest=sharedGpu&&name!=='Ultra';
+  ratioLimit=ratio;pixelLimit=megapixels*(modest?.7:1)*1e6;density=maxDensity=0;
+  resolution.restart();plantDetail.range=(name==='Low'?.5:name==='Medium'?.75:1)*(modest?.75:1);struggle=0;
+  warmUp.request();
   elapsed=frames=0;
   renderer.shadowMap.enabled=sun.castShadow=!!mapSize;
   sun.shadow.map?.dispose();
@@ -284,6 +309,7 @@ function chooseAircraft(id){
   const next=catalog.find(e=>e.aircraft_id===id&&e.ready);
   if(!next||next===entry||!deck.home)return;
   const retired=aircraft;
+  farMesh.release();
   scene.remove(aircraft);entry=next;picker.select(id);
   ({aircraft,flight,audioType}=instantiateAircraft(entry,surfaceQuery));
   scene.add(aircraft);wireDamage();
@@ -379,7 +405,7 @@ function frame(ms){
   const eligible=active&&!deck.home&&adaptive&&progress>3&&!document.hidden&&realDt<.5;
   if(eligible!==sampling){
     sampling=eligible;
-    resolution.reset();
+    resolution.reset();struggle=0;
     elapsed=frames=0;
   }
   frames++;elapsed+=realDt;
@@ -387,7 +413,10 @@ function frame(ms){
     stats.fps=Math.round(frames/elapsed);
     if(eligible){
       const next=resolution.sample(frames/elapsed,elapsed,density,maxDensity);
-      if(next!==density){density=next;resizePending=true;}
+      if(next!==density){density=next;resizePending=true;struggle=0;}
+      // Smaller pictures were not enough: bring the plant detail closer in.
+      else struggle=stats.fps<45?struggle+1:0;
+      if(struggle>=5&&plantDetail.range>.4){plantDetail.range*=.7;struggle=0;}
     }
     frames=elapsed=0;
   }
@@ -441,6 +470,10 @@ function frame(ms){
   landscape.shadowLive=!calm||calm!==wasCalm||++shadowTurn%3===0;
   wasCalm=calm;
   landscape.update(lens,free?views.orbit.target:aloft?views.station:shown.position,wind,hud.panel.open?0:dt,cloud,visibility);
+  if(aircraft.userData.loaded&&meshFor!==aircraft){meshFor=aircraft;farMesh.collect(aircraft);warmUp.request();}
+  // Size of a screen pixel at the aircraft, in metres.
+  const pixel=lens.position.distanceTo(shown.position)*2*Math.tan(THREE.MathUtils.degToRad(lens.fov/2))/renderer.domElement.height;
+  if(!deck.home&&!setup&&pixel>.014)farMesh.begin();
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
@@ -450,8 +483,11 @@ function frame(ms){
   else {
     if(showroom.target)showroom.release();
     renderer.render(scene,camera);
+    farMesh.end();
     binocular.render(views,shown,!hud.panel.open);
   }
+  farMesh.end();
+  if(deck.home&&el('load').hidden)warmUp.run(()=>landscape.drawShadows());
   deck.capture(canvas);
   stats.previewBlur=!!showroom.target;
   stats.wind=wind;
@@ -459,7 +495,9 @@ function frame(ms){
     const loaded=aircraft.userData.loaded||aircraft.userData.failed;
     // Distant terrain may still pop in later. The aircraft may not: on a slow
     // line keep the loading screen up instead of showing its rough stand-in.
-    if(loaded&&(reliefReady||ms-started>9000)||ms-started>45000){
+    const waited=ms-started;
+    if(loaded&&(reliefReady||waited>9000))warmUp.run(()=>landscape.drawShadows());
+    if(loaded&&(reliefReady||waited>9000)&&(warmUp.ready||waited>40000)||waited>45000){
       binocular.collect(views.station);
       stage(100,'준비 완료');
       loading.finish();

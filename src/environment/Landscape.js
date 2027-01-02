@@ -4,6 +4,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { createHeightmapTerrain } from '../airfields/HeightmapTerrain.js';
 import { rng } from '../airfields/SagotRiLayout.js';
 import {cloudTile,cloudPars} from './CloudLayer.js';
+import {plantDetail} from '../airfields/PlantLod.js';
 import {SunCascade} from './SunCascade.js';
 import {groundDetail,loadGroundDetail} from './GroundDetail.js';
 import {rootShade,dryThatch,vergeFloor} from './VergeFloor.js';
@@ -297,9 +298,12 @@ export class Landscape {
     const {sun,sky,scene}=this;
     for(const m of this.verge){
       const distance=m.boundingSphere.distanceToPoint(camera.position);
-      m.visible=m.userData.enabled&&distance<(m.userData.detailRange??65);
+      m.visible=m.userData.enabled&&distance<(m.userData.detailRange??65)*plantDetail.range;
       const levels=m.userData.levels;
-      if(levels)m.geometry=levels[distance>(m.geometry===levels[0]?15:13)?1:0];
+      if(levels){
+        const r=plantDetail.range,now=levels.indexOf(m.geometry);
+        m.geometry=levels[distance>(now>1?16:18)*r?2:distance>(now>0?3:4)*r?1:0];
+      }
     }
     const sunDirection=this.direction.copy(sun.position).normalize();
     sky.material.uniforms.sunPosition.value.copy(sunDirection).multiplyScalar(400000);
@@ -332,7 +336,6 @@ export class Landscape {
     }
     // Step the map by whole texels so that still shadows do not shimmer.
     this.cascade.update(sunDirection);
-    sun.shadow.autoUpdate=this.shadowLive??true;
     const texel=2*span/Math.max(1,sun.shadow.mapSize.x);
     const right=this.right.set(sunDirection.z,0,-sunDirection.x).normalize(),up=this.up.crossVectors(sunDirection,right);
     const a=focus.dot(right),b=focus.dot(up);
@@ -360,5 +363,14 @@ export class Landscape {
       pmrem.dispose();ground.geometry.dispose();ground.material.dispose();
     }
     scene.environmentIntensity=daylight*.36;
+    if(sun.castShadow&&((this.shadowLive??true)||!sun.shadow.map))this.drawShadows();
+  }
+
+  drawShadows(){
+    // Single blades are finer than a shadow texel; let the lightest clump cast.
+    const detailed=this.verge.map(m=>m.geometry);
+    for(const m of this.verge)m.geometry=m.userData.levels?.at(-1)??m.geometry;
+    this.cascade.near(this.sky);
+    this.verge.forEach((m,i)=>{m.geometry=detailed[i];});
   }
 }

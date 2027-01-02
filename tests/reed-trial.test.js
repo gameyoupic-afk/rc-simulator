@@ -34,7 +34,10 @@ test('trial planting uses the original terrain surface and the live wind uniform
   addReeds(group,{kind:(x,z)=>x<-75?land.reed:0,ground:(x,z)=>x*.001-z*.002});
   assert.equal(group.children.length,4);
   const pose=new THREE.Matrix4(),p=new THREE.Vector3();
-  for(const mesh of group.children){
+  for(const lod of group.children){
+    // Both levels place the same plants.
+    const mesh=lod.levels[0].object,light=lod.levels[1].object;
+    assert(light.instanceMatrix===mesh.instanceMatrix&&light.geometry.index.count<=mesh.geometry.index.count);
     assert(mesh.isInstancedMesh&&!mesh.material.map&&!mesh.material.alphaMap);
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,pose);p.setFromMatrixPosition(pose);

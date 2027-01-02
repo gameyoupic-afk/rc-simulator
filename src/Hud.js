@@ -175,7 +175,7 @@ export class Hud {
     el('bar').firstChild.style.width=amount;
     txt('battery',(f.config?.aircraft_physics.propulsion.battery_cells_s??4)+'S　'+Math.round(f.battery*100)+'%');
     txt('clock',time);
-    txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+' · '+this.tx.label);
+    txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+(stats.gpu?' · '+stats.gpu:'')+' · '+this.tx.label);
     const touch=!el('sticks').hidden;
     const retry=touch?'↻ 재시작':'Space 재시작';
     const landed=f.grounded&&f.time<f.landedUntil;

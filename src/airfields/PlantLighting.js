@@ -42,23 +42,34 @@ export function plantSurface(reed){
   mat.customProgramCacheKey=()=>reed?'reed-light':'grass-light';
   mat.onBeforeCompile=shader=>{
     windPass(shader);
-    shader.vertexShader=(reed?'attribute float silk;\n':'')+'varying vec2 vFoliage;\n'+
+    shader.vertexShader=(reed?'attribute float silk;\n':'')+'varying vec3 vFoliage;\n'+
       shader.vertexShader.replace('#include <color_vertex>',`
         #include <color_vertex>
         float flower=${reed?'silk':'0.'};
-        vFoliage=vec2(clamp(position.y,0.,1.),flower);
+        vFoliage=vec3(clamp(position.y,0.,1.),flower,0.);
         float straw=.5+.5*sin(dot(instanceMatrix[3].xz,vec2(4.41,8.29)));
         vec3 husk=mix(vec3(.38,.261,.153),vec3(.68,.57,.40),straw);
         vColor.rgb=mix(vColor.rgb,husk*color.r,flower);
         vColor.rgb*=.71+.37*smoothstep(.02,.73,position.y);
+      `).replace('#include <project_vertex>',`
+        #include <project_vertex>
+        // Blades narrower than a pixel take turns in being hit by its samples.
+        // Let neighbours converge on the shade of their clump, so that the swap
+        // no longer shows as glitter.
+        float pixelM=gl_Position.w/projectionMatrix[1][1]/450.;
+        vFoliage.z=smoothstep(.003,.016,pixelM);
+        #ifdef USE_INSTANCING_COLOR
+          float body=clamp(position.y,0.,1.);
+          vColor.rgb=mix(vColor.rgb,instanceColor.rgb*mix(vec3(.93,.95,.80),vec3(.95,.80,.56),.8*flower)*(.25+.86*body)*(.71+.37*smoothstep(.02,.73,body)),(.8-.5*flower)*vFoliage.z);
+        #endif
       `);
-    shader.fragmentShader='varying vec2 vFoliage;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+    shader.fragmentShader='varying vec3 vFoliage;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
       vec3 skyward=mat3(viewMatrix)*vec3(0.,1.,0.);
       // Blades transmit some light from the reverse face. Keep their edges
       // directional, with a softer response for the silk of the panicle.
       float fibre=vFoliage.y;
-      normal=normalize(normal*mix(.57,.28,fibre)+skyward);
+      normal=normalize(normal*mix(.57,.28,fibre)*(1.-.75*vFoliage.z)+skyward);
     `).replace('#include <lights_fragment_end>',`
       #include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0

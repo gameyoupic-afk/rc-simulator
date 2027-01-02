@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {local,rng} from './SagotRiLayout.js';
 import {SAGOT_AIRFIELD} from './SagotRiAirfield.js';
+import {PlantLod} from './PlantLod.js';
 import {vegetationUniforms} from './SagotRiVegetation.js';
 
 // Preserve the seed order of the approved 44-degree sector when adding trees.
@@ -232,7 +233,7 @@ export function addWoodland(root,stand,shrubs=[]){
     near.instanceMatrix=mid.instanceMatrix=far.instanceMatrix;
     near.instanceColor=mid.instanceColor=far.instanceColor;
     far.userData.collisionBoxes=boxes;
-    const lod=new THREE.LOD();
+    const lod=new PlantLod(low?14:55);
     lod.name=low?'Wetland scrub':'Woodland boughs';
     far.computeBoundingSphere();lod.position.copy(far.boundingSphere.center);
     for(const mesh of [near,mid,far]){
