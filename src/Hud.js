@@ -28,6 +28,7 @@ export class Hud {
     tx.onLayoutChange=()=>{
       el('home-mode').textContent='Mode '+tx.settings.mode;
       el('tx-source').textContent=tx.device?'USB':'키보드';
+      this.radio.describe();
       el('tx-left').textContent=tx.settings.mode===1?'엘리베이터':'스로틀';
       el('tx-right').textContent=tx.settings.mode===1?'스로틀':'엘리베이터';
       modes.disabled=!!tx.sweep;

@@ -1,9 +1,10 @@
 import {preferences} from '../cloud/Preferences.js';
 import { tx16s } from './Tx16s.js';
+import { t18sz } from './T18sz.js';
 
 // The SVG keeps the sticks usable during loading and on graphics failure.
 // Profiles are visual only. USB channel mapping belongs to Transmitter.
-export const radioModels = new Map([['tx16s-mkii', tx16s]]);
+export const radioModels = new Map([['tx16s-mkii', tx16s],['t18sz', t18sz]]);
 
 export function sticks({yaw=0,roll=0,pitch=0,throttle=0},mode) {
   const power=1-2*throttle;
@@ -33,20 +34,18 @@ export class RadioMonitor {
     this.controls={};
     let saved={};
     try { saved=JSON.parse(preferences.getItem(storageKey))||{}; } catch { /* session preferences */ }
-    const add=(key,title,choices,fallback)=>{
-      const row=document.createElement('label');
-      row.textContent=title;
-      const control=document.createElement('select');
-      control.id='radio-'+key;
+    const fill=(key,control,choices,fallback)=>{
       for(const [value,label] of choices)control.add(new Option(label,value));
       control.value=choices.some(([v])=>v===saved[key])?saved[key]:fallback;
       this.controls[key]=control;
       control.onchange=()=>this.apply();
-      row.append(control);
-      settings.append(row);
     };
-    add('model','조종기 모델',Array.from(radioModels,([id,m])=>[id,m.name]),'tx16s-mkii');
-    add('side','표시 위치 (T)',[['right','오른쪽'],['left','왼쪽'],['off','숨김']],'right');
+    // The choice is part of the preferences: kept in this browser for a guest,
+    // and with the pilot ID on the server after login.
+    fill('model',document.getElementById('radio-model'),Array.from(radioModels,([id,m])=>[id,m.name]),'tx16s-mkii');
+    const row=document.createElement('label'),side=document.createElement('select');
+    row.textContent='표시 위치 (T)';side.id='radio-side';row.append(side);settings.append(row);
+    fill('side',side,[['right','오른쪽'],['left','왼쪽'],['off','숨김']],'right');
     this.lastSide=saved.side==='left'?'left':'right';
     this.apply();
   }
@@ -57,6 +56,7 @@ export class RadioMonitor {
     this.host.hidden=!this.previewing&&prefs.side==='off';
     this.host.dataset.side=prefs.side;
     this.host.dataset.size=prefs.size;
+    this.describe();
     const model=radioModels.get(prefs.model);
     if(model===this.model){
       this.loadModel();
@@ -77,7 +77,13 @@ export class RadioMonitor {
     }));
     this.lcd={input:find('[data-input]'),mode:find('[data-mode-label]'),power:find('[data-throttle]'),bar:find('[data-meter]')};
     this.resetDisplay();
+    this.onModelChange?.();
     this.loadModel();
+  }
+  // Whose default the choice is, and how this radio reaches the PC.
+  describe(){
+    const note=document.getElementById('radio-note'),model=radioModels.get(this.controls.model.value);
+    note.textContent=(preferences.values?'내 아이디의 기본 조종기로 저장됩니다.':'로그인하면 고른 조종기가 내 아이디의 기본 조종기가 됩니다.')+(model.note&&!this.tx.device?' '+model.note:'');
   }
   resetDisplay(){
     this.previous=[];
@@ -104,7 +110,7 @@ export class RadioMonitor {
       });
       this.host.append(view.canvas);
       svg.style.display='none';
-    }).catch(error=>console.warn('TX16S 3D 로딩 실패, 기본 표시 사용',error));
+    }).catch(error=>console.warn(model.name+' 3D 로딩 실패, 기본 표시 사용',error));
   }
   toggle(){
     const side=this.controls.side;

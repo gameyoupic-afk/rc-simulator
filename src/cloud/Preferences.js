@@ -34,7 +34,7 @@ const rules={
   // so they stay readable and WindControl lowers them to the 10 m/s limit.
   'sagot.wind':s=>object(s)&&bounded(s.speed,0,12)&&[0,45,47,90,135,180,225,270,315].includes(s.from)
     &&['steady','gust','random'].includes(s.pattern),
-  'sagot.radio.display.v1':s=>object(s)&&s.model==='tx16s-mkii'&&['right','left','off'].includes(s.side)
+  'sagot.radio.display.v1':s=>object(s)&&['tx16s-mkii','t18sz'].includes(s.model)&&['right','left','off'].includes(s.side)
     &&['small','medium','large'].includes(s.size),
   'sagot.deck':s=>object(s)&&[1,2,3,4].includes(s.camera)&&['clear','cloudy','mist'].includes(s.weather)
     &&(s.time==='live'||/^(5|6|7|8|9|1\d|20|22)$/.test(s.time))&&['Auto',...levelNames].includes(s.quality)

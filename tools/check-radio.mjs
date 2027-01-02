@@ -23,7 +23,8 @@ try {
   };
   await page.goto(address,{timeout:60000});
   await page.waitForFunction(()=>window.sagotAirfield&&document.querySelector('#load').hidden);
-  if(process.env.CHROME_PATH)await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});
+  // Software rendering: draw the airfield only for the flight at the end.
+  if(process.env.CHROME_PATH)await page.evaluate(()=>{sagotAirfield.scene.visible=false;const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});
   await open();
   assert.equal(await page.isVisible('[data-settings]'),false);
   await page.keyboard.down('ArrowRight');
@@ -84,6 +85,7 @@ try {
   await shot('mobile');
   assert.ok(await page.evaluate(()=>{const o=document.querySelector('#options');return o.scrollWidth<=o.clientWidth+1;}));
   await page.setViewportSize({width:1440,height:960});
+  await page.evaluate(()=>{document.querySelector('#radio-options').closest('details').open=true;});
   await page.selectOption('#radio-side','off');
   await page.click('[data-calibrate]');
   await page.click('[data-tab=environment]');
@@ -98,6 +100,7 @@ try {
   await page.waitForSelector('[data-wizard]',{state:'hidden'});
   assert.equal(await page.inputValue('[data-source]'),'');
   await page.click('#close');
+  await page.evaluate(()=>{sagotAirfield.scene.visible=true;});
   await page.click('#launch');
   await page.waitForSelector('#hud #radio canvas');
   assert.equal(await page.locator('#radio').evaluate(el=>getComputedStyle(el).opacity),'0.55');

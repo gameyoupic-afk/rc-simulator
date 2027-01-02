@@ -8,8 +8,9 @@
 .tx-stage{border:1px solid var(--line);background:radial-gradient(ellipse,#3e7499aa,transparent 76%),linear-gradient(#77c5ff0a 1px,transparent 1px),linear-gradient(90deg,#77c5ff0a 1px,transparent 1px),#071d36;background-size:auto,32px 32px,32px 32px,auto;padding:14px 16px}
 .tx-caption,.tx-axes,.tx-device,.meter-header,.meter-key,.tx-actions{display:flex;align-items:center;gap:8px}
 .tx-caption{font-weight:800;letter-spacing:.08em}
-.tx-caption span{color:var(--sky);font-weight:500}
-#tx-source{margin-left:auto;font-size:12px;letter-spacing:.04em}
+#panel .tx-caption select{min-width:0;flex:1;max-width:none;font-weight:800}
+#radio-note{margin:8px 0 0;font-size:12px;line-height:1.5;color:#c4ddec}
+#tx-source{flex:none;margin-left:auto;font-size:12px;letter-spacing:.04em}
 #tx-source:before{content:"";display:inline-block;background:#79e3cb;border-radius:50%;width:7px;height:7px;margin-right:7px;vertical-align:2px}
 #tx-model{display:grid;place-items:center;margin:6px 0 12px}
 #panel #radio{position:relative;inset:auto;width:min(80%,28vh,270px);opacity:1;filter:drop-shadow(0 8px 12px #01081980)}
