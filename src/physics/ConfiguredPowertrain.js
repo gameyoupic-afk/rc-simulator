@@ -3,6 +3,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // ESC sequence of a change of direction: stop, wait, then open up. Times follow
 // a sequence that an EDF pilot describes for landings (Hobby Squawk).
 const TURN_WAIT_S=.25,TURN_RAMP_S=.5;
+// With a flight timer the pack lasts as long as the timer says: this share is
+// left when it ends. From then on the thrust fades to nothing within FADE_S,
+// long enough for one circuit and a landing. Both are choices, not measurements.
+export const TIMER_RESERVE=.3,FADE_S=90;
 // Thrust of a rotor that blows against the flight, relative to standing still.
 // It dips where the wake folds back on the disc (near the hover speed of the
 // rotor) and grows again beyond. Depth and growth are estimates.
@@ -24,7 +28,7 @@ export class ConfiguredPowertrain {
       staticThrust:p.static_thrust_n,inertia:a.prop_inertia_kg_m2,pitch:p.prop_pitch_m,burstCurrent:1.5*p.esc_amps});
     this.reset();
   }
-  reset(){this.phase=0;this.windRPM=0;this.spool=0;this.usedAh=0;this.burst=0;this.elapsed=0;this.rpm=0;this.prevRpm=0;this.reversed=false;this.turning=0;this.ramp=1;this.shaft?.reset();}
+  reset(){this.phase=0;this.windRPM=0;this.spool=0;this.usedAh=0;this.burst=0;this.elapsed=0;this.rpm=0;this.prevRpm=0;this.reversed=false;this.turning=0;this.ramp=1;this.flown=0;this.spent=false;this.shaft?.reset();}
   // Works out the demand while the direction changes. `share` is rotor speed.
   direct(throttle,reverse,share,dt){
     if(reverse!==this.reversed){
@@ -35,24 +39,36 @@ export class ConfiguredPowertrain {
     this.turning=0;this.ramp=Math.min(1,this.ramp+dt/TURN_RAMP_S);
     return {duty:this.ramp<1?Math.min(throttle,this.ramp):throttle,brake:false};
   }
+  // Time runs from the first throttle. Returns the share of the throttle that the
+  // pack still supports; thrust follows its square and so falls evenly.
+  runTimer(timerS,started,dt){
+    if(!timerS){this.flown=0;this.usedAh=0;this.spent=false;return 1;}
+    if(this.flown>0||started)this.flown+=dt;
+    const over=Math.max(0,this.flown-timerS)/FADE_S,share=over>0?TIMER_RESERVE*Math.max(0,1-over):1-(1-TIMER_RESERVE)*this.flown/timerS;
+    this.usedAh=this.p.battery_capacity_mah/1000*(1-share);
+    this.spent=over>=1;
+    return Math.sqrt(Math.max(0,1-over));
+  }
   reverseThrust(still,speed,density){
     const force=still*(this.a.reverse_thrust_ratio??.5),hover=Math.sqrt(Math.max(1e-6,force)/(2*density*this.diskArea));
     return -force*reverseShape(speed/hover);
   }
   // reverse: full power the other way, whatever the throttle says.
   // motorBrake: the ESC holds the propeller at zero throttle.
-  update(throttle,forward=0,dt=0,density=1.225,{reverse=false,motorBrake=false}={}) {
-    const p=this.p,a=this.a;
+  // timerS: set flight time, 0 for a pack that never empties. Without the option
+  // the pack empties with the current drawn.
+  update(throttle,forward=0,dt=0,density=1.225,{reverse=false,motorBrake=false,timerS}={}) {
+    const p=this.p,a=this.a,metered=timerS===undefined,strength=metered?1:this.runTimer(timerS,throttle>.03||reverse,dt);
     const order=this.direct(reverse?1:throttle,reverse,this.shaft?this.shaft.omega/this.shaft.rated:this.spool,dt);
-    throttle=order.duty;
+    throttle=order.duty*strength;
     const brake=order.brake||motorBrake&&throttle<.01;
     this.elapsed+=dt;
     const soc=clamp(1-this.usedAh/(p.battery_capacity_mah/1000),0,1);
     // Soft pack cutoff: limit demanded current to what is available under load.
     const ocv=p.battery_nominal_voltage_v+p.battery_cells_s*(0.5*soc-0.27*(1-soc)**3);
-    const available=p.battery_cutoff_v?Math.max(0,(ocv-p.battery_cutoff_v)/a.battery_internal_res_ohm):Infinity;
+    const available=metered&&p.battery_cutoff_v?Math.max(0,(ocv-p.battery_cutoff_v)/a.battery_internal_res_ohm):Infinity;
     const limit=Math.min(p.esc_amps,p.peak_current_a,available,(p.battery_c_rating??Infinity)*p.battery_capacity_mah/1000);
-    if(this.shaft)return this.runShaft(soc>0?clamp(throttle,0,1):0,Math.max(0,forward),dt,density,ocv,limit,brake);
+    if(this.shaft)return this.runShaft(soc>0?clamp(throttle,0,1):0,Math.max(0,forward),dt,density,ocv,limit,brake,metered);
     const target=soc>0?clamp(throttle,0,Math.min(1,(limit/p.max_continuous_current_a)**(1/2.7))):0;
     this.spool+=(target-this.spool)*(-Math.expm1(-dt/(brake?Math.min(.06,p.spool_time_constant_tau_s):p.spool_time_constant_tau_s)));
     // Brief spin-up current, limited by both pack/motor and ESC. The reference
@@ -60,7 +76,7 @@ export class ConfiguredPowertrain {
     const lag=Math.max(0,target-this.spool);
     const current=soc>0?clamp(p.max_continuous_current_a*this.spool**2.7+
       p.peak_current_a*lag,0,limit):0;
-    this.usedAh+=current*dt/3600;
+    if(metered)this.usedAh+=current*dt/3600;
     const voltage=Math.max(0,ocv-current*a.battery_internal_res_ohm);
     // Calibrate the supplied static thrust to a fresh, loaded pack at
     // continuous rated current rather than silently exceeding the reference.
@@ -96,13 +112,13 @@ export class ConfiguredPowertrain {
       estimatedRemainingS:current>1?Math.max(0,p.battery_capacity_mah/1000-this.usedAh)*3600/current:Infinity,motorKv:this.kv, ratedRPM:rpmNom,blades:this.blades};
   }
   // Torque balance for propeller aircraft with a full motor description.
-  runShaft(duty,speed,dt,density,ocv,limit,brake){
+  runShaft(duty,speed,dt,density,ocv,limit,brake,metered){
     const p=this.p,a=this.a,m=this.shaft,before=m.omega;
     // ESC input smoothing only; rotor lag comes from its inertia.
     this.spool+=(duty-this.spool)*(-Math.expm1(-dt/.02));
     if(dt>0)m.step(dt,this.spool,ocv,a.battery_internal_res_ohm,limit,speed,brake,this.reversed);
     const current=m.current,capacity=p.battery_capacity_mah/1000,voltage=Math.max(0,ocv-current*a.battery_internal_res_ohm);
-    this.usedAh+=current*dt/3600;
+    if(metered)this.usedAh+=current*dt/3600;
     this.rpm=m.omega*30/Math.PI;
     const sign=this.reversed?-1:1;
     this.phase=(this.phase+sign*(before+m.omega)*.5*dt)%(2*Math.PI);

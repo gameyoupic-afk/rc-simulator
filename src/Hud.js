@@ -55,7 +55,7 @@ export class Hud {
     try{
       const stored=JSON.parse(preferences.getItem(key));
       if(typeof stored?.enabled==='boolean')audio.enabled=stored.enabled;
-      for(const id of ['engine','nature']){
+      for(const id of ['engine','nature','voice']){
         if(Number.isFinite(stored?.[id]))audio[id]=Math.min(1,Math.max(0,stored[id]));
       }
     }catch{}
@@ -64,8 +64,8 @@ export class Hud {
       sound.setAttribute('aria-pressed',String(audio.enabled));
       sound.title=audio.enabled?'소리 끄기 (M)':'소리 켜기 (M)';
       el('audio-enable').checked=audio.enabled;
-      const {enabled,engine,nature}=audio;
-      try{preferences.setItem(key,JSON.stringify({enabled,engine,nature}));}catch{}
+      const {enabled,engine,nature,voice}=audio;
+      try{preferences.setItem(key,JSON.stringify({enabled,engine,nature,voice}));}catch{}
     }
     reflect();
     sound.onclick=el('audio-enable').onchange=()=>{
@@ -74,7 +74,7 @@ export class Hud {
       else audio.mute();
       reflect();
     };
-    for(const id of ['engine','nature']){
+    for(const id of ['engine','nature','voice']){
       const slider=el('audio-'+id);
       slider.value=Math.round(audio[id]*100);
       slider.oninput=()=>{
@@ -144,12 +144,12 @@ export class Hud {
     el('windIcon').style.transform='rotate('+(wind.directionDeg+180)+'deg) scale('+Math.min(1,.63+speed*.054)+')';
     el('windIcon').style.visibility=speed?'visible':'hidden';
   }
-  showAircraft(f,switches){
+  showAircraft(f,switches,unlimited){
     const p=f.power,gear=f.gearExtension,flaps=f.controlAngles?.flap??0;
     const gyro=(f.p.control_dynamics.gyro_system==='FMS_Reflex_V2'?
       ['OFF','OPTIMIZED','STABILIZED']:['OFF','SPORT','SAFE'])[f.controls.mode],mode=f.controls.high?'HIGH':'LOW';
     el('telemetry-data').textContent='AoA '+(f.alpha*180/Math.PI).toFixed(1)+'° · '+f.gForce.toFixed(1)+' G · '+
-      p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'% · AGL '+Math.max(0,f.agl).toFixed(1)+' m'+(f.brake>0?' · BRAKE '+Math.round(f.brake*100)+'%':'');
+      p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+(unlimited?'':Math.round(f.battery*100)+'% · ')+'AGL '+Math.max(0,f.agl).toFixed(1)+' m'+(f.brake>0?' · BRAKE '+Math.round(f.brake*100)+'%':'');
     const labels={gear:'GEAR '+(!f.gear.retractable?'FIXED':gear>.999?'DOWN':gear<.001?'UP':Math.round(gear*100)+'%'),
       flap:'FLAP '+(!f.p.control_dynamics.max_throw_deg.flap_landing?'N/A':(flaps*180/Math.PI).toFixed(1)+'°'),gyro:'GYRO '+gyro,rate:'RATE '+mode,reverse:switches.reverse?'REV 100%':'REV OFF',debug:'공력 F1'};
     for(const b of el('aircraft-switch-toolbar').querySelectorAll('button')){
@@ -174,7 +174,7 @@ export class Hud {
     const amount=Math.round((cmd.reverse?1:cmd.throttle??0)*100)+'%';
     txt('thr',(cmd.reverse?'역추진 ':'출력 ')+amount);
     el('bar').firstChild.style.width=amount;
-    txt('battery',(f.config?.aircraft_physics.propulsion.battery_cells_s??4)+'S　'+Math.round(f.battery*100)+'%');
+    txt('battery',(f.config?.aircraft_physics.propulsion.battery_cells_s??4)+'S　'+(stats.unlimited?'무제한':Math.round(f.battery*100)+'%'));
     txt('clock',time);
     txt('perf',stats.fps+' FPS · '+stats.calls+' calls · '+stats.pixels+' · '+stats.qualityLabel+(stats.gpu?' · '+stats.gpu:'')+' · '+this.tx.label);
     const touch=!el('sticks').hidden;

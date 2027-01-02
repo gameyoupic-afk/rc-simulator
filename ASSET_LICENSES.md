@@ -39,3 +39,5 @@
 - `assets/aircraft/angel_rigged.glb`, `assets/models/voodoo_rigged.glb`, `assets/models/vulcan_rigged.glb`: derived from the three files listed here by `node tools/rig-aircraft.mjs` (control surfaces and gear legs cut into separate nodes). Same textures, provenance and terms as their sources.
 - `assets/thumbnails/*.webp`: rendered from the game's own aircraft models by `tools/bake-thumbnails.mjs`. Same provenance and terms as those models.
 - `assets/loading/scene.webp`: loading picture supplied by the project owner, with its drawn title and progress bar taken out by `tools/loading-picture.py`. `assets/loading/steam.webp`: computed noise, made for this project.
+
+- assets/voice/timer.mp3는 tools/bake-voice.py가 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache-2.0)의 합성 음성 af_heart로 만든 영어 타이머 안내다. 모델 가중치는 저장소에 포함하지 않는다.

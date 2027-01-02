@@ -169,3 +169,13 @@
 #controls .motor-brake{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-top:0;background:#06192b80;padding:9px 14px;cursor:pointer}
 .motor-brake input{width:18px;height:18px;flex:none}
 .motor-brake small{margin:0!important}
+#panel #tx #timer-section{margin:0;border:0;padding:0}
+#panel #tx #timer-section h3{margin:12px 0 8px}
+.timer-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;min-height:46px;border:1px solid var(--line);background:#06192b80;padding:9px 14px}
+.timer-row label,#timer-length{display:flex;align-items:center;gap:10px}
+#timer-length[hidden]{display:none}
+#timer-length{gap:16px}
+.timer-row input[type=checkbox]{width:18px;height:18px;flex:none}
+#controls .timer-row input[type=number]{width:5em;padding-block:4px}
+#panel #timer-test{min-height:0;height:auto;padding:5px 13px;background:#184168;color:#bce6ff;border:1px solid #78bfea66;border-radius:5px}
+.timer-row small{flex:1 0 100%;margin:0!important}

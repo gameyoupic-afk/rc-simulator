@@ -1,4 +1,5 @@
 import {preferences} from '../cloud/Preferences.js';
+import {timerLimits} from '../core/FlightTimer.js';
 import {clamp,limits,rateAxes,validRates,validRateStore} from './RateRules.js';
 
 // Expo and dual rates of each aircraft, exactly as the flight controls use them.
@@ -39,8 +40,13 @@ export class RateSettings {
   }
   // ESC brake at zero throttle. Off unless chosen, as before.
   setMotorBrake(on){if(on)this.values.motorBrake=true;else delete this.values.motorBrake;this.save();}
+  // Flight time in seconds. Without one the battery never empties.
+  setTimer(seconds){
+    if(seconds)this.values.timer=clamp(Math.round(seconds/30)*30,timerLimits.min,timerLimits.max);else delete this.values.timer;
+    this.save();return this.values.timer;
+  }
   restoreFlap(){this.values.flap={...this.defaults.flap};this.save();}
-  restore(){this.values={...structuredClone(this.defaults),flap:this.values.flap,...(this.values.motorBrake?{motorBrake:true}:{})};this.save();}
+  restore(){this.values={...structuredClone(this.defaults),flap:this.values.flap,...(this.values.motorBrake?{motorBrake:true}:{}),...(this.values.timer?{timer:this.values.timer}:{})};this.save();}
   save(){
     let all={};try{all=JSON.parse(preferences.getItem(ratesKey))??{};}catch{ /* start again */ }
     if(!validRateStore(all))all={};
@@ -57,7 +63,7 @@ export function applyRates(controls,values,config){
   const limit=flapLimits(config),flap=limit&&values.flap&&{mid:Math.min(values.flap.mid,limit.max),full:Math.min(values.flap.full,limit.max),
     seconds:Math.max(values.flap.seconds,limit.quickest)};
   const moved=flap&&(flap.mid!==limit.mid||flap.full!==limit.max||flap.seconds!==limit.seconds);
-  controls.tx={...config.default_tx_profile,...(moved?{flap}:{}),...(values.motorBrake?{motorBrake:true}:{}),expo:fraction('expo'),dual_rate_low:fraction('low'),dual_rate_high:fraction('high')};
+  controls.tx={...config.default_tx_profile,...(moved?{flap}:{}),...(values.motorBrake?{motorBrake:true}:{}),...(values.timer?{timer:values.timer}:{}),expo:fraction('expo'),dual_rate_low:fraction('low'),dual_rate_high:fraction('high')};
 }
 
 const rows=[['roll','에일러론'],['pitch','엘리베이터'],['yaw','러더']];
@@ -74,13 +80,26 @@ export class RatePanel {
     };
     this.motorBrake=document.getElementById('motor-brake');
     this.motorBrake.onchange=()=>{this.rates.setMotorBrake(this.motorBrake.checked);this.onChange();};
+    this.timer=document.getElementById('flight-timer-on');this.timerBox=document.getElementById('timer-length');
+    this.minutes=document.getElementById('timer-minutes');
+    this.timer.onchange=this.minutes.onchange=()=>{
+      const minutes=this.minutes.value===''?NaN:Number(this.minutes.value);
+      this.rates.setTimer(this.timer.checked?(Number.isFinite(minutes)?minutes*60:this.rates.values.timer??timerLimits.first):0);
+      this.showTimer();this.onChange();
+    };
     root.querySelector('button').onclick=()=>{this.rates.restore();this.show(this.rates);this.onChange();};
   }
   show(rates){
     this.rates=rates;
     for(const input of this.root.querySelectorAll('input')){const [group,axis]=input.dataset.rateField.split('.');input.value=rates.values[group][axis];}
     this.motorBrake.checked=!!rates.values.motorBrake;
+    this.minutes.value=timerLimits.first/60;this.showTimer();
     this.high=null;
+  }
+  showTimer(){
+    const length=this.rates.values.timer;
+    this.timer.checked=!!length;this.timerBox.hidden=!length;
+    if(length)this.minutes.value=length/60;
   }
   update(flight,angles,high){
     const write=(node,text)=>{if(node.textContent!==text)node.textContent=text;};

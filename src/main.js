@@ -23,6 +23,8 @@ import {AircraftPicker,keyFigures} from './AircraftPicker.js';
 import {FlightEffects,BinocularView} from './aircraft/FlightEffects.js';
 import {ServoBench} from './core/ServoBench.js';
 import {PartCamera} from './core/PartCamera.js';
+import {FlightTimer} from './core/FlightTimer.js';
+import {TimerVoice} from './audio/TimerVoice.js';
 import {confirmed,restoreEnvironment} from './SettingsReset.js';
 import {RatePanel,RateSettings} from './input/RateSettings.js';
 import {SurfaceMonitor} from './SurfaceMonitor.js';
@@ -151,6 +153,7 @@ views.station.y=(surfaceQuery.sample(views.station.x,views.station.z).height??0)
 const [rx,rz]=world(1,0);
 const audio=new PropAudio(views.station,{x:rx,z:rz},audioType);
 audio.setAircraft(audioType,flight);
+const voice=new TimerVoice(audio),flightTimer=new FlightTimer(el('flight-timer'),voice);
 const switches=new AircraftSwitches(tx,()=>!!flight.config&&!!hud&&(!hud.stopped||hud.deck.home));
 for(const button of document.querySelectorAll('[data-aircraft-action]'))
   button.onclick=()=>switches.toggle(button.dataset.aircraftAction);
@@ -217,6 +220,7 @@ function reset(){
   effects.reset();
   switches.reset(flight.config);
   audio.reset();
+  flightTimer.reset();
   tx.reset();
   cmd={throttle:0};
   accumulator=0;physicsPrevious=performance.now();
@@ -297,7 +301,7 @@ function useLevel(name){
 quality('Auto');
 addEventListener('resize',()=>{resizePending=true;});
 const hud=new Hud({views,tx,audio,reset,quality});
-window.sagotAirfield.radio=hud.radio;
+window.sagotAirfield.radio=hud.radio;window.sagotAirfield.timer=flightTimer;
 // Gear or flap tried out on the preparation screen must not start the flight.
 hud.onLaunch=()=>{switches.gearDown=true;switches.flap=0;switches.reverse=false;};
 const deck=hud.deck;
@@ -322,10 +326,16 @@ const replay=hud.replay=new ReplayView({scene,recorder,getFlight:()=>flight,getE
 window.sagotAirfield.replay=replay;window.sagotAirfield.recorder=recorder;
 window.sagotAirfield.catalog=catalog;
 window.sagotAirfield.switches=switches;hud.locator.use(switches,{get rates(){return rates;},apply:applyRateChange});
+el('timer-test').onclick=async event=>{
+  const button=event.currentTarget;
+  audio.start();
+  if(audio.enabled){await voice.load();voice.say('m3');return;}
+  button.textContent='소리가 꺼져 있습니다';setTimeout(()=>{button.textContent='음성 듣기';},1800);
+};
 confirmed(el('reset-environment'),'한 번 더 누르면 초기화',()=>restoreEnvironment(windControl));
 confirmed(el('reset-radio'),'한 번 더 누르면 모두 지움',()=>{
   tx.restoreChannels();
-  rates.setMotorBrake(false);rates.restore();if(rates.values.flap)rates.restoreFlap();
+  rates.setMotorBrake(false);rates.setTimer(0);rates.restore();if(rates.values.flap)rates.restoreFlap();
   applyRateChange();ratePanel.show(rates);
   hud.locator.forget();
 });
@@ -514,6 +524,9 @@ function frame(ms){
   if(!deck.home&&!setup&&pixel>.014&&!aircraft.userData.damageRig.mask)farMesh.begin();
   aircraftShadow.update(renderer,aircraft,landscape.direction,breakup.active);
   audio.update(shown,wind,clock.getUTCHours(),hud.panel.open||document.hidden||replaying&&!replay.playing);
+  const timed=flight.config?rates.values.timer??0:0;
+  if(timed)voice.load();
+  flightTimer.update(timed,flight.motor,{running:active&&!deck.home,hidden:deck.home||replaying},el('radio'));
   renderer.toneMappingExposure=.92*Number(el('brightness').value)/100;
   if(setup&&aircraft.userData.loaded)drawServoView();
   if(setup){surfaceSetup.update(shown);ratePanel.update(shown,shown.controlAngles,(switches.trial??switches).highRate);}
@@ -549,8 +562,9 @@ function frame(ms){
     Object.assign(stats,{quality:qualityName,qualityLabel:(automatic?'자동 · ':'')+LEVELS[qualityName].label,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
       textures:renderer.info.memory.textures,altitude:shown.position.y,airspeed:shown.airspeed,grounded:shown.grounded,
       throttle:shownCmd.throttle,crashed:shown.crashReason,heading,mode:views.mode});
+    stats.unlimited=!replaying&&!!flight.config&&!rates.values.timer;
     hud.show(shown,shownCmd,heading,wind,clock.toISOString().slice(11,16)+' KST',stats);
-    if(flight.config)hud.showAircraft(shown,replaying?replay.command:switches);
+    if(flight.config)hud.showAircraft(shown,replaying?replay.command:switches,stats.unlimited);
   }
 }
 // Independent fixed-clock simulation scheduler; rAF only presents the latest

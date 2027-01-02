@@ -108,3 +108,12 @@ input[type=number]{width:60px}
 @media(max-width:790px){#message.result{top:108px;font-size:13px}}
 #options input[type=range]{flex:1;max-width:65%;min-width:70px}
 #options output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Placed above the transmitter picture by FlightTimer.place. */
+#flight-timer{position:absolute;left:calc(97.45vw - 150px);top:calc(95.2vh - 150px);width:150px;text-align:center;line-height:1.1;pointer-events:none;text-shadow:0 1px 3px #03101fd9,0 0 12px #03101f99}
+#flight-timer small{font-size:12px;letter-spacing:.03em;white-space:nowrap}
+#flight-timer b{font-size:clamp(26px,2.5vw,46px);font-weight:700;letter-spacing:-.02em}
+#flight-timer.waiting{opacity:.72}
+#flight-timer.over{color:#ff6a5c}
+#flight-timer.over b{animation:timer-blink 1s steps(1) infinite}
+@keyframes timer-blink{60%{opacity:.08}}

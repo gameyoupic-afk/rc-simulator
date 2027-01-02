@@ -93,7 +93,7 @@ test('both aircraft can taxi, lift off and reset on clean runway',()=>{
     const f=new ConfiguredFlight(c);run(f,2,{throttle:1,gyro:0});
     run(f,1.3,{throttle:1,pitch:.40,gyro:0});
     assert(!f.crashed&&f.position.y>1&&!f.grounded);
-    assert(f.velocity.length()>15&&f.battery<1);
+    assert(f.velocity.length()>15&&f.battery===1);
     close(f.quaternion.length(),1);
     f.reset();assert(f.grounded&&!f.crashed);
   }

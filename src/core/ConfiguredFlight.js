@@ -206,7 +206,7 @@ export class ConfiguredFlight {
     // keep spinning but hardly move air.
     const dead=this.damage.parts.has('nose');
     this.power=this.motor.update(dead?0:cmd.throttle??0,-this.air.z,dt,RHO,
-      {reverse:!dead&&!!cmd.reverse,motorBrake:!!this.controls.tx.motorBrake});
+      {reverse:!dead&&!!cmd.reverse,motorBrake:!!this.controls.tx.motorBrake,timerS:this.controls.tx.timer??0});
     if(dead||this.damage.prop)this.power={...this.power,thrustN:this.power.thrustN*(dead?0:.07),
       reactionTorque:this.power.reactionTorque*.08,rotorMomentum:this.power.rotorMomentum*.25};
     this.thrustN=this.power.thrustN;

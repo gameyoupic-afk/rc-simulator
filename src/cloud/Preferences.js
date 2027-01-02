@@ -29,7 +29,7 @@ const rules={
   'sagot.stickMode':mode,
   'sagot.rates.v1':validRateStore,
   'sagot.badges':x=>Number.isInteger(x)&&bounded(x,0,15),
-  'sagot-audio-v1':s=>object(s)&&bool(s.enabled)&&bounded(s.engine,0,1)&&bounded(s.nature,0,1),
+  'sagot-audio-v1':s=>object(s)&&bool(s.enabled)&&bounded(s.engine,0,1)&&bounded(s.nature,0,1)&&(s.voice===undefined||bounded(s.voice,0,1)),
   // Older saves reach 12 m/s. Rejecting one would discard the whole profile,
   // so they stay readable and WindControl lowers them to the 10 m/s limit.
   'sagot.wind':s=>object(s)&&bounded(s.speed,0,12)&&[0,45,47,90,135,180,225,270,315].includes(s.from)

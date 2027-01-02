@@ -167,6 +167,7 @@
   <div id="message" hidden role="status"></div>
   <div id="sticks" hidden><div data-stick="0"><i></i></div><div data-stick="1"><i></i></div></div>
   <aside id="radio" role="img" hidden></aside>
+  <div id="flight-timer" hidden></div>
   <div id="replay" class="glass" hidden role="group" aria-label="비행 다시보기">
     <div class="replay-stick" aria-hidden="true"><div><i id="replay-left"></i></div></div>
     <div class="replay-main">
@@ -251,8 +252,12 @@
           <div class="servo-check"><b>기체 움직임 확인</b><output id="servo-part"></output><canvas id="servo-view" width="640" height="360" role="img" aria-label="스틱과 스위치에 따라 움직이는 기체"></canvas><div id="surface-setup" class="surface-monitor"></div></div>
           <section id="rate-section"><h3>엑스포 · 레이트</h3><fieldset id="rates"></fieldset>
             <label class="motor-brake"><input id="motor-brake" type="checkbox"><b>스로틀 브레이크</b><small>스로틀을 0으로 내리면 프로펠러를 멈춥니다.</small></label></section>
+          <section id="timer-section"><h3>비행 타이머</h3>
+            <div class="timer-row"><label><input id="flight-timer-on" type="checkbox"><b>타이머 사용</b></label>
+              <div id="timer-length" hidden><label>비행 시간<input id="timer-minutes" type="number" min="1" max="20" step="0.5" value="5">분</label><button type="button" id="timer-test">음성 듣기</button></div>
+              <small>켜지 않으면 배터리가 닳지 않아 시간 제한 없이 비행합니다. 켜면 스로틀을 처음 올릴 때부터 시간을 재고, 시간이 지나면 추력이 약해져 1분 30초 뒤 모터가 멈춥니다.</small></div></section>
           <details class="tx-fold"><summary>조종기 그림 표시</summary><div id="radio-options"></div></details>
-          <div class="reset-row"><button type="button" id="reset-radio">이 기체의 조종기 설정 초기화</button><small>이 기체의 스위치 지정, 스틱 채널, 반전, 트림, 엑스포, 레이트, 플랩 설정만 지웁니다. 다른 기체와 조종 모드, 스틱 보정은 그대로 둡니다.</small></div>
+          <div class="reset-row"><button type="button" id="reset-radio">이 기체의 조종기 설정 초기화</button><small>이 기체의 스위치 지정, 스틱 채널, 반전, 트림, 엑스포, 레이트, 플랩, 타이머 설정만 지웁니다. 다른 기체와 조종 모드, 스틱 보정은 그대로 둡니다.</small></div>
         </section>
       </div>
       <div data-page id="mix" hidden>
@@ -260,6 +265,7 @@
     <label>소리 켜기 (M)<input id="audio-enable" type="checkbox" checked></label>
     <label>기체음 <input id="audio-engine" type="range" value="80"><output id="engine-level" for="audio-engine"></output></label>
     <label>자연음 <input id="audio-nature" type="range" value="35"><output id="nature-level" for="audio-nature"></output></label>
+    <label>타이머 음성 <input id="audio-voice" type="range" value="90"><output id="voice-level" for="audio-voice"></output></label>
         <h3>소리 조합</h3>
         <div class="presets"><button data-level="80,35">기본</button><button data-level="90,12">조종 집중</button><button data-level="0,55">자연음만</button></div>
         <p>기체음은 거리와 회전수에 따라 달라집니다. 바람 소리는 돌풍을 포함한 현재 풍속이 4 m/s 이상일 때만 들리고, 돌풍이 부는 순간에는 불어오는 쪽에서 크게 들립니다. 새소리와 바람 소리는 자연음으로 조절하세요.</p>

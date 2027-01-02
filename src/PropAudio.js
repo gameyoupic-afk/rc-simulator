@@ -12,6 +12,7 @@ export class PropAudio {
     this.path=new SoundPath();
     this.engine=.8;
     this.nature=.35;
+    this.voice=.9;
     this.enabled=true;
   }
   setAircraft(type,flight){
@@ -81,6 +82,10 @@ export class PropAudio {
     if(this.audible)this.mutedAt=this.ctx.currentTime;
     this.audible=false;
   }
+  duck(seconds){
+    const level=this.back.gain,t=this.ctx.currentTime;
+    level.cancelScheduledValues(t);level.setTargetAtTime(.5,t,.04);level.setTargetAtTime(1,t+seconds,.12);
+  }
   reset(){
     this.path.reset();
     if(this.ctx)this.motor.gain.setTargetAtTime(0,this.ctx.currentTime,.012);
@@ -89,7 +94,9 @@ export class PropAudio {
     this.ctx=c;
     const gain=()=>{const n=c.createGain();n.gain.value=0;return n;};
     this.master=gain();
-    this.master.connect(c.destination);
+    // Steps back while a timer call is spoken, apart from the mute of the master.
+    this.back=c.createGain();
+    this.master.connect(this.back).connect(c.destination);
     this.motor=gain();
     this.filter=c.createBiquadFilter();
     this.filter.Q.value=-3;
