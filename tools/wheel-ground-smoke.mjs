@@ -13,6 +13,8 @@ try{
     if(!/^[A-Za-z0-9_.\/-]+$/.test(path)||path.includes('..'))return route.abort();
     try{await route.fulfill({path:resolve(path)});}catch{await route.fulfill({status:404});}
   });
+  // Fly alone: a check must not join the pilots on the real field.
+  await page.route('**/src/net/config.js*',route=>route.fulfill({contentType:'text/javascript',body:"export const field={url:''};"}));
   await page.goto(url.href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.sagotAirfield?.aircraft.userData.loaded&&document.querySelector('#load').hidden);
   await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});

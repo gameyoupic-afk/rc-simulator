@@ -22,6 +22,8 @@ try{
   const shot=name=>page.screenshot({path:'captures/surface-'+id+'-'+name+'.jpg',timeout:90000,quality:90,type:'jpeg'});
   const turn=name=>page.evaluate(n=>{const node=sagotAirfield.aircraft.getObjectByName(n);return node?2*Math.acos(Math.min(1,Math.abs(node.quaternion.w)))*180/Math.PI:null;},name);
   const until=(f,arg)=>page.waitForFunction(f,arg,{timeout:60000});
+  // Fly alone: a check must not join the pilots on the real field.
+  await page.route('**/src/net/config.js*',route=>route.fulfill({contentType:'text/javascript',body:"export const field={url:''};"}));
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:60000});
   await until(()=>window.sagotAirfield?.aircraft.userData.loaded);
   await page.evaluate(()=>{const s=document.querySelector('#quality');s.value='Low';s.dispatchEvent(new Event('change'));});

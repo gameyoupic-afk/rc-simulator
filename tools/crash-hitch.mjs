@@ -25,6 +25,8 @@ try{
       if(hitch.on)hitch.frames.push({ms:performance.now()-t,programs:now.programs,kb:Math.round(now.bytes/1024),parts:now.parts,time:sagotAirfield.flight.time,mask:sagotAirfield.flight.damage?.mask,crashed:sagotAirfield.flight.crashed});
     });
   });
+  // Fly alone: a check must not join the pilots on the real field.
+  await page.route('**/src/net/config.js*',route=>route.fulfill({contentType:'text/javascript',body:"export const field={url:''};"}));
   await page.goto('http://127.0.0.1:8173/?terrain='+terrain+'&aircraft='+id,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.sagotAirfield?.aircraft.userData.loaded&&document.querySelector('#load').hidden,null,{timeout:120000});
   await page.evaluate(q=>{const s=document.querySelector('#quality');s.value=q;s.dispatchEvent(new Event('change'));
