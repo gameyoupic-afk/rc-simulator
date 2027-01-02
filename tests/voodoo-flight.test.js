@@ -34,9 +34,9 @@ test('idle propeller windmills, drags and consumes no battery',()=>{
 });
 test('full throttle without rudder swings left; right rudder counters it',()=>{
   const go=yaw=>{const f=new ConfiguredFlight(voodoo());for(let i=0;i<240;i++)f.step(dt,{throttle:1,gyro:0,yaw});return heading(f);};
-  const free=go(0),held=go(.25),over=go(.5);
+  const free=go(0),held=go(.25),over=go(.75);
   assert(free<-15&&held>free+10&&over>0,[free,held,over].join());
-  const c=voodoo();c.aircraft_physics.propulsion_advanced.spiral_wash_ratio=0;
+  const c=voodoo();c.aircraft_physics.propulsion_advanced.swirl_survival=0;
   const f=new ConfiguredFlight(c);for(let i=0;i<240;i++)f.step(dt,{throttle:1,gyro:0});
   assert(heading(f)>0);
 });

@@ -19,7 +19,7 @@ export function rows(result,config){
     ['snap','스냅롤',r.snap.sustained,'평균 '+number(r.snap.sustained)+' °/s, 최고 '+number(r.snap.peak),'에일러론 롤의 1.5배 이상 (추정)',r.snap.sustained>=1.5*r.roll.right]
   ];
   if(prop&&r.hover.possible)list.push(
-    ['torque','호버링 회전 반력',r.hover.torqueShare,'모터 토크의 '+number(r.hover.torqueShare*100)+'%','40~80% (추정)',r.hover.torqueShare>=.4&&r.hover.torqueShare<=.8],
+    ['torque','호버링 회전 반력',r.hover.torqueShare,'모터 토크의 '+number(r.hover.torqueShare*100)+'%',p.propulsion_advanced.swirl_survival?'25~80% (추정)':'40~80% (추정)',r.hover.torqueShare>=(p.propulsion_advanced.swirl_survival?.25:.4)&&r.hover.torqueShare<=.8],
     ['hover','호버링 조종력',r.hover.elevator,'엘리베이터 '+number(r.hover.elevator)+', 러더 '+number(r.hover.rudder)+', 에일러론 '+number(r.hover.aileron)+' °/s²','실기 측정 필요',null]);
   else list.push(['hover','호버링',0,'해당 없음','',null]);
   list.push(

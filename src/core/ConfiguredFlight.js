@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_STEP } from './PhysicsClock.js';
 import { ConfiguredPowertrain } from '../physics/ConfiguredPowertrain.js';
 import { FlightControls } from '../physics/FlightControls.js';
-import {normalizeGround,wheelState,solveWheel,inverseEffectiveMass,steeringVectors,rollingCoefficient,surfaceKind} from '../physics/GroundContact.js';
+import {normalizeGround,wheelState,solveWheel,inverseEffectiveMass,steeringVectors,rollingCoefficient,surfaceKind,tireSideForce,pavementGrain} from '../physics/GroundContact.js';
 import {DamageState,grounds,patch,patchRoughness,climb} from '../physics/Damage.js';
 import {WindField} from '../environment/WindField.js';
 
@@ -28,6 +28,14 @@ export function tailPolar(alpha,deflection,slope,maxCl,aspect){
   const normal=plateNormal(effective,broadside(aspect));
   return {cl:lerp(clamp(slope*effective,-maxCl,maxCl),normal*Math.cos(alpha),separated),
     drag:separated*Math.max(0,normal*Math.sin(alpha))};
+}
+// Mean tangential speed in the slipstream at the tail. The air carries away the
+// angular momentum that the shaft puts in, Q = mass flow * r * v, through a jet
+// that has contracted by then. `survival` is the share left behind the wing.
+export function swirlSpeed(torque,thrust,ahead,radius,survival){
+  if(!(thrust>0))return 0;
+  const area=Math.PI*radius*radius,jet=Math.sqrt(ahead*ahead+2*thrust/(RHO*area)),through=(ahead+jet)/2;
+  return survival*Math.max(0,torque)/(RHO*area*through*.75*radius*Math.sqrt(through/jet));
 }
 // Three.js body +X right, +Y up, -Z forward; position is CG, forces
 // assembled in body coordinates. Positive roll/yaw input rotates about -Z/-Y.
@@ -298,10 +306,10 @@ export class ConfiguredFlight {
     fw.z-=finJet;
     // A clockwise slipstream sweeps to the right above the shaft and meets the
     // fin from its left. Fades with speed as the propeller adds less velocity.
-    const spiral=p.propulsion_advanced.spiral_wash_ratio??0;
-    if(spiral&&washQ>0){
-      fw.x+=spiral*tailJet*Math.sign(this.power.rotorMomentum);
-    }
+    const {spiral_wash_ratio:spiral=0,swirl_survival:survival}=p.propulsion_advanced;
+    if(survival&&washQ>0)fw.x+=Math.sign(this.power.rotorMomentum)*finJet/Math.max(.01,tailJet)*
+      swirlSpeed(this.power.airTorque??0,this.thrustN,ahead,this.motor.diameter/2,survival);
+    else if(spiral&&washQ>0)fw.x+=spiral*tailJet*Math.sign(this.power.rotorMomentum);
     const finSpeed=Math.hypot(fw.x,fw.z);
     const beta=Math.atan2(fw.x,-fw.z);
     const finQ=.5*RHO*finSpeed**2*(this.damage.parts.has('tail')?.25:1);
@@ -517,11 +525,14 @@ export class ConfiguredFlight {
       localPointVelocity.crossVectors(this.angularVelocity,arm).add(this.localVelocity);
       // Main wheel brakes share one friction circle with the side load.
       const braking=wheel.steers||!this.brake?0:this.brake*gear.brake_friction*(surfaceKind(surface.surface)==='grass'?.55:1);
-      const rolling=rollingCoefficient(gear,surface.surface)+braking+(wheel.toe?.06:0);
-      const sideGrip=braking?Math.sqrt(Math.max(.04,1-(braking/Math.max(.72,gear.brake_friction))**2))*.72:.72;
+      const tire=gear.tire,along=localPointVelocity.dot(forward),across=localPointVelocity.dot(side);
+      const grain=tire&&surfaceKind(surface.surface)==='asphalt'?pavementGrain(worldPoint.x,worldPoint.z)*tire.grain:0;
+      const rolling=rollingCoefficient(gear,surface.surface)*(1+grain)+braking+(wheel.toe?.06:0);
+      const grip=!tire?.72:wheel.steers?tire.tail_side_friction:tire.main_side_friction;
+      const sideGrip=braking?Math.sqrt(Math.max(.04,1-(braking/Math.max(grip,gear.brake_friction))**2))*grip:grip;
       this.load.copy(localNormal).multiplyScalar(reaction)
-        .addScaledVector(forward,-rolling*reaction*Math.tanh(6*localPointVelocity.dot(forward)))
-        .addScaledVector(side,-sideGrip*reaction*Math.tanh(4*localPointVelocity.dot(side)));
+        .addScaledVector(forward,-rolling*reaction*Math.tanh(6*along))
+        .addScaledVector(side,-sideGrip*reaction*(tire?tireSideForce(along,across,wheel.steers?tire.tail_slip_deg:tire.main_slip_deg):Math.tanh(4*across)));
       this.addForce(this.load,arm);
     }
     for(const point of this.airframePoints){

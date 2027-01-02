@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {patch,patchRoughness} from './Damage.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const paved=new Set(['runway','asphalt','bridge','road','concrete']);
@@ -80,3 +81,12 @@ export function steeringVectors(steer,normal,forward,side){
   side.crossVectors(forward,normal).normalize();
 }
 export function rollingCoefficient(gear,surface){return surfaceKind(surface)==='asphalt'?gear.rolling_friction_asphalt:gear.rolling_friction_grass;}
+
+// Share of the available side grip at a slip angle: linear at first, close to
+// the limit by twice `slipDeg`. The .25 m/s floor keeps a parked wheel stable.
+export function tireSideForce(along,across,slipDeg){
+  return Math.tanh(across/(Math.abs(along)*Math.tan(slipDeg*Math.PI/180)+.25));
+}
+// Asphalt is not uniform: each wheel meets its own cracks and grit. -1 to 1,
+// fixed by position, so the same path always gives the same roll.
+export const pavementGrain=(x,z)=>patchRoughness(patch(x,z))*2-1;
