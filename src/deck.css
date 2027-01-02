@@ -4,12 +4,12 @@
 .glyph{width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
 #briefing{position:fixed;inset:0;overflow:auto;font-size:clamp(14px,1vw,18px);--row:clamp(41px,5.4vh,60px);--gap:clamp(10px,1.7vh,24px);background:linear-gradient(90deg,#041425f5,#061b34e6 19%,#0a2644ba 33%,transparent 58%),linear-gradient(0deg,#05192ec9,transparent 32%,transparent 81%,#05192e66)}
 .hangar-top{position:absolute;inset:4vh 2vw auto;z-index:1;pointer-events:none}
-.hangar-tools,.weather-row,.weather-row label,.choices,.directions,.tabs,.presets,.spin,.velocity label,#briefing button,#panel button[data-tab]{display:flex;align-items:center;gap:.52em;justify-content:center}
+.hangar-tools,.weather-row,.weather-row label,.choices,.tabs,.presets,.spin,.velocity label,#briefing button,#panel button[data-tab]{display:flex;align-items:center;gap:.52em;justify-content:center}
 #badge-count,.overline,#mode-link,.weather-row .glyph,#mps{color:var(--sky)}
 .hangar-tools{pointer-events:auto;margin-left:auto}
 #briefing button,#panel button{font-weight:650;border-radius:5px}
 #briefing button:not(.primary),.weather-row label,#panel button:not(.primary){min-height:36px}
-.hangar-tools button,.choices button,.weather-row label,.directions button,#calm,.presets button,.deck-footer button:not(.primary),#close{border:1px solid var(--line);background:#0d2b4b7d;padding:0 .85em}
+.hangar-tools button,.choices button,.weather-row label,.wind-kind,.presets button,.deck-footer button:not(.primary),#close{border:1px solid var(--line);background:#0d2b4b7d;padding:0 .85em}
 .hangar-tools button{background:#071b32e0;height:42px}
 #orbit-pad{position:absolute;inset:0 0 0 41%;touch-action:none;cursor:grab}
 #orbit-pad:active{cursor:grabbing}
@@ -25,22 +25,36 @@ h1{width:min(59%,264px);margin:0 0 18px}
 .pair small,.under{color:var(--muted);font-weight:400;font-size:.84em}
 .pair small{margin-left:.55em}
 .pair button,.under button{font-size:.9em;padding:0 3px}
-.choices button,.weather-row label,.directions button,.presets button{flex:1;padding:0;min-width:0;height:var(--row);font-size:.94em}
+.choices button,.weather-row label,.presets button{flex:1;padding:0;min-width:0;height:var(--row);font-size:.94em}
 .choices button{flex:auto}
 .weather-row label{padding:0 .6em 0 .9em;border-radius:5px}
 .weather-row select{background:none;border:0;flex:1;padding:0;height:100%;cursor:pointer;width:0;max-width:none}
 option{background:#0d2740;color:#fff}
-.directions{gap:4px}
-.directions button,#calm{height:35px;font-size:.9em}
-#headwind{color:#d0e3f4}
 #briefing button:not(.primary):hover,#panel button:not(.primary):hover,.weather-row label:hover{background:#fff2}
-#briefing [aria-pressed=true],#panel #wind-panel [aria-pressed=true],#headwind[aria-pressed=true]{color:var(--sky);border-color:var(--sky);background:#58b9ff38;box-shadow:inset 0 0 0 1px #6baadd44}
-#wind-panel #headwind[aria-pressed=true]{padding:0 8px}
+#briefing [aria-pressed=true]{color:var(--sky);border-color:var(--sky);background:#58b9ff38;box-shadow:inset 0 0 0 1px #6baadd44}
 .velocity{margin:5px 0;gap:.7em;font-size:.94em}
 .velocity label{gap:2px}
 input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 #wind-speed{flex:1;min-width:45px;width:0;height:28px;cursor:pointer}
-#components{font-size:.83em;color:#d8e7f5}
+#components{font-size:.86em;color:#d8e7f5;font-variant-numeric:tabular-nums}
+.wind-row{display:flex;align-items:center;gap:.9em}
+.wind-settings{flex:1;min-width:0}
+.wind-kind{border-radius:5px;height:var(--row,38px);flex:none}
+#wind-panel .wind-kind{padding:0 .5em 0 .7em}
+#wind-panel .wind-kind select{background:none;border:0;height:100%;padding:0;cursor:pointer;max-width:none;text-align:left;font-weight:650}
+#wind-compass{flex:none;width:clamp(76px,6.4em,112px);aspect-ratio:1;border-radius:50%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#wind-compass:active{cursor:grabbing}
+#wind-compass svg{display:block;width:100%;height:100%;overflow:visible}
+#wind-compass .ring{fill:#0d2b4bb8;stroke:#d8edff88;stroke-width:1.5}
+#wind-compass:hover .ring{fill:#1c456ec4;stroke:var(--sky)}
+#wind-compass .ticks{stroke:#d8edffaa;stroke-width:1.5}
+#wind-compass .strip{fill:#8c9aa6;opacity:.6}
+#wind-compass .centre{stroke:#fff;stroke-width:1.2;stroke-dasharray:6 5;opacity:.8}
+#wind-compass text{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:#0d2b4b;stroke-width:3px}
+#wind-arrow{fill:var(--sky);stroke:#061b34;stroke-width:2;stroke-linejoin:round;paint-order:stroke}
+#wind-compass .still{display:none;fill:#d8edff}
+#wind-compass.calm #wind-arrow{display:none}
+#wind-compass.calm .still{display:block}
 .primary{background:linear-gradient(108deg,#bce9ff,#6baadd);color:#061b34;font-weight:bold}
 .primary:hover{filter:brightness(1.08)}
 #launch{width:100%;height:calc(var(--row)*1.3);margin:var(--gap) 0 6px;font-size:1.21em}
@@ -86,7 +100,7 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
  .brief-left h1{position:absolute;top:0;width:min(41%,105px)}
  .field-info+.pair{justify-content:end;min-height:42px}
  .field-info+.pair b{display:none}
- #briefing #mode-link,#briefing #headwind{background:#071e35d9;padding:0 .6em}
+ #briefing #mode-link{background:#071e35d9;padding:0 .6em}
 }
 #panel{width:100%;height:100%;max-width:none;max-height:none;padding:4vh max(4vw,(100vw - 1500px)/2);border:0;border-radius:0;background:radial-gradient(ellipse at 84% 10%,#1e4670e8,transparent 70%),#051629f5;font-size:clamp(14px,1vw,17px);overflow:hidden}
 #panel[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:3vh}
@@ -126,8 +140,6 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 #options output{width:4ch;color:var(--sky)}
 #wind-menu{margin:1em 0}
 #wind-menu .pair{margin:0 0 .4em}
-#wind-menu .directions{gap:6px}
-#components{margin-top:.6em}
 #wind-menu .velocity{margin:.3em 0}
 .deck-footer{border-top:1px solid var(--line);padding-top:2vh}
 .deck-footer button,.presets button{padding:.65em 1.4em;height:auto}
@@ -163,7 +175,6 @@ input[type=checkbox]{width:17px;height:17px;cursor:pointer}
  .deck-footer button,.presets button{font-size:13px;padding:8px}
  #milestones>div{font-size:12px}
  #panel #wind-panel{font-size:13px}
- #wind-menu .directions{gap:3px}
 }
 @media(max-height:500px){
  #condition{top:53px;transform:scale(.85);transform-origin:top left}

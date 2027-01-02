@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {components,GustCycle} from '../src/environment/WindControl.js';
+import {components,GustCycle,windFrom,snapWind} from '../src/environment/WindControl.js';
 import {WindField,MAX_WIND_MPS,MAX_GUST_MPS} from '../src/environment/WindField.js';
 import {Vector3} from 'three';
 import {readSnapshot} from '../src/cloud/Preferences.js';
@@ -64,4 +64,15 @@ test('steady wind stays within 10 m/s and gusts within 15, altitude and turbulen
 test('a profile saved with more than 10 m/s still loads',()=>{
   const wind={speed:11.5,from:90,pattern:'gust'};
   assert.ok(readSnapshot({version:1,values:{'sagot.wind':wind}}).has('sagot.wind'));
+});
+
+test('the dial arrow points where the wind goes and snaps to eight bearings',()=>{
+  assert.equal(windFrom(0,1,47),0); // arrow down: from the north
+  assert.equal(windFrom(-1,0,47),90); // arrow left: from the east
+  assert.equal(windFrom(0,-1,47),180);
+  assert.equal(windFrom(1,0,47),270);
+  assert.equal(windFrom(-1,1,47),47); // along the runway: a true headwind
+  assert.equal(windFrom(1,-1,47),225);
+  assert.equal(snapWind(-45,47),315);
+  assert.equal(snapWind(360,47),0);
 });

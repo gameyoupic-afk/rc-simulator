@@ -24,7 +24,7 @@ try{
     await page.click(`[data-aircraft="${id}"]`);
     await page.waitForFunction(id=>sagotAirfield.flight.config?.aircraft_id===id&&sagotAirfield.aircraft.userData.loaded,id,{timeout:60000});
     assert.equal(await page.evaluate(()=>sagotAirfield.flight.strips.length),12);
-    await page.locator('#calm').click();
+    await page.selectOption('#wind-pattern','calm');
     await page.screenshot({path:'captures/'+id+'-home.png'});
     await page.locator('#launch').click();
     await page.waitForFunction(()=>sagotAirfield.flight.time>.05,null,{timeout:60000});

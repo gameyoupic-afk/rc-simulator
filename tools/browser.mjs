@@ -22,6 +22,8 @@ try {
   await page.waitForFunction(()=>window.sagotAirfield?.aircraft.userData.loaded&&window.sagotAirfield.scene.getObjectByName('Copernicus GLO-30 • visual background'),null,{timeout:18000});
   await page.waitForTimeout(1300);
   await mkdir('captures',{recursive:true});
+  // The arrow points where the wind goes: down is a north wind, left an east wind.
+  const dialPoint=async(x,y)=>{const {width}=await page.locator('#wind-compass').boundingBox();return {x:width*(.5+x),y:width*(.5+y)};};
   const shot=async name=>page.screenshot({path:'captures/'+tag+name+'.jpg',quality:92});
   assert.equal(await page.locator('#stick-mode input:checked').inputValue(),'1');
   await page.waitForSelector('#radio canvas[aria-label*="MODE 1"]',{state:'attached',timeout:14000});
@@ -243,10 +245,10 @@ try {
     await page.click('#back-home');
     await page.waitForSelector('#launch');
     await page.click('[data-camera="1"]');
-    await page.click('#calm');
-    await page.click('[data-pattern="random"]');
+    await page.selectOption('#wind-pattern','calm');
+    await page.selectOption('#wind-pattern','random');
     await page.fill('#wind-speed','3.5');
-    await page.click('.directions button[title="북풍 0°"]');
+    await page.click('#wind-compass',{position:await dialPoint(0,.35)});
     await page.waitForTimeout(380);
     await shot('-wind-mobile');
     await page.setViewportSize({width:1920,height:1080});
@@ -272,8 +274,8 @@ try {
     const stopped=await page.evaluate(()=>window.sagotAirfield.stats.wind);
     await page.waitForTimeout(250);
     assert.deepEqual(await page.evaluate(()=>window.sagotAirfield.stats.wind),stopped);
-    await page.click('[data-pattern="steady"]');
-    await page.click('.directions button[title="동풍 90°"]');
+    await page.selectOption('#wind-pattern','steady');
+    await page.click('#wind-compass',{position:await dialPoint(-.35,0)});
     await page.click('#continue');
     await page.waitForTimeout(1050);
     assert(await page.evaluate(()=>{
@@ -282,7 +284,7 @@ try {
       return Math.sin(angle)<-.999 && stats.wind.directionDeg===90 && stats.wind.gustMps===0;
     }));
     await page.click('#setup');
-    await page.click('#calm');
+    await page.selectOption('#wind-pattern','calm');
     await page.click('#continue');
     await page.waitForFunction(()=>document.querySelector('#windDir').textContent==='무풍');
     assert.equal(await page.locator('#wind').textContent(),'0.0');

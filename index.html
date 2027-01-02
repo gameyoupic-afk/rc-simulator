@@ -106,12 +106,22 @@
     </div>
     <div id="wind-home">
       <div id="wind-panel">
-        <div class="pair"><b>풍향 <small>불어오는 방향</small></b><button id="headwind">활주로 정면 047°</button></div>
-        <div class="directions" role="group" aria-label="불어오는 방향"></div>
-        <div class="velocity"><b>풍속</b><input id="wind-speed" type="range" min="0" max="10" step="0.1" value="2.2" aria-label="풍속 m/s"><output for="wind-speed" id="mps"></output>
+        <div class="pair"><b>바람 <small>화살표는 바람이 불어 가는 쪽</small></b></div>
+        <div class="wind-row">
+          <div id="wind-compass" role="slider" tabindex="0" aria-label="바람 방향" aria-valuemin="0" aria-valuemax="359" title="누르거나 돌려서 바람 방향 선택">
+            <svg viewBox="-50 -50 100 100" aria-hidden="true">
+              <circle class="ring" r="46"/><path class="ticks"/>
+              <g id="wind-runway"><path class="strip" d="M-6-36H6V36H-6Z"/><path class="centre" d="M0-31V31"/></g>
+              <text y="-37">N</text>
+              <path id="wind-arrow" d="M0-34 15-10 5-15V30H-5V-15L-15-10Z"/>
+              <circle class="still" r="6"/>
+            </svg>
+          </div>
+          <div class="wind-settings">
+            <div class="velocity"><label class="wind-kind"><select id="wind-pattern" aria-label="바람 종류"><option value="calm">무풍</option><option value="steady">일정풍</option><option value="gust">돌풍</option><option value="random">똥바람</option></select></label><input id="wind-speed" type="range" min="0" max="10" step="0.1" value="2.2" aria-label="바람 세기 m/s"><output for="wind-speed" id="mps"></output></div>
+            <div id="components"></div>
+          </div>
         </div>
-        <div class="directions patterns" aria-label="바람 종류"><button id="calm">무풍</button><button data-pattern="steady">일정풍</button><button data-pattern="gust">돌풍</button><button data-pattern="random" title="불규칙한 간격으로 임의 방향에서 짧은 돌풍">똥바람</button></div>
-        <div id="components"></div>
       </div>
     </div>
     <button class="primary" id="launch">비행 시작 <svg class="glyph" aria-hidden="true"><use href="#chev"/></svg></button>
@@ -268,7 +278,7 @@
       <dt>M / F / H</dt><dd>소리 / 성능 / 조작법</dd>
     </dl>
     <p>터치 기본값은 Mode 1입니다. 왼쪽은 피치와 러더, 오른쪽은 스로틀과 롤입니다. Mode 2에서는 세로축이 바뀝니다. USB 조종기는 송신기 탭에서 설정하세요.</p>
-    <p>풍향 숫자는 바람이 불어오는 쪽입니다. 화살표는 북쪽을 위로 놓고 바람이 가는 쪽을 가리킵니다. 똥바람은 무작위 방향에서 짧게 불어옵니다.</p>
+    <p>바람은 둥근 그림을 누르거나 돌려 방향을 정합니다. 그림의 띠는 활주로입니다. 풍향 이름과 숫자는 바람이 불어오는 쪽입니다. 화살표는 북쪽을 위로 놓고 바람이 가는 쪽을 가리킵니다. 똥바람은 무작위 방향에서 짧게 불어옵니다.</p>
     <p>반경 800 m 훈련 구역입니다. 지형과 기체 공력에는 추정값이 포함됩니다.</p>
       </div>
       <div data-page id="records" hidden>
