@@ -40,6 +40,22 @@ test('movement and stored values are checked',()=>{
   assert.deepEqual(parseAssignment('button:1'),{input:'button:1',latched:false,stages:[0,1,2]});
 });
 
+test('two switches with swapped names trade places on every aircraft',t=>{
+  const values=storage(t);
+  Object.defineProperty(localStorage,'length',{get:()=>values.size});localStorage.key=i=>[...values.keys()][i];
+  values.set('sagot.tx.craftswitches.v1.other/A',JSON.stringify({gear:'axis:4,s210',rate:'button:1'}));
+  values.set('sagot.tx.craftswitches.v1.other/B',JSON.stringify({gear:'axis:4'}));
+  const pad=device(),s=new AircraftSwitches({aircraft:'mine',currentPad:()=>pad,placeName:()=>'',settings:{axis:{roll:0,pitch:1,yaw:3,throttle:2}}},()=>true,new EventTarget());
+  s.load(pad);s.assign('gear','axis:4');s.assign('flap','axis:5');
+  s.exchange(['axis:4'],['axis:5','button:2']);
+  assert.deepEqual([s.mapping.gear,s.mapping.flap],['axis:5','axis:4']);
+  assert.deepEqual(s.modes.gear.stages,[2,1,0]);
+  const read=k=>JSON.parse(values.get('sagot.tx.craftswitches.v1.'+k));
+  assert.deepEqual(read('mine/A'),{gear:'axis:5,s210',flap:'axis:4'});
+  assert.deepEqual(read('other/A'),{gear:'axis:5,s210',rate:'button:1'});
+  assert.deepEqual(read('other/B'),{gear:'axis:4'});
+});
+
 test('one switch never works two functions, also in settings saved earlier',t=>{
   const values=storage(t);
   values.set('sagot.tx.switches.v1.A',JSON.stringify({flap:'button:1',gear:'button:1',rate:'axis:2',gyro:'axis:5'}));

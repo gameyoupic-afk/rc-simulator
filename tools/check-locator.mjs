@@ -66,7 +66,7 @@ try{
     await says('SD를 한 번 움직이세요');
     await page.waitForTimeout(400);
     await axis(4,1);
-    await says('기어에 쓰는 스위치입니다');
+    await says('기어에 쓰는 SC 스위치로 등록되어');
     assert.equal((await mapping()).flap,'');
     await axis(5,0);
     await says('플랩 → SD · 3단. 위 플랩 올림, 중간 플랩 1단, 아래 플랩 2단');
@@ -78,6 +78,33 @@ try{
     await shot('owner');
     await axis(4,-1);await part('기어','SC 위');assert.ok(await page.evaluate(()=>document.querySelector('.tx-spots').hidden));await shot('gear');
     await axis(4,1);await part('기어','SC 아래');
+    // Wrong names are put right in one step; the functions keep their names.
+    await axis(4,0);await part('기어','SC 중간');
+    await page.selectOption('#tx-locate select','SD');
+    await says('SC와 SD의 이름을 맞바꿨습니다. 기어 → SC, 플랩 → SD');
+    assert.deepEqual([(await mapping()).gear,(await mapping()).flap],['axis:5','axis:4']);
+    await shot('renamed');
+    await axis(4,1);await part('플랩','SD 아래');
+    assert.equal(await page.textContent('[data-switch=flap]>small'),'아래 · 2단');
+    await page.selectOption('#tx-locate select','SC');await says('맞바꿨습니다');
+    // Connecting SD again with the switch known as SC.
+    await page.click('[data-switch=flap] [data-more]');await page.click('[data-switch=flap] [data-relink]');
+    await says('SD를 한 번');await page.waitForTimeout(400);await axis(4,-1);await says('실제로 SD였다면');
+    await page.selectOption('#tx-locate select','SD');await says('맞바꿨습니다');
+    assert.deepEqual([(await mapping()).gear,(await mapping()).flap],['axis:5','axis:4']);
+    await page.waitForTimeout(300);await axis(4,0);await part('플랩','SD 중간');
+    await page.selectOption('#tx-locate select','SC');await says('맞바꿨습니다');
+    await page.click('[data-switch=flap] [data-more]');
+    // Two switches chosen before either is moved are asked for in that order.
+    await page.selectOption(sel('gyro'),'place:SE');await page.selectOption(sel('brake'),'place:SG');
+    await says('SE를 한 번.*다음은 SG');await shot('order');await page.waitForTimeout(400);
+    await axis(6,1);await says('SG를 한 번|SG도 한 번');await page.waitForTimeout(400);await axis(7,-1);await says('브레이크 → SG');
+    assert.deepEqual([(await mapping()).gyro,(await mapping()).brake],['axis:6','axis:7']);
+    await page.click('#reset-radio');await page.click('#reset-radio');
+    await page.evaluate(()=>{for(const k of Object.keys(localStorage))if(k.startsWith('sagot.tx.places'))localStorage.setItem(k,JSON.stringify({'axis:4':'SC','axis:5':'SD'}));});
+    await axis(6,0);await axis(7,0);await axis(4,1);await axis(5,0);await open();
+    await page.waitForFunction(()=>!document.querySelector('[data-aircraft-switch=gear]').disabled);
+    await page.selectOption(sel('gear'),'place:SC');await page.selectOption(sel('flap'),'place:SD');await says('플랩 → SD');
     // Gear to another switch: its old one is free at once, also for the flaps,
     // and the gear still gets the new one when that is moved.
     await page.selectOption(sel('gear'),'place:SA');await says('SA를 한 번 움직이세요');

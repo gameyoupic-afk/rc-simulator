@@ -62,6 +62,10 @@ export class Preferences {
     if(this.values)return this.values.get(key)??null;
     return localStorage.getItem(key);
   }
+  keys(prefix){
+    const all=this.values?[...this.values.keys()]:Array.from({length:localStorage.length},(_,i)=>localStorage.key(i));
+    return all.filter(key=>key.startsWith(prefix));
+  }
   setItem(key,raw){
     if(!this.values){localStorage.setItem(key,raw);return;}
     if(this.values.get(key)===raw)return;

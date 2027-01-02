@@ -14,7 +14,7 @@ export class InputLocator {
   constructor(radio,tx,root,switchMap){
     this.radio=radio;this.tx=tx;
     this.map={};this.guess={};this.note='';
-    // Functions whose new switch still has to be moved once, latest last.
+    // Functions whose new switch still has to be moved once, in the order chosen.
     this.waiting=new Map();
     this.marker=document.createElement('div');
     this.marker.className='tx-marker';this.marker.hidden=true;
@@ -24,9 +24,12 @@ export class InputLocator {
     this.nameTag=document.createElement('div');this.nameTag.className='tx-tag';this.nameTag.hidden=true;
     this.showModel();
     radio.onModelChange=()=>{this.showModel();this.waiting.clear();this.clear();this.names();this.tx.renderSettings();this.render();};
-    root.innerHTML='<p role="status"></p>';
+    root.innerHTML='<p role="status"></p><label hidden>실물과 다르면 이름 고치기 <select aria-label="방금 움직인 스위치의 이름"></select></label>';
     this.root=root;
     this.status=root.querySelector('p');
+    // The switch that moved last, and its name for correction.
+    this.namer=root.querySelector('label');
+    this.namer.lastElementChild.onchange=e=>this.rename(this.last,e.target.value);
     // Switches and sticks on one side, the aircraft that answers them beside.
     const check=document.createElement('div'),left=document.createElement('div');
     check.className='tx-check';
@@ -80,9 +83,9 @@ export class InputLocator {
     this.controls=new Map(controls.map(c=>[c.id,c]));
     this.switchList=controls.filter(c=>!c.stick);
     this.spots.replaceChildren();
-    for(const {id,kind,at,dot} of this.switchList){
+    for(const {id,at,dot} of this.switchList){
       const spot=document.createElement('button');
-      spot.type='button';spot.dataset.spot=id;spot.textContent=kind?.[0]??'';
+      spot.type='button';spot.dataset.spot=id;spot.textContent=id;
       spot.title=this.title(id);
       spot.setAttribute('aria-label',spot.title);
       const [x,y]=dot??at;
@@ -132,6 +135,7 @@ export class InputLocator {
     if(loaded&&this.device===before){this.waiting.clear();this.clear();}
     if(loaded||this.device!==before)this.render();
     this.radio.levers=pad?this.levers(pad):{};
+    this.showPositions(pad);
     if(!pad)return;
     if(this.tx.sweep){
       if(this.linking)this.pause();
@@ -146,7 +150,7 @@ export class InputLocator {
     if(this.linking){this.detect(moved,state,now);return;}
     if(moved.length){
       this.baseline=state;
-      this.live={key:moved[0].key,until:now+liveTime};
+      this.live={key:moved[0].key,until:now+liveTime};this.last=moved[0].key;
       this.render();
     }else if(this.live&&now>this.live.until){this.live=null;this.render();}
   }
@@ -161,8 +165,58 @@ export class InputLocator {
     if(!this.marker.hidden&&lit in found&&!this.controls.get(lit).stick)this.tag(lit,found[lit]);
     return found;
   }
+  // What each switch does right now, beside its row.
+  showPositions(pad){
+    for(const {key,row,name} of this.rows){
+      const input=this.switches?.mapping[key],mode=this.switches?.modes[key],hint=row.querySelector(':scope>small');
+      let text='키보드 '+keyboard[key];
+      if(this.waiting.has(key))text=this.linking?.key===key?'지금 움직이세요':'다음 차례';
+      else if(pad&&input&&mode?.latched){
+        const [kind,n]=input.split(':'),raw=kind==='axis'?pad.axes[n]:pad.buttons[n]?.pressed?1:-1;
+        const at=raw<-.45?0:raw>.45?2:1;
+        text=this.endNames(this.map[input])[at]+' · '+this.choices(key)[mode.stages[at]].replace(name+' ','');
+      }
+      if(hint.textContent!==text)hint.textContent=text;
+      hint.title='키보드 '+keyboard[key];
+    }
+  }
+  endNames(id){
+    const kind=this.controls.get(id)?.kind;
+    return kind==='누름'?['뗌','','누름']:kind?['위','중간','아래']:['한쪽 끝','중간','반대쪽 끝'];
+  }
+  // Corrects the name of a switch. If another one had that name the two trade,
+  // and the functions stay with the names chosen for them.
+  rename(input,id){
+    const from=this.map[input],{linking}=this;
+    if(!input||!id||id===from||!this.controls.has(id))return;
+    const mine=from?this.inputsOf(from):[input],others=this.inputsOf(id);
+    for(const i of others)if(from)this.map[i]=from;else delete this.map[i];
+    for(const i of mine)this.map[i]=id;
+    this.saveNames();
+    const moved=[];
+    if(others.length){
+      this.switches.exchange(mine,others);
+      for(const w of this.waiting.values())if(mine.includes(w.old.input))w.old.input=others[0];else if(others.includes(w.old.input))w.old.input=mine[0];
+    }else if(linking?.id===id&&from){
+      // The switch asked for was known under a wrong name: what used it now
+      // waits for the real one.
+      const owner=Object.keys(functions).find(k=>mine.includes(this.switches.mapping[k]));
+      if(owner)moved.push([owner,from]);
+    }
+    this.clear();
+    for(const [key,name] of moved)this.waiting.set(key,{id:name,old:this.switches.release(key)});
+    for(const [key,w] of [...this.waiting])if(this.inputsOf(w.id).length)this.assign(key,w.id,this.inputsOf(w.id));
+    const now=Object.keys(functions).filter(k=>[id,from].includes(this.map[this.switches.mapping[k]])).map(k=>functions[k]+' → '+this.map[this.switches.mapping[k]]);
+    this.note=(others.length&&from?`${from}와 ${id}의 이름을 맞바꿨습니다.`:`이 스위치를 ${id}로 바꿨습니다.`)+(now.length?' '+now.join(', ')+'.':'');
+    this.last=input;
+    this.resume();
+    this.tx.renderSettings();this.render();
+  }
+  saveNames(){
+    try{preferences.setItem(storagePrefix+this.device,JSON.stringify({...this.otherNames,...this.map}));}catch{ /* Session only. */ }
+  }
   tag(id,at){
-    const {name,kind}=this.controls.get(id),text=name+(at===undefined?'':' '+(kind==='누름'?['뗌','','누름']:kind?['위','중간','아래']:['한쪽 끝','중간','반대쪽 끝'])[at+1]);
+    const {name}=this.controls.get(id),text=name+(at===undefined?'':' '+this.endNames(id)[at+1]);
     if(this.marker.dataset.tag===text)return;
     this.marker.dataset.tag=this.nameTag.textContent=text;
     const [x,y]=this.controls.get(id).at;
@@ -197,7 +251,7 @@ export class InputLocator {
   }
   // Asks for the next switch that still has to be moved.
   resume(){
-    const next=[...this.waiting].at(-1);
+    const [next]=this.waiting;
     if(!next||this.linking)return;
     const [key,{id}]=next;
     this.linking={key,id,since:performance.now()};
@@ -227,14 +281,16 @@ export class InputLocator {
     const owner=Object.keys(functions).find(k=>k!==key&&inputs.includes(mapping[k]));
     if(owner){
       Object.assign(linking,{seen:null,until:null,since:now});
-      this.note=`방금 움직인 것은 ${functions[owner]}에 쓰는 스위치입니다. ${this.controls.get(id).name}를 움직이세요.`;
+      this.note=`방금 움직인 것은 ${functions[owner]}에 쓰는 ${this.controls.get(this.map[mapping[owner]])?.name??''} 스위치로 등록되어 있습니다. ${this.controls.get(id).name}를 움직이세요. 실제로 ${this.controls.get(id).name}였다면 아래에서 이름을 고치세요.`;
+      this.last=mapping[owner];
       this.render();
       return;
     }
     for(const old of this.inputsOf(id))delete this.map[old];
     for(const input of inputs)this.map[input]=id;
-    try{preferences.setItem(storagePrefix+this.device,JSON.stringify({...this.otherNames,...this.map}));}catch{ /* Session only. */ }
+    this.saveNames();
     this.assign(key,id,inputs);
+    this.last=this.switches.mapping[key];
     this.tx.renderSettings();
   }
   assign(key,id,inputs){
@@ -267,8 +323,7 @@ export class InputLocator {
   // Positions this input can report, with their names.
   positions(key){
     const input=this.switches.mapping[key],kind=this.controls.get(this.map[input])?.kind;
-    const ends=kind==='누름'?['뗌','','누름']:kind?['위','중간','아래']:['한쪽 끝','중간','반대쪽 끝'];
-    return ends.map((name,i)=>({name,i})).filter(({i})=>i!==1||input.startsWith('axis')&&kind!=='2단'&&kind!=='누름');
+    return this.endNames(this.map[input]).map((name,i)=>({name,i})).filter(({i})=>i!==1||input.startsWith('axis')&&kind!=='2단'&&kind!=='누름');
   }
   summary(key){
     const mode=this.switches.modes[key],choices=this.choices(key);
@@ -315,7 +370,7 @@ export class InputLocator {
     };
   }
   label(input){return this.map[input]?this.title(this.map[input]):this.controls.get(this.guess[input])?.name??inputName(input)+' (이름 미지정)';}
-  clear(){this.linking=this.selected=this.row=this.live=this.baseline=null;this.note='';}
+  clear(){this.linking=this.selected=this.row=this.live=this.baseline=this.last=null;this.note='';}
   // Stops listening for now; the prompt returns with the settings tab.
   pause(){this.clear();this.render();}
   // Gives the function its former switch back, if nothing else took it.
@@ -332,7 +387,7 @@ export class InputLocator {
     if(linking){
       place=linking.id;
       if(linking.helped)text=`${this.controls.get(place).name}의 움직임이 들어오지 않습니다. ${this.radio.model.channelHint(place,'CH5~CH8')}하세요.`;
-      else if(!this.note)text=`조종기의 ${this.controls.get(place).name}를 한 번 움직이세요. 처음 한 번만 하면 됩니다.`;
+      else if(!this.note)text=`조종기의 ${this.controls.get(place).name}를 한 번 움직이세요. 처음 한 번만 하면 됩니다.`+(this.waiting.size>1?` 다음은 ${[...this.waiting.values()].slice(1).map(w=>w.id).join(', ')}입니다.`:'');
     }else{
       const input=this.live?.key??(this.row?mapping[this.row]:this.selected);
       if(input){
@@ -364,7 +419,16 @@ export class InputLocator {
       row.querySelector('[data-cancel-link]').hidden=!active;
       this.details(key);
     }
-    // Number of positions of every switch while a row is in use. They make way
+    this.namer.hidden=!this.last;
+    if(this.last){
+      const select=this.namer.lastElementChild,name=this.map[this.last]??'',signature=this.radio.model.name+!!name;
+      if(select.dataset.signature!==signature){
+        select.replaceChildren(...name?[]:[new Option('이름 없음','')],...this.switchList.map(c=>new Option(this.title(c.id),c.id)));
+        select.dataset.signature=signature;
+      }
+      if(select.value!==name)select.value=name;
+    }
+    // Names of the switches on the picture while a row is in use. They make way
     // for a lever that is being moved.
     this.spots.hidden=!this.device||!this.row||!!linking||!!this.live;
     this.radio.host.setAttribute('role',this.spots.hidden?'img':'group');
