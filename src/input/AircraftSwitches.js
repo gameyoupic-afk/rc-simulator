@@ -81,6 +81,31 @@ export class AircraftSwitches {
     this.save();
     return old;
   }
+  // Two switches had each other's name. Whatever was set to one of them moves to
+  // the other, for every aircraft on this device, so the chosen names stay.
+  exchange(a,b){
+    const device=this.tx.currentPad()?.id,best=list=>list.find(i=>i.startsWith('axis'))??list[0];
+    if(!device||!a.length||!b.length)return;
+    const other=input=>a.includes(input)?best(b):b.includes(input)?best(a):null;
+    for(const store of [storagePrefix+device,...preferences.keys(craftPrefix).filter(k=>k.endsWith('/'+device))]){
+      try{
+        const saved=JSON.parse(preferences.getItem(store));
+        if(!validSwitches(saved))continue;
+        for(const [key,value] of Object.entries(saved)){
+          const {input,latched}=parseAssignment(value),to=other(input);
+          if(!to)continue;
+          const stages=value.match(/,s[0-2]{3}$/)?.[0]??'';
+          saved[key]=to+(latched&&to.startsWith('button')?',on':'')+stages;
+        }
+        preferences.setItem(store,JSON.stringify(saved));
+      }catch{ /* Session only. */ }
+    }
+    for(const key of Object.keys(this.mapping)){
+      const to=other(this.mapping[key]);
+      if(to){this.mapping[key]=to;if(to.startsWith('axis'))this.modes[key].latched=true;}
+    }
+    this.previous={};
+  }
   clear(){
     for(const key of Object.keys(this.mapping))this.mapping[key]='';
     this.modes={};this.previous={};
