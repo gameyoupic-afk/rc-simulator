@@ -31,7 +31,7 @@ export class ControlSurfaces {
       if(control||gear||door||steer)node.userData.rest={position:rest.position,quaternion:rest.quaternion};
       if(control)this.surfaces.push({...rest,axis:new Vector3(...axis),key:control==='aileron'?(side<0?'aileronLeft':'aileronRight'):control});
       if(gear)this.legs.push({...rest,...gear,axis:new Vector3(...gear.axis)});
-      if(door)this.doors.push({...rest,axis:new Vector3(...door.axis),angle:door.angle});
+      if(door)this.doors.push({...rest,axis:new Vector3(...door.axis),angle:door.angle,fit:door.fit??1});
       if(stowed)this.stowed.push(node);
       if(steer)this.wheels.push({...rest,turn:steer});
     });
@@ -42,7 +42,10 @@ export class ControlSurfaces {
     const stroke=1-clamp(flight.gearExtension??1,0,1);
     // Doors wait for the leg: last to close, first to open.
     const up=smooth(this.doors.length?Math.min(1,stroke/(1-DOOR_SHARE)):stroke),shut=smooth(clamp((stroke-1+DOOR_SHARE)/DOOR_SHARE,0,1));
-    for(const d of this.doors)d.node.quaternion.copy(d.quaternion).multiply(this.turn.setFromAxisAngle(d.axis,d.angle*shut));
+    for(const d of this.doors){
+      d.node.quaternion.copy(d.quaternion).multiply(this.turn.setFromAxisAngle(d.axis,d.angle*shut));
+      d.node.scale.y=1-(1-d.fit)*shut;
+    }
     for(const node of this.stowed)node.visible=up>=.998;
     // Same angle as the ground contact; a retracting nose wheel centres itself.
     const steer=flight.servos.yaw*(flight.p.ground_and_damage?.nose_or_tail_steering_max_deg??0)*RAD*(this.legs.some(l=>l.hide)?1-up:1);

@@ -133,11 +133,21 @@ test('Vulcan main gear doors hang open, wait for the leg and close flat under th
   doors.forEach((n,i)=>{const b=box(s,n);assert(b.lo.y>open[i].lo.y+.008&&b.hi.z>open[i].hi.z+.01,n);});
 });
 test('Corsair gear folds aft into the wing and four doors close under it',()=>{
-  const s=load(entryOf('corsair')),doors=Object.keys(s.nodes).filter(n=>n.startsWith('Gear_Door'));assert.equal(doors.length,4);
+  const s=load(entryOf('corsair')),doors=Object.keys(s.nodes).filter(n=>/^Gear_Door_(Inner|Outer)/.test(n));assert.equal(doors.length,4);
   s.rig.update(s.flight);const open=doors.map(n=>box(s,n));
   s.flight.gearExtension=0;s.rig.update(s.flight);
   doors.forEach((n,i)=>{const b=box(s,n);assert(b.hi.x-b.lo.x>.04&&b.lo.y>open[i].lo.y+.03,n);});
   for(const n of ['Gear_L','Gear_R']){const b=box(s,n);assert(!s.nodes[n].visible&&b.lo.y>.12&&b.hi.z>-.03,n+JSON.stringify(b));}
+});
+test('Corsair tail wheel folds aft into the fuselage in 3 s and its doors close',()=>{
+  const s=load(entryOf('corsair')),doors=['L','R'].flatMap(x=>['Gear_Door_Tail_'+x,'Gear_Door_Tail_Rod_'+x]);
+  s.rig.update(s.flight);const open=doors.map(n=>box(s,n)),down=box(s,'Tail_Wheel');
+  s.flight.reset(new Vector3(0,80,0));s.flight.velocity.set(0,0,-18);
+  let t=0;for(;s.flight.gearExtension>0&&t<9;t+=dt)s.flight.step(dt,{throttle:.5,gearDown:false},{});
+  assert(Math.abs(t-3)<.02,String(t));
+  s.rig.update(s.flight);const up=box(s,'Tail_Wheel');
+  assert(up.lo.y>down.lo.y+.06&&up.lo.z>down.hi.z-.01,JSON.stringify({down,up}));
+  doors.forEach((n,i)=>{const b=box(s,n);assert(b.lo.y>open[i].lo.y+.005&&Math.min(Math.abs(b.lo.x),Math.abs(b.hi.x))<.012,n+JSON.stringify(b));});
 });
 test('the drawn steering wheel turns by the ground contact angle and centres when stowed',()=>{
   for(const [id,name,turn] of [['angel','Tail_Wheel',1],['voodoo','Tail_Wheel',1],['vulcan','Nose_Wheel',-1],['corsair','Tail_Wheel',1]]){
@@ -145,7 +155,7 @@ test('the drawn steering wheel turns by the ground contact angle and centres whe
     s.flight.servos.yaw=1;s.rig.update(s.flight);
     assert(Math.abs(2*Math.asin(q.quaternion.y)*DEG-turn*max)<1e-6,id);
     assert.equal(Math.sign(s.flight.steeringWheel.arm.z),turn);
-    if(id==='vulcan'){s.flight.gearExtension=0;s.rig.update(s.flight);assert(Math.abs(q.quaternion.y)<1e-9);}
+    if(id==='vulcan'||id==='corsair'){s.flight.gearExtension=0;s.rig.update(s.flight);assert(Math.abs(q.quaternion.y)<1e-9);}
   }
 });
 test('right rudder turns every aircraft to the right while taxiing',()=>{

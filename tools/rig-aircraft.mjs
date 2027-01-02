@@ -25,7 +25,7 @@ function sideLine(a,b,inside){
   if(n[1]*inside[0]+n[2]*inside[1]<d){n=n.map(x=>-x);d=-d;}
   return {n,d};
 }
-const mirror=plane=>({...plane,n:[-plane.n[0],plane.n[1],plane.n[2]]});
+const mirror=plane=>({...plane,n:[-plane.n[0],plane.n[1],plane.n[2]]}),mirrored=(s,plane)=>s<0?mirror(plane):plane;
 
 // Wing or tail surface. hinge: two plan points, ends: [inner,outer] planes.
 function surface(name,control,{hinge,aft,ends,y},right=1){
@@ -113,13 +113,24 @@ const aircraft={
   ],gear:[
     // F4U legs swing aft while the wheel turns flat, on top of the leg.
     ...[-1,1].map(s=>({name:s<0?'Gear_L':'Gear_R',side:s,planes:[over(0,s*.185,s),over(0,s*.262,-s),over(2,-.24),sideLine([0,-.124],[.146,-.153],[.05,-.18]),over(1,.1415,-1)],
-      pivot:[s*.2155,.1415,-.163],wheel:[s*.2155,.0428,-.1785],stow:[0,0,1],face:1,lift:.0095,hide:true}))
+      pivot:[s*.2155,.1415,-.163],wheel:[s*.2155,.0428,-.1785],stow:[0,0,1],face:1,lift:.0095,hide:true})),
+    // The tail leg swings aft into the open bay of the scan (the user's real aircraft
+    // retracts it too). Its drag link turns about the rear cross bar and follows.
+    {name:'Gear_Tail_Link',side:0,shaped:true,planes:[over(2,.573),over(2,.6505,-1),over(0,-.0058),over(0,.0058,-1),sideLine([.2105,.573],[.2521,.6505],[.28,.6]),sideLine([.2195,.573],[.2611,.6505],[.2,.6])],
+      pivot:[0,.2545,.654],wheel:[0,.2145,.572],stow:[0,-.005,-1],lift:0},
+    {name:'Gear_Tail',side:0,planes:[over(2,.5391),over(2,.62,-1),over(0,-.0118),over(0,.0118,-1),sideLine([.257,.5495],[.18,.6085],[.2,.55]),over(1,.2575,-1)],
+      pivot:[0,.252,.545],wheel:[0,.172,.5935],stow:[0,0,1],lift:0}
   ],
-    // Only the two main legs retract; the tail wheel stays down and steers.
-    steer:[{name:'Tail_Wheel',planes:[over(0,-.0135),over(0,.0135,-1),over(2,.555),over(2,.625,-1),over(1,.192,-1)],pivot:[0,.192,.5785],turn:1}],
+    steer:[{name:'Tail_Wheel',parent:'Gear_Tail',planes:[over(0,-.0135),over(0,.0135,-1),over(2,.555),over(2,.625,-1),over(1,.192,-1)],pivot:[0,.192,.5785],turn:1}],
     doors:[-1,1].flatMap(s=>[['Inner',.140,.1655,.1535,1],['Outer',.2435,.2675,.2555,-1]].map(([n,a,b,x,turn])=>({name:'Gear_Door_'+n+(s<0?'_L':'_R'),
       planes:[over(0,s*a,s),over(0,s*b,-s),over(2,-.0865),over(2,.0575,-1),sideLine([.1405,-.067],[.1475,.055],[0,0])],
-      slot:[s*a,s*b,-.0865,.0575],pivot:[s*x,.1478+(turn<0?.0009:0),-.005],axis:unit([0,.085,1]),angle:s*turn*90})))}
+      slot:[s*a,s*b,-.0865,.0575],pivot:[s*x,.1478+(turn<0?.0009:0),-.005],axis:unit([0,.085,1]),angle:s*turn*90}))).concat([-1,1].flatMap(s=>{
+      // Tail doors and the rods behind them turn as one. Deeper than half the bay:
+      // drawn narrower as they close, so that they meet in the middle.
+      const hang={pivot:[s*.0166,.2282,.55],axis:unit([-s*.036,.164,1]),angle:-s*90,fit:.8},top=sideLine([.225,.54],[.2455,.6845],[.2,.6]);
+      return [{name:'Gear_Door_Tail'+(s<0?'_L':'_R'),planes:[over(2,.4967),over(2,.598,-1),mirrored(s,planLine([.004,.498],[.0098,.56],[.02,.55])),over(0,s*.0235,-s),over(1,.18),top],slot:[s*.0126,s*.0212,.53,.598],...hang},
+        {name:'Gear_Door_Tail_Rod'+(s<0?'_L':'_R'),planes:[over(2,.5955),over(2,.6845,-1),mirrored(s,planLine([.009,.598],[.0055,.69],[.02,.65])),over(0,s*.0235,-s),over(1,.195),top],slot:[s*.0122,s*.0178,.598,.616],...hang}];
+    }))}
 };
 
 // Growable copy of the mesh. New corners keep interpolated paint and normals.
@@ -264,9 +275,11 @@ export function build(spec,source){
       const s=skin.take(body,door.planes),top=s.cuts.at(-1);body=s.rest;
       plugs(skin,top,s.kept,[0,1,0]);
       // A plain strip closes the slot that the door root leaves in the wing.
-      const [xa,xb,za,zb]=door.slot,{n,d}=door.planes.at(-1),on=(x,z)=>[x,(d-n[0]*x-n[2]*z)/n[1]+.0004,z],v=top[0][0],down=[0,-1,0];
-      skin.quad(body,v,v,[on(xa,za),on(xa,zb)],[on(xb,za),on(xb,zb)],[down,down],[down,down],down);
-      pieces.push({name:door.name,faces:s.kept,origin:door.pivot,extras:{door:{axis:door.axis,angle:door.angle*Math.PI/180}}});
+      if(door.slot){
+        const [xa,xb,za,zb]=door.slot,{n,d}=door.planes.at(-1),on=(x,z)=>[x,(d-n[0]*x-n[2]*z)/n[1]+.0004,z],mid=on((xa+xb)/2,(za+zb)/2),far=i=>len(sub(skin.p[i],mid)),v=top.flat().reduce((a,b)=>far(b)<far(a)?b:a),down=[0,-1,0];
+        skin.quad(body,v,v,[on(xa,za),on(xa,zb)],[on(xb,za),on(xb,zb)],[down,down],[down,down],down);
+      }
+      pieces.push({name:door.name,faces:s.kept,origin:door.pivot,extras:{door:{axis:door.axis,angle:door.angle*Math.PI/180,...(door.fit?{fit:door.fit}:{})}}});
       continue;
     }
     const line=sub(door.to,door.from),across=unit([line[2],0,-line[0]]),along=unit([line[0],0,line[2]]),mid=dot(across,door.from);
@@ -290,7 +303,7 @@ export function build(spec,source){
     plugs(skin,top,s.kept,[0,1,0]);plugs(skin,top,body,[0,-1,0]);kept=kept.concat(s.kept);
     // The leg keeps its shape when the aircraft is brought to size.
     const {axis,angle}=fold(gear);
-    pieces.push({name:gear.name,faces:kept,origin:gear.pivot,extras:{gear:{axis,angle,lift:gear.lift,hide:!!gear.hide}}});
+    pieces.push({name:gear.name,faces:kept,origin:gear.pivot,extras:{gear:{axis,angle,lift:gear.lift,hide:!!gear.hide}},shaped:gear.shaped});
   }
   for(const seat of spec.seat??[]){
     const s=skin.take(body,seat.planes),map=new Map();
@@ -352,7 +365,7 @@ export function build(spec,source){
     }
     return s;
   };
-  const skins=[resize(pack(rootName,body),[0,0,0]),...pieces.map(p=>resize(pack(p.name,p.faces,p.origin),p.origin,!!(p.extras.gear||p.extras.steer))),...others.map(n=>{
+  const skins=[resize(pack(rootName,body),[0,0,0]),...pieces.map(p=>resize(pack(p.name,p.faces,p.origin),p.origin,!p.shaped&&!!(p.extras.gear||p.extras.steer))),...others.map(n=>{
     const m=readMesh(source,n.mesh),s={name:n.name,pos:Float32Array.from(m.position),nor:m.normal,uv:m.uv,index:Uint32Array.from(m.index)};
     if(!spec.size)return s;
     const to=spec.size.point(spec.hub);
@@ -361,8 +374,13 @@ export function build(spec,source){
   if(spec.size)for(const p of pieces){
     const turned=p.extras.control?p.extras:p.extras.door;
     if(turned)turned.axis=unit(sub(spec.size.point(mad(p.origin,turned.axis,.05)),spec.size.point(p.origin)));
-    p.origin=spec.size.point(p.origin);
+    p.sized=spec.size.point(p.origin);
   }
+  // A part that hangs on a leg keeps its place on it.
+  if(spec.size)for(const p of pieces.filter(p=>p.parent)){
+    const leg=pieces.find(q=>q.name===p.parent);p.sized=sub(p.origin,leg.origin).map((v,i)=>v*spec.size.up+leg.sized[i]);
+  }
+  if(spec.size)for(const p of pieces)p.origin=p.sized;
   const held=p=>pieces.find(q=>q.name===p.parent),own=p=>pieces.flatMap((q,i)=>q.parent===p.name?[i+1]:[]);
   const nodes=[{name:rootName,mesh:0,children:skins.slice(1).map((_,i)=>i+1).filter(i=>!pieces[i-1]?.parent)},
     ...pieces.map((p,i)=>({name:p.name,mesh:i+1,translation:held(p)?sub(p.origin,held(p).origin):p.origin,extras:p.extras,
