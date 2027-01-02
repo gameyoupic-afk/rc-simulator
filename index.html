@@ -159,6 +159,7 @@
       <button type="button" data-aircraft-action="flap" title="L">플랩</button>
       <button type="button" data-aircraft-action="gyro" title="Y">자이로</button>
       <button type="button" data-aircraft-action="rate" title="R">레이트</button>
+      <button type="button" data-aircraft-action="reverse" title="N">역추진</button>
       <button type="button" data-aircraft-action="debug" title="F1">공력</button>
     </div>
     <div id="strip-debug" hidden></div>
@@ -248,7 +249,8 @@
           <section id="aircraft-switch-map" hidden><h3>스위치 지정</h3>
             <div id="switch-rows"></div></section>
           <div class="servo-check"><b>기체 움직임 확인</b><output id="servo-part"></output><canvas id="servo-view" width="640" height="360" role="img" aria-label="스틱과 스위치에 따라 움직이는 기체"></canvas><div id="surface-setup" class="surface-monitor"></div></div>
-          <section id="rate-section"><h3>엑스포 · 레이트</h3><fieldset id="rates"></fieldset></section>
+          <section id="rate-section"><h3>엑스포 · 레이트</h3><fieldset id="rates"></fieldset>
+            <label class="motor-brake"><input id="motor-brake" type="checkbox"><b>스로틀 브레이크</b><small>스로틀을 0으로 내리면 프로펠러를 멈춥니다.</small></label></section>
           <details class="tx-fold"><summary>조종기 그림 표시</summary><div id="radio-options"></div></details>
           <div class="reset-row"><button type="button" id="reset-radio">이 기체의 조종기 설정 초기화</button><small>이 기체의 스위치 지정, 스틱 채널, 반전, 트림, 엑스포, 레이트, 플랩 설정만 지웁니다. 다른 기체와 조종 모드, 스틱 보정은 그대로 둡니다.</small></div>
         </section>
@@ -262,7 +264,7 @@
         <div class="presets"><button data-level="80,35">기본</button><button data-level="90,12">조종 집중</button><button data-level="0,55">자연음만</button></div>
         <p>기체음은 거리와 회전수에 따라 달라집니다. 바람 소리는 돌풍을 포함한 현재 풍속이 4 m/s 이상일 때만 들리고, 돌풍이 부는 순간에는 불어오는 쪽에서 크게 들립니다. 새소리와 바람 소리는 자연음으로 조절하세요.</p>
       </div>
-      <div data-page id="guide" hidden><p><b>Vulcan / Voodoo / Corsair</b> — G 기어, L 플랩 3단, Y 자이로 OFF/SPORT/SAFE, R 레이트 LOW/HIGH, B 누르는 동안 휠 브레이크(Voodoo, Corsair), F1 공력 분석. 준비 화면에서도 조종키와 G, L을 누르면 조종면과 기어가 바로 움직입니다. USB 스위치는 송신기 설정에서 배정합니다.</p>
+      <div data-page id="guide" hidden><p><b>Vulcan / Voodoo / Corsair</b> — G 기어, L 플랩 3단, Y 자이로 OFF/SPORT/SAFE, R 레이트 LOW/HIGH, B 누르는 동안 휠 브레이크(Voodoo, Corsair), N 역추진 100%, F1 공력 분석. 준비 화면에서도 조종키와 G, L을 누르면 조종면과 기어가 바로 움직입니다. USB 스위치는 송신기 설정에서 배정합니다.</p>
         <p>활주로에서 W를 눌러 가속한 뒤 대기 속도 약 55~65 km/h에서 ↓를 짧게 당기세요. 수평 비행에서는 S로 출력을 줄이세요.</p>
     <dl>
       <dt>W / S · X</dt><dd>출력 증가 / 감소 · 차단</dd>

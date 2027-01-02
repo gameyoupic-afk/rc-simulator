@@ -58,20 +58,23 @@ export function sourceAtPilot(flight,station,right,profile,listenerVelocity={x:0
   const rpm=flight.crashed?0:flight.rpm;
   const speed=clamp(rpm/profile.rated,0,1.15);
   const load=clamp(flight.power.throttle,0,1);
+  // Blades that work backwards are stalled: rougher, lower and clearly louder than
+  // full power forward (amount by ear, estimate). Swells with the motor.
+  const back=(flight.thrustN??0)<-.3?clamp((load-.2)/.5,0,1):0;
   // A soft near field prevents a gain spike at the pilot's feet.
   const attenuation=1/Math.hypot(1,distance/10);
   return {
     travel:distance/c,
     hz:rpm/60*c/(c+radial),
-    gain:attenuation*speed*(.36+.64*load),
+    gain:attenuation*speed*(.36+.64*load)*(1+.5*back),
     cutoff:540+(4200+9700*speed)*profile.bright/(1+distance*.027),
     pan:.84*(x*right.x+z*right.z)/r,
     whoosh:flight.crashed?0:attenuation*.22*clamp(((flight.airspeed??0)-13)/38,0,1)**1.7*(.65+.35*clamp(Math.abs(flight.gForce??1)/4,0,1)),
     whooshHz:profile.air*c/(c+radial),
-    wash:profile.wash*(.28+.72*load),
+    wash:profile.wash*(.28+.72*load)*(1+.8*back),
     body:profile.body*(.28+.72*load),
     bodyHz:profile.bodyHz*c/(c+radial),
-    center:profile.center*(.35+.65*speed)*c/(c+radial)
+    center:profile.center*(.35+.65*speed)*(1-.25*back)*c/(c+radial)
   };
 }
 

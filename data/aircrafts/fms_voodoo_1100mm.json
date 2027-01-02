@@ -142,6 +142,7 @@
       "connector": "EC5"
     },
     "propulsion_advanced": {
+      "reverse_thrust_ratio": 0.55,
       "prop_inertia_kg_m2": 0.00018,
       "rotation_dir_from_pilot": "CW",
       "torque_roll_gain": 0.85,

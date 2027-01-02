@@ -44,7 +44,7 @@ test('one switch never works two functions, also in settings saved earlier',t=>{
   const values=storage(t);
   values.set('sagot.tx.switches.v1.A',JSON.stringify({flap:'button:1',gear:'button:1',rate:'axis:2',gyro:'axis:5'}));
   const s=make(device(),{'axis:5':'SB','button:3':'SB'});
-  assert.deepEqual(s.mapping,{gear:'button:1',flap:'',gyro:'axis:5',rate:'',brake:''}); // axis 3 is a stick
+  assert.deepEqual(s.mapping,{gear:'button:1',flap:'',gyro:'axis:5',rate:'',brake:'',reverse:''}); // axis 3 is a stick
   assert.equal(s.assign('flap','button:1'),'gear');
   assert.equal(s.assign('flap','button:3'),'gyro'); // same physical switch
   assert.equal(s.mapping.flap,'');

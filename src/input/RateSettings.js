@@ -37,8 +37,10 @@ export class RateSettings {
     if(Number.isFinite(value))flap[field]=clamp(Math.round(value*10)/10,lo,hi);
     this.save();return flap[field];
   }
+  // ESC brake at zero throttle. Off unless chosen, as before.
+  setMotorBrake(on){if(on)this.values.motorBrake=true;else delete this.values.motorBrake;this.save();}
   restoreFlap(){this.values.flap={...this.defaults.flap};this.save();}
-  restore(){this.values={...structuredClone(this.defaults),flap:this.values.flap};this.save();}
+  restore(){this.values={...structuredClone(this.defaults),flap:this.values.flap,...(this.values.motorBrake?{motorBrake:true}:{})};this.save();}
   save(){
     let all={};try{all=JSON.parse(preferences.getItem(ratesKey))??{};}catch{ /* start again */ }
     if(!validRateStore(all))all={};
@@ -55,7 +57,7 @@ export function applyRates(controls,values,config){
   const limit=flapLimits(config),flap=limit&&values.flap&&{mid:Math.min(values.flap.mid,limit.max),full:Math.min(values.flap.full,limit.max),
     seconds:Math.max(values.flap.seconds,limit.quickest)};
   const moved=flap&&(flap.mid!==limit.mid||flap.full!==limit.max||flap.seconds!==limit.seconds);
-  controls.tx={...config.default_tx_profile,...(moved?{flap}:{}),expo:fraction('expo'),dual_rate_low:fraction('low'),dual_rate_high:fraction('high')};
+  controls.tx={...config.default_tx_profile,...(moved?{flap}:{}),...(values.motorBrake?{motorBrake:true}:{}),expo:fraction('expo'),dual_rate_low:fraction('low'),dual_rate_high:fraction('high')};
 }
 
 const rows=[['roll','에일러론'],['pitch','엘리베이터'],['yaw','러더']];
@@ -70,11 +72,14 @@ export class RatePanel {
       const [group,axis]=input.dataset.rateField.split('.');
       input.value=this.rates.set(group,axis,input.value===''?NaN:Number(input.value));this.onChange();
     };
+    this.motorBrake=document.getElementById('motor-brake');
+    this.motorBrake.onchange=()=>{this.rates.setMotorBrake(this.motorBrake.checked);this.onChange();};
     root.querySelector('button').onclick=()=>{this.rates.restore();this.show(this.rates);this.onChange();};
   }
   show(rates){
     this.rates=rates;
     for(const input of this.root.querySelectorAll('input')){const [group,axis]=input.dataset.rateField.split('.');input.value=rates.values[group][axis];}
+    this.motorBrake.checked=!!rates.values.motorBrake;
     this.high=null;
   }
   update(flight,angles,high){

@@ -299,7 +299,7 @@ addEventListener('resize',()=>{resizePending=true;});
 const hud=new Hud({views,tx,audio,reset,quality});
 window.sagotAirfield.radio=hud.radio;
 // Gear or flap tried out on the preparation screen must not start the flight.
-hud.onLaunch=()=>{switches.gearDown=true;switches.flap=0;};
+hud.onLaunch=()=>{switches.gearDown=true;switches.flap=0;switches.reverse=false;};
 const deck=hud.deck;
 const replay=hud.replay=new ReplayView({scene,recorder,getFlight:()=>flight,getEntry:()=>entry,getTerrain:()=>el('terrain').value,
   prepare(){
@@ -325,7 +325,7 @@ window.sagotAirfield.switches=switches;hud.locator.use(switches,{get rates(){ret
 confirmed(el('reset-environment'),'한 번 더 누르면 초기화',()=>restoreEnvironment(windControl));
 confirmed(el('reset-radio'),'한 번 더 누르면 모두 지움',()=>{
   tx.restoreChannels();
-  rates.restore();if(rates.values.flap)rates.restoreFlap();
+  rates.setMotorBrake(false);rates.restore();if(rates.values.flap)rates.restoreFlap();
   applyRateChange();ratePanel.show(rates);
   hud.locator.forget();
 });

@@ -132,7 +132,7 @@ try{
     await open(); // the radio, its names and the assignments survive a reload
     assert.equal(await page.inputValue('[data-source]'),'0');
     await page.waitForFunction(()=>document.querySelector('[data-aircraft-switch=gear]').value==='place:SC');
-    assert.deepEqual(await mapping(),{gear:'axis:4',flap:'axis:5',gyro:'',rate:'button:3',brake:''});
+    assert.deepEqual(await mapping(),{gear:'axis:4',flap:'axis:5',gyro:'',rate:'button:3',brake:'',reverse:''});
     // The environment goes back to its defaults and leaves the radio alone.
     await page.click('[data-tab=environment]');
     await page.evaluate(()=>{for(const [id,v] of [['weather','mist'],['time','8'],['brightness','70'],['wind-speed','7']]){const n=document.getElementById(id);n.value=v;n.dispatchEvent(new Event('input'));n.dispatchEvent(new Event('change'));}});
@@ -158,23 +158,36 @@ try{
       await page.click('#mode-link');await page.waitForTimeout(400);
     };
     await choose('freewing_vulcan_70mm_edf_6s');
-    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:''});
+    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:'',reverse:''});
     await page.selectOption(sel('flap'),'place:SC');await says('플랩 → SC');
     await page.check('[data-reverse=throttle]');
     await page.evaluate(()=>{document.querySelector('#options').scrollTop=0;});await shot('vulcan');
     await page.click('#close');
     await choose('fms_p51_voodoo_1100mm_4s');
-    assert.deepEqual(await mapping(),{gear:'axis:4',flap:'axis:5',gyro:'',rate:'button:3',brake:''});
+    assert.deepEqual(await mapping(),{gear:'axis:4',flap:'axis:5',gyro:'',rate:'button:3',brake:'',reverse:''});
     assert.equal(await page.isChecked('[data-reverse=throttle]'),false);
+    // Reverse needs its switch off once; the throttle brake is off by default.
+    await page.selectOption(sel('reverse'),'place:SG');await says('SG를 한 번');await page.waitForTimeout(400);
+    await axis(7,1);await says('역추진 → SG · 3단. 위 꺼짐, 중간 꺼짐, 아래 역추진 100%');
+    assert.equal(await page.isChecked('#motor-brake'),false);
+    await page.check('#motor-brake');
+    assert.equal(await page.evaluate(()=>sagotAirfield.flight.controls.tx.motorBrake),true);
+    await page.evaluate(()=>{document.querySelector('#options').scrollTop=0;});await shot('reverse');
+    await axis(7,0);await page.waitForTimeout(300);
+    await page.click('#close');
+    const reversed=on=>page.waitForFunction(on=>sagotAirfield.switches.reverse===on,on);
+    await reversed(false);await axis(7,1);await reversed(true);await axis(7,-1);await reversed(false);
+    await page.click('#mode-link');
     // The reset clears this aircraft, and it stays cleared.
     await page.click('#reset-radio');
     assert.equal((await mapping()).gear,'axis:4'); // the first press only asks
     await shot('reset');
     await page.click('#reset-radio');
-    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:''});
+    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:'',reverse:''});
+    assert.equal(await page.isChecked('#motor-brake'),false);
     await open();
     await page.waitForFunction(()=>!document.querySelector('[data-aircraft-switch=gear]').disabled);
-    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:''});
+    assert.deepEqual(await mapping(),{gear:'',flap:'',gyro:'',rate:'',brake:'',reverse:''});
     await page.click('#close');await choose('freewing_vulcan_70mm_edf_6s');
     assert.equal((await mapping()).flap,'axis:4');
     assert.equal(await page.isChecked('[data-reverse=throttle]'),true);

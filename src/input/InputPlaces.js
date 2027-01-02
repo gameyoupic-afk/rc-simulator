@@ -5,12 +5,12 @@
 // https://manual.edgetx.org/color-radios/model-settings/model-setup/usb-joystick
 // Names, positions and pictures of the switches belong to each radio model,
 // see src/radio/Tx16s.js.
-export const functions={gear:'기어',flap:'플랩',gyro:'자이로',rate:'레이트',brake:'브레이크'};
+export const functions={gear:'기어',flap:'플랩',gyro:'자이로',rate:'레이트',brake:'브레이크',reverse:'역추진'};
 // Functions with three stages, which need a three-position switch.
 export const threeStages=['flap','gyro'];
 // What the positions up, middle and down do unless changed: 0, 1, 2 are the
 // stages of the function. Gear: 0 down, 1 no reaction, 2 up.
-export const usualStages={gear:[2,1,0],flap:[0,1,2],gyro:[0,1,2],rate:[0,1,2],brake:[0,1,2]};
+export const usualStages={gear:[2,1,0],flap:[0,1,2],gyro:[0,1,2],rate:[0,1,2],brake:[0,1,2],reverse:[0,0,2]};
 
 const inputKey=/^(axis|button):\d{1,2}$/,placeKey=/^[A-Z0-9]{1,6}$/;
 export const validPlaces=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&

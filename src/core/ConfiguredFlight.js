@@ -205,7 +205,8 @@ export class ConfiguredFlight {
     // A broken nose takes the motor or its wiring with it; bare blade stubs
     // keep spinning but hardly move air.
     const dead=this.damage.parts.has('nose');
-    this.power=this.motor.update(dead?0:cmd.throttle??0,-this.air.z,dt,RHO);
+    this.power=this.motor.update(dead?0:cmd.throttle??0,-this.air.z,dt,RHO,
+      {reverse:!dead&&!!cmd.reverse,motorBrake:!!this.controls.tx.motorBrake});
     if(dead||this.damage.prop)this.power={...this.power,thrustN:this.power.thrustN*(dead?0:.07),
       reactionTorque:this.power.reactionTorque*.08,rotorMomentum:this.power.rotorMomentum*.25};
     this.thrustN=this.power.thrustN;
@@ -248,13 +249,17 @@ export class ConfiguredFlight {
     // Momentum theory: the jet carries thrust / disc area above the free stream,
     // so the speed it adds is largest at rest and fades as the aircraft moves.
     const ahead=Math.max(0,-this.air.z),jet=share=>washQ>0?Math.sqrt(ahead*ahead+2*washQ*share/RHO)-ahead:0;
-    const wingJet=jet(1)*.38,tailJet=jet(1),finJet=jet(.75);
+    // A reversed propeller blows forward: the wing root and the tail behind it
+    // stand in slow air. Part of the tail is outside, hence the floor (estimate).
+    const against=this.power.reversed?p.propulsion_advanced.propwash_factor*Math.max(0,-this.thrustN)/this.motor.diskArea:0;
+    const wake=share=>against>0?Math.max(.45*ahead,Math.sqrt(Math.max(0,ahead*ahead-2*against*share/RHO)))-ahead:0;
+    const wingJet=(jet(1)+wake(1))*.38,tailJet=jet(1)+wake(1),finJet=jet(.75)+wake(.75);
     for(const strip of this.strips){
       if(strip.lost){strip.aoa=strip.cl=0;strip.stalled=false;strip.lift.set(0,0,0);continue;}
       const flow=this.flow(strip.arm,strip.localAir);
       // Only the inboard portion lies within the propeller slipstream. The EDF
       // has propwash_factor=0 and therefore receives no artificial tail authority.
-      if(washQ>0&&Math.abs(strip.arm.x)<this.motor.diameter*.66)flow.z-=wingJet;
+      if((washQ>0||against>0)&&Math.abs(strip.arm.x)<this.motor.diameter*.66)flow.z-=wingJet;
       // The wing tip that leads in a sideslip lifts more, in proportion to lift.
       // .27 at the tip gives about -.04 CL per radian for the whole wing (estimate).
       const across=flow.dot(strip.span),lead=clamp(across/Math.max(3,Math.abs(flow.z)),-1,1)*strip.side*strip.t*.27;
@@ -291,10 +296,10 @@ export class ConfiguredFlight {
     // The transmitter's flap-to-elevator mix exists to cancel exactly this.
     const flapWake=(b.flap_downwash_factor??0)*2*flapCl/(Math.PI*g.aspect_ratio);
     // Downwash follows the lift the inboard wing really makes, so it fades at the stall.
-    let wake=0,span=0;
-    for(const strip of this.strips)if(strip.t<.5){wake+=strip.cl;span++;}
-    wake=.28*clamp((wake/span-a.cl0_clean-flapCl*flapNorm)/a.cl_alpha_per_rad,-.35,.35);
-    const tailAlpha=Math.atan2(-hw.y,-hw.z)+h.incidence_deg*RAD-wake-flapWake;
+    let downwash=0,span=0;
+    for(const strip of this.strips)if(strip.t<.5){downwash+=strip.cl;span++;}
+    downwash=.28*clamp((downwash/span-a.cl0_clean-flapCl*flapNorm)/a.cl_alpha_per_rad,-.35,.35);
+    const tailAlpha=Math.atan2(-hw.y,-hw.z)+h.incidence_deg*RAD-downwash-flapWake;
     const tailQ=.5*RHO*tailSpeed**2*(this.damage.parts.has('tail')?.25:1);
     const hAR=h.span_m**2/h.area_m2;
     const tail=tailPolar(tailAlpha,-s.pitch*.82,this.tailSlope,1.1,hAR),tailCl=tail.cl;

@@ -45,7 +45,7 @@ export class FlightRecording {
     const at=this.inputs.next(),d=this.inputs.data;
     d[at+I.throttle]=fround(cmd.throttle);d[at+I.pitch]=fround(cmd.pitch);d[at+I.roll]=fround(cmd.roll);
     d[at+I.yaw]=fround(cmd.yaw);d[at+I.brake]=fround(cmd.brake);
-    d[at+I.switches]=(cmd.gearDown===false?0:1)|(cmd.highRate?2:0)|clamp(Math.round(cmd.flap??0),0,2)<<2|clamp(Math.round(cmd.gyro??0),0,2)<<4;
+    d[at+I.switches]=(cmd.gearDown===false?0:1)|(cmd.highRate?2:0)|clamp(Math.round(cmd.flap??0),0,2)<<2|clamp(Math.round(cmd.gyro??0),0,2)<<4|(cmd.reverse?64:0);
     d[at+I.windFrom]=fround(wind.directionDeg);d[at+I.windSpeed]=fround(wind.speedMps);d[at+I.windGust]=fround(wind.gustMps);
     d[at+I.windPattern]=Math.max(0,patterns.indexOf(wind.pattern??'gust'));
     return this.inputAt(this.inputs.count-1,command,air);
@@ -53,7 +53,7 @@ export class FlightRecording {
   inputAt(step,command={},wind={}){
     const d=this.inputs.data,at=clamp(step,0,Math.max(0,this.inputs.count-1))*inputStride,bits=d[at+I.switches];
     command.throttle=d[at+I.throttle];command.pitch=d[at+I.pitch];command.roll=d[at+I.roll];command.yaw=d[at+I.yaw];command.brake=d[at+I.brake];
-    command.gearDown=!!(bits&1);command.highRate=!!(bits&2);command.flap=bits>>2&3;command.gyro=bits>>4&3;
+    command.gearDown=!!(bits&1);command.highRate=!!(bits&2);command.flap=bits>>2&3;command.gyro=bits>>4&3;command.reverse=!!(bits&64);
     wind.directionDeg=d[at+I.windFrom];wind.speedMps=d[at+I.windSpeed];wind.gustMps=d[at+I.windGust];wind.pattern=patterns[d[at+I.windPattern]]??'gust';
     return {command,wind};
   }

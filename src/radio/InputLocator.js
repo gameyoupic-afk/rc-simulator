@@ -3,9 +3,9 @@ import {validPlaces,inputName,guessSticks,readInputs,movedInputs,functions,three
 import {flapLimits} from '../input/RateSettings.js';
 
 const storagePrefix='sagot.tx.places.v1.';
-const keyboard={gear:'G',flap:'L',gyro:'Y',rate:'R',brake:'B'};
+const keyboard={gear:'G',flap:'L',gyro:'Y',rate:'R',brake:'B',reverse:'N'};
 // The stages of each function, chosen for the positions of its switch.
-const actions={gear:['기어 내림','반응 없음','기어 올림'],flap:['플랩 올림','플랩 1단','플랩 2단'],rate:['LOW','반응 없음','HIGH'],brake:['풀림','절반','최대']};
+const actions={gear:['기어 내림','반응 없음','기어 올림'],flap:['플랩 올림','플랩 1단','플랩 2단'],rate:['LOW','반응 없음','HIGH'],brake:['풀림','절반','최대'],reverse:['꺼짐','반응 없음','역추진 100%']};
 const gather=200,liveTime=6000,helpTime=7000;
 
 // Assigns functions to switches by the name printed on the radio. USB does not

@@ -101,7 +101,7 @@ export class FlightEffects{
         }
       }
     }
-    this.heat.visible=valid&&f.motor.isEDF&&f.power.throttle>.2;
+    this.heat.visible=valid&&f.motor.isEDF&&f.power.throttle>.2&&f.thrustN>0;
     if(this.heat.visible){
       this.heat.position.copy(f.thrustArm).applyQuaternion(f.quaternion).add(f.position);
       this.heat.quaternion.copy(f.quaternion);

@@ -105,6 +105,7 @@
       "spool_time_constant_tau_s": 0.12
     },
     "propulsion_advanced": {
+      "reverse_thrust_ratio": 0.45,
       "prop_inertia_kg_m2": 2e-05,
       "rotation_dir_from_pilot": "NONE",
       "torque_roll_gain": 0.0,

@@ -151,12 +151,12 @@ export class Hud {
     el('telemetry-data').textContent='AoA '+(f.alpha*180/Math.PI).toFixed(1)+'° · '+f.gForce.toFixed(1)+' G · '+
       p.voltageV.toFixed(2)+' V / '+p.currentA.toFixed(1)+' A · '+Math.round(f.battery*100)+'% · AGL '+Math.max(0,f.agl).toFixed(1)+' m'+(f.brake>0?' · BRAKE '+Math.round(f.brake*100)+'%':'');
     const labels={gear:'GEAR '+(!f.gear.retractable?'FIXED':gear>.999?'DOWN':gear<.001?'UP':Math.round(gear*100)+'%'),
-      flap:'FLAP '+(!f.p.control_dynamics.max_throw_deg.flap_landing?'N/A':(flaps*180/Math.PI).toFixed(1)+'°'),gyro:'GYRO '+gyro,rate:'RATE '+mode,debug:'공력 F1'};
+      flap:'FLAP '+(!f.p.control_dynamics.max_throw_deg.flap_landing?'N/A':(flaps*180/Math.PI).toFixed(1)+'°'),gyro:'GYRO '+gyro,rate:'RATE '+mode,reverse:switches.reverse?'REV 100%':'REV OFF',debug:'공력 F1'};
     for(const b of el('aircraft-switch-toolbar').querySelectorAll('button')){
       const key=b.dataset.aircraftAction;
       b.disabled=key==='gear'&&!f.gear.retractable||key==='flap'&&!f.p.control_dynamics.max_throw_deg.flap_landing;
       b.textContent=labels[key];b.setAttribute('aria-pressed',String({gear:switches.gearDown,flap:!!switches.flap,
-        gyro:!!switches.gyro,rate:switches.highRate,debug:switches.debug}[key]));
+        gyro:!!switches.gyro,rate:switches.highRate,reverse:switches.reverse,debug:switches.debug}[key]));
     }
     const strips=el('strip-debug');strips.hidden=!switches.debug;
     if(switches.debug){
@@ -171,8 +171,8 @@ export class Hud {
     txt('height',(f.config?f.position.y-f.startHeight:f.position.y-f.gearHeight-.135).toFixed(1).replace('-0.0','0.0'));
     txt('heading',String(Math.round(heading)%360).padStart(3,'0'));
     txt('rpm',Math.round(f.crashed?0:f.rpm).toLocaleString()+' RPM');
-    const amount=Math.round((cmd.throttle??0)*100)+'%';
-    txt('thr','출력 '+amount);
+    const amount=Math.round((cmd.reverse?1:cmd.throttle??0)*100)+'%';
+    txt('thr',(cmd.reverse?'역추진 ':'출력 ')+amount);
     el('bar').firstChild.style.width=amount;
     txt('battery',(f.config?.aircraft_physics.propulsion.battery_cells_s??4)+'S　'+Math.round(f.battery*100)+'%');
     txt('clock',time);

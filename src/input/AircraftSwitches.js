@@ -7,11 +7,11 @@ const storagePrefix='sagot.tx.switches.v1.',craftPrefix='sagot.tx.craftswitches.
 export class AircraftSwitches {
   constructor(tx,enabled,target=window){
     this.tx=tx;this.enabled=enabled;
-    this.config=null;this.mapping={gear:'',flap:'',gyro:'',rate:'',brake:''};this.modes={};this.brakeKey=false;this.previous={};
+    this.config=null;this.mapping={gear:'',flap:'',gyro:'',rate:'',brake:'',reverse:''};this.modes={};this.brakeKey=false;this.previous={};
     target.addEventListener('keydown',e=>{
       if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||!this.enabled()||
         e.target?.closest?.('input,select,textarea'))return;
-      const key={KeyG:'gear',KeyL:'flap',KeyY:'gyro',KeyR:'rate',F1:'debug'}[e.code];
+      const key={KeyG:'gear',KeyL:'flap',KeyY:'gyro',KeyR:'rate',KeyN:'reverse',F1:'debug'}[e.code];
       if(key){e.preventDefault();this.toggle(key);}
       if(e.code==='KeyB'){e.preventDefault();this.brakeKey=true;}
     });
@@ -21,7 +21,7 @@ export class AircraftSwitches {
   }
   reset(config){
     this.config=config;this.gearDown=true;this.flap=0;this.gyro=config?.default_tx_profile.gyro_default_mode??0;
-    this.highRate=false;this.debug=false;this.brakeKey=false;this.previous={};this.trial=null;
+    this.highRate=false;this.reverse=false;this.debug=false;this.brakeKey=false;this.previous={};this.trial=null;
   }
   // Assignments belong to one aircraft on one USB device and survive a reload.
   // Without its own, an aircraft starts from those once shared by all of them.
@@ -97,6 +97,7 @@ export class AircraftSwitches {
     if(key==='flap'&&this.config?.aircraft_physics.control_dynamics.max_throw_deg.flap_landing>0)this.flap=(this.flap+1)%3;
     if(key==='gyro')this.gyro=(this.gyro+1)%3;
     if(key==='rate')this.highRate=!this.highRate;
+    if(key==='reverse')this.reverse=!this.reverse;
     if(key==='debug')this.debug=!this.debug;
   }
   read(cmd){
@@ -123,6 +124,12 @@ export class AircraftSwitches {
       const raw=kind==='button'?(pad.buttons[index]?.pressed?1:-1):pad.axes[index];
       if(!Number.isFinite(raw))continue;
       const stage=stages[raw<-.45?0:raw>.45?2:1];
+      if(key==='reverse'){
+        // Never starts reversed: the switch has to be off once.
+        if(stage===0)this.previous[key]=0;
+        if(stage!==1&&this.previous[key]===0)this.reverse=stage===2;
+        continue;
+      }
       if(key==='gear'||key==='rate'){
         // Stage 1 keeps the last choice. The gear always starts down, wherever
         // its lever stands, and answers once the lever is moved.
@@ -140,7 +147,7 @@ export class AircraftSwitches {
   // Reads the switches for the settings tab on a copy of their state, so that a
   // paused flight stays as it was. Ends with `trial=null`.
   preview(cmd){
-    const take=()=>({gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,previous:{...this.previous}});
+    const take=()=>({gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,reverse:this.reverse,previous:{...this.previous}});
     const flight=take();
     Object.assign(this,this.trial??flight);
     const result=this.read(cmd);
@@ -150,6 +157,8 @@ export class AircraftSwitches {
   }
   // Current switch positions without reading the transmitter.
   apply(cmd){
-    return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,brake:cmd.brake??0};
+    return {...cmd,gearDown:this.gearDown,flap:this.flap,gyro:this.gyro,highRate:this.highRate,brake:cmd.brake??0,
+      // Like the throttle, held back until the stick has been at the bottom.
+      reverse:!!this.reverse&&!(this.tx.device&&this.tx.armed===false)};
   }
 }
