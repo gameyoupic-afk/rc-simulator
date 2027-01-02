@@ -11,7 +11,7 @@
   <link rel="preload" as="image" href="./assets/loading/steam.webp">
   <link rel="stylesheet" href="./src/loading.css?picture-v1">
   <link rel="stylesheet" href="./src/transmitter.css">
-  <link rel="stylesheet" href="./src/cloud/account.css?pilot-id-v1">
+  <link rel="stylesheet" href="./src/cloud/account.css?login-v1">
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
   </script>
@@ -41,6 +41,7 @@
   <symbol id="chev" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   <symbol id="tune" viewBox="0 0 24 24"><path d="M2 6h5m4 0h11M2 12h11m4 0h5M2 18h4m4 0h12"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
   <symbol id="pilot" viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M5 21v-1a7 5 0 0 1 14 0v1M2 9V3h6m8 0h6v6"/></symbol>
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
   <symbol id="follow" viewBox="0 0 24 24"><path d="M12 3l2 7 8 3v2l-9-1v4l3 2v1H8v-1l3-2v-4l-9 1v-2l8-3z"/></symbol>
   <symbol id="sunny" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
   <symbol id="windy" viewBox="0 0 24 24"><path d="M3 8h9a3 3 0 1 0-3-3m-7 7h17a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3"/></symbol>
@@ -74,8 +75,8 @@
   <div class="hangar-top">
     <div class="hangar-tools">
       <div class="cloud-actions" hidden>
-        <button data-cloud="save">설정 저장</button>
-        <button data-cloud="load">설정 불러오기</button>
+        <button data-cloud="save" hidden>설정 저장</button>
+        <button data-cloud="pilot" title="내 아이디"><svg class="glyph" aria-hidden="true"><use href="#person"/></svg> <span data-pilot>로그인</span></button>
       </div>
       <button id="fullscreen" title="전체 화면" aria-label="전체 화면"><svg class="glyph" aria-hidden="true"><use href="#expand"/></svg></button>
       <button data-menu="environment"><svg class="glyph" aria-hidden="true"><use href="#tune"/></svg> 설정</button>
@@ -305,10 +306,10 @@
     </div>
   </div>
   <div class="deck-footer">
-    <span id="storage-note" role="status">게스트 설정은 이 브라우저에 저장됩니다.</span>
+    <span id="storage-note" role="status">손님 설정은 이 브라우저에만 남습니다.</span>
     <div class="cloud-actions" hidden>
-      <button data-cloud="save">설정 저장</button>
-      <button data-cloud="load">설정 불러오기</button>
+      <button data-cloud="save" hidden>설정 저장</button>
+      <button data-cloud="pilot" title="내 아이디"><svg class="glyph" aria-hidden="true"><use href="#person"/></svg> <span data-pilot>로그인</span></button>
     </div>
     <button id="back-home">메인메뉴로 · 기체 선택</button>
     <button id="new-flight">재시작</button>
@@ -317,20 +318,22 @@
 </dialog>
 <dialog id="cloud-dialog" aria-labelledby="cloud-heading">
   <button id="cloud-close" aria-label="닫기">×</button>
-  <small>BLUESKY RC　/　PILOT</small>
-  <h2 id="cloud-heading">설정 저장</h2>
-  <strong id="cloud-user"></strong>
+  <svg class="club-logo" role="img" aria-label="Bluesky RC · 푸른하늘로 RC비행" viewBox="352 220 648 166"><use href="#club-mark"/></svg>
+  <h2 id="cloud-heading" tabindex="-1">로그인</h2>
   <p id="cloud-note" role="status"></p>
   <form id="cloud-login" hidden>
     <label>아이디<input id="cloud-id" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="한글·영문·숫자 2~16자" required></label>
-    <label>비밀번호<input id="cloud-password" type="password" autocomplete="new-password" placeholder="8자 이상" minlength="8" maxlength="72" required></label>
+    <label>비밀번호<input id="cloud-password" type="password" autocomplete="current-password" placeholder="8자 이상" minlength="8" maxlength="72" required></label>
     <p id="cloud-warning">비밀번호는 찾을 수 없으니 기억해 주세요.</p>
-    <button id="cloud-submit" type="submit">설정 저장</button>
-    <button id="cloud-switch" type="button">이미 아이디가 있나요?　설정 불러오기</button>
+    <button id="cloud-submit" type="submit">로그인</button>
+    <button id="cloud-switch" type="button">처음이세요?　새 아이디 만들기</button>
   </form>
-  <button id="cloud-confirm" hidden>설정 저장</button>
-  <button id="cloud-logout" hidden>로그아웃</button>
   <button id="cloud-retry" hidden>다시 연결</button>
+  <button id="cloud-guest" hidden>손님으로 시작</button>
+  <button id="cloud-save" hidden>설정 저장</button>
+  <button id="cloud-revert" hidden>마지막 저장으로 되돌리기</button>
+  <button id="cloud-logout" hidden>로그아웃</button>
+  <p id="cloud-hint" hidden>이 PC에서는 자동으로 로그인됩니다. 여럿이 쓰는 PC라면 끝낼 때 로그아웃하세요.</p>
 </dialog>
-<script type="module" src="./src/main.js?sun-v1"></script>
+<script type="module" src="./src/main.js?login-v1"></script>
 </body></html>

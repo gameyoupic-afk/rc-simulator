@@ -45,10 +45,10 @@ import {cloud} from './cloud/config.js?pilot-id-v1';
 
 const el=id=>document.getElementById(id);
 const loading=new LoadingScreen(el('load')),stage=(value,label)=>loading.stage(value,label);
-let startSync;
+let account;
 if(/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cloud.url)&&cloud.publishableKey.startsWith('sb_publishable_')&&cloud.pilotId){
   stage(8,'비행 설정 불러오는 중');
-  try{startSync=await (await import('./cloud/Account.js?pilot-id-v1')).mountAccount(cloud);}
+  try{account=await (await import('./cloud/Account.js?login-v1')).mountAccount(cloud);}
   catch{console.warn('클라우드 연결 실패 · 게스트 모드');}
 }
 stage(15,'그래픽 준비 중');
@@ -94,6 +94,7 @@ el('map-link').textContent=(!survey&&!useClassic?'정밀 지도 로딩 실패 ·
 el('terrain').onchange=()=>{
   const next=new URL(location.href);
   next.searchParams.set('terrain',el('terrain').value);
+  account?.keep();
   location.assign(next);
 };
 const root=survey?.root??createSagotRiEnvironment(scene);
@@ -358,7 +359,15 @@ function chooseAircraft(id){
   releaseAircraft(retired);
 }
 
-startSync?.();
+// Settings of another pilot, taken over without loading the airfield again.
+function useSettings(){
+  windControl.load();
+  hud.load();
+  switches.store=null;
+  useRates();applyRateChange();
+  lastPreview='';
+}
+account?.start(useSettings);
 const showroom=new Showroom(renderer,el('orbit-pad'));
 const stageRing=new ShowStage(scene);
 function present3d(){
@@ -557,6 +566,7 @@ function frame(ms){
       loading.finish();
       el('briefing').hidden=false;
       resizePending=true;
+      account?.welcome();
     }else stage(finalStage(loaded?1:aircraft.userData.progress,reliefReady),loaded?'원거리 지형 준비 중':entry.display_name+' 불러오는 중');
   }
   if(frames%4===0 || el('load').hidden===false){

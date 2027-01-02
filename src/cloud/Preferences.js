@@ -86,6 +86,10 @@ export class Preferences {
       }catch{ /* Ignore damaged guest records. */ }
     }
   }
+  // Back to the guest profile of this browser.
+  disconnect(){this.values=null;this.onChange=null;}
+  // Equal for equal settings, whatever order they were stored in.
+  fingerprint(){return JSON.stringify([...this.values].sort(([a],[b])=>a<b?-1:1));}
   snapshot(){
     const entries=[];
     for(const [key,raw] of this.values){

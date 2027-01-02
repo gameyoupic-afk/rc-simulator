@@ -11,12 +11,15 @@ export function confirmed(button,question,act){
 }
 // Every control of the environment page goes back to what index.html says. The
 // map is left out: changing it reloads the page.
+export function toDefault(input){
+  if(input.options)input.value=([...input.options].find(o=>o.defaultSelected)??input.options[0]).value;
+  else if(input.type==='checkbox')input.checked=input.defaultChecked;
+  else input.value=input.defaultValue;
+}
 export function restoreEnvironment(wind){
   for(const id of ['time','weather','quality','adaptive','metrics','brightness','dof']){
     const input=el(id);
-    if(input.options)input.value=([...input.options].find(o=>o.defaultSelected)??input.options[0]).value;
-    else if(input.type==='checkbox')input.checked=input.defaultChecked;
-    else input.value=input.defaultValue;
+    toDefault(input);
     input.dispatchEvent(new Event(id==='brightness'?'input':'change'));
   }
   wind.restore();

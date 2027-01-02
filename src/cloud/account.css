@@ -1,24 +1,29 @@
 #cloud-dialog{width:min(420px,92vw);max-height:90dvh;padding:clamp(20px,4vw,32px);border:1px solid #91c9eb55;border-radius:14px;background:linear-gradient(145deg,#193b5b,#07172c);color:#f7fbff;box-shadow:0 20px 70px #02081277;word-break:keep-all}
 #cloud-dialog::backdrop{background:#030f22a8;backdrop-filter:blur(8px)}
-#cloud-dialog small{color:#9fd7ff;font-size:11px;letter-spacing:.12em;font-weight:700}
-#cloud-dialog h2{font-size:25px;margin:12px 0}
-#cloud-user{font-size:14px;overflow-wrap:anywhere}
+#cloud-dialog .club-logo{width:148px;margin-left:-4px}
+#cloud-dialog h2{font-size:25px;margin:12px 0 8px;overflow-wrap:anywhere;outline:0}
 #cloud-note{font-size:14px;color:#c0d9ef;line-height:1.7}
 #cloud-dialog button,#cloud-dialog input{display:block;width:100%;padding:12px;margin-top:10px;background:#0a223d;color:white;border:1px solid #94c6e955;border-radius:6px;font:inherit}
 #cloud-dialog button{font-weight:700}
 #cloud-dialog button:hover{border-color:#a7d8ff}
 #cloud-dialog button:disabled{opacity:.6}
 #cloud-dialog #cloud-close{position:absolute;right:12px;top:10px;width:34px;font-size:22px;padding:1px;background:none;border:0;margin:0}
-#cloud-dialog :is(#cloud-confirm,#cloud-submit){background:#a4d9ff;color:#082540}
+#cloud-dialog :is(#cloud-save,#cloud-submit,#cloud-retry){background:#a4d9ff;color:#082540}
 #cloud-dialog label{display:block;font-size:14px;font-weight:600;margin-top:16px}
 #cloud-dialog input{margin-top:7px;font-size:16px;font-weight:400}
 #cloud-dialog input:focus{outline:2px solid #a4d9ff}
 #cloud-dialog #cloud-switch{font-size:13px;background:transparent;border:0;color:#b2dcff;padding:8px}
+#cloud-dialog #cloud-guest{background:transparent;margin-top:6px}
+#cloud-hint{font-size:13px;line-height:1.6;color:#a9c3da;margin:14px 0 0}
 #cloud-warning{font-size:13px;color:#c7d7e9;margin:12px 0 16px}
 .cloud-actions{display:flex;gap:6px;align-items:center}
 .cloud-actions button{white-space:nowrap}
-#briefing .cloud-actions [data-cloud=save],#panel .cloud-actions [data-cloud=save]{color:#b9e4ff;border-color:#85c9ff91;background:#17466dec}
-#briefing .cloud-actions button:hover,#panel .cloud-actions button:hover{background:#2a5b85}
+.cloud-actions [data-cloud=pilot]{display:flex;align-items:center;gap:.45em}
+.cloud-actions [data-pilot]{overflow:hidden;text-overflow:ellipsis;max-width:11em;margin:0;font-size:inherit;color:inherit}
+.cloud-actions [data-cloud=save]:disabled{opacity:.72;cursor:default}
+/* Lit only while something would be lost. */
+#briefing .cloud-actions .unsaved,#panel .cloud-actions .unsaved{color:#082540;border-color:#d3eeff;background:#a4d9ff;font-weight:700}
+#briefing .cloud-actions button:hover:enabled,#panel .cloud-actions button:hover:enabled{background:#2a5b85;color:#fff}
 @media(max-width:760px){
   #panel .deck-footer{flex-wrap:wrap;gap:6px}
   #panel .deck-footer button{font-size:12px;padding:7px}

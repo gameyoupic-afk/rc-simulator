@@ -1,4 +1,5 @@
 import {preferences} from './cloud/Preferences.js';
+import {toDefault} from './SettingsReset.js';
 const el=id=>document.getElementById(id);
 const all=selector=>document.querySelectorAll(selector);
 function read(key){
@@ -17,6 +18,9 @@ const badges=[
 
 class Log {
   constructor(){
+    this.load();
+  }
+  load(){
     this.mask=(read('sagot.badges')|0)&15;
     this.reset();
     this.display();
@@ -57,22 +61,27 @@ export class FlightDeck {
     this.log=new Log();
     this.home=true;
     const panel=hud.panel;
-    const saved=read('sagot.deck');
-    const prefs=saved&&typeof saved==='object'?saved:{};
+    let prefs;
     const store=()=>save('sagot.deck',prefs);
-    // Older versions stored the chase view even when it was never chosen.
-    // Move those profiles to the pilot view once; later choices are kept.
-    if(!prefs.pilotDefault){prefs.pilotDefault=true;prefs.camera=1;}
-    // High used to be preset, so it says nothing about the computer. Other levels
-    // were picked by hand and stay.
-    if(!prefs.autoDefault){prefs.autoDefault=true;if(prefs.quality==='High')prefs.quality='Auto';}
+    const take=()=>{
+      const saved=read('sagot.deck');
+      prefs=saved&&typeof saved==='object'?saved:{};
+      // Older versions stored the chase view even when it was never chosen.
+      // Move those profiles to the pilot view once; later choices are kept.
+      if(!prefs.pilotDefault){prefs.pilotDefault=true;prefs.camera=1;}
+      // High used to be preset, so it says nothing about the computer. Other levels
+      // were picked by hand and stay.
+      if(!prefs.autoDefault){prefs.autoDefault=true;if(prefs.quality==='High')prefs.quality='Auto';}
+    };
+    take();
     const choose=n=>{
       prefs.camera=n;
       for(const b of all('[data-camera]'))b.setAttribute('aria-pressed',+b.dataset.camera===n);
       store();
     };
     for(const b of all('[data-camera]'))b.onclick=()=>choose(+b.dataset.camera);
-    choose([1,2,3,4].includes(prefs.camera)?prefs.camera:1);
+    const restoreCamera=()=>choose([1,2,3,4].includes(prefs.camera)?prefs.camera:1),restores=[];
+    restoreCamera();
     for(const id of ['time','weather','quality','adaptive','metrics','brightness','dof']){
       const input=el(id),property=input.type==='checkbox'?'checked':'value';
       const pick=document.querySelector('[data-pick="'+id+'"]');
@@ -87,13 +96,19 @@ export class FlightDeck {
         store();
       };
       input.addEventListener(id==='brightness'?'input':'change',sync);
-      if(typeof prefs[id]===typeof input[property]&&
-          (!input.options||[...input.options].some(o=>o.value===prefs[id]))){
+      const restore=()=>{
+        if(typeof prefs[id]!==typeof input[property]||
+            input.options&&![...input.options].some(o=>o.value===prefs[id]))return false;
         input[property]=prefs[id];
         input.onchange?.();
-      }
+        return true;
+      };
+      restore();
       sync();
+      restores.push(()=>{if(!restore()){toDefault(input);input.onchange?.();}sync();});
     }
+    // Takes over the settings of another pilot.
+    this.load=()=>{take();restoreCamera();for(const restore of restores)restore();this.log.load();};
     el('map-link').setAttribute('aria-controls','terrain');
     const full=el('fullscreen');
     full.hidden=!document.fullscreenEnabled;
